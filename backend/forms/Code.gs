@@ -41,12 +41,13 @@ const SETTINGS = {
 
 const TABS = {
   quote:   ["Received", "Reference", "Status", "Customer name", "WhatsApp number", "Material", "Infill density", "Colour", "Quantity", "Estimated weight", "Dimensions", "Website estimate", "Customer notes", "Attachments", "Submitted from",
-            "Customer update", "Courier", "Tracking number", "Expected by", "Photos"],   // update…expected and photos are shown to the customer on the Track order page
+            "Customer update", "Courier", "Tracking number", "Expected by", "Photos",   // update…expected and photos are shown to the customer on the Track order page
+            "Team note", "Changed by", "Changed at", "Last change"],   // for the two of us only: never shown to the customer
   contact: ["Received", "Reference", "Status", "Customer name", "Phone number", "Service required", "Message", "Submitted from"],
   careers: ["Received", "Reference", "Status", "Position", "Applicant name", "Phone number", "Email address", "City", "Portfolio link", "Cover note", "Attachments", "Submitted from"],
   newsletter: ["Subscribed", "Reference", "Status", "Email address", "First name", "Interests", "Language", "Submitted from", "Unsubscribe key"],
 };
-const HEADER_VERSION = "11";
+const HEADER_VERSION = "12";
 
 /* Order stages the customer sees on the Track order page. Pick one from the Status dropdown in the Quotes tab. */
 const ORDER_STATUSES = ["New", "Quote sent", "Confirmed", "Printing", "Ready", "Shipped", "Delivered", "On hold", "Cancelled"];   // bump when the headers above change; the sheet is updated on the next entry
@@ -290,6 +291,7 @@ function ensureHeaders_(ss) {
       sh.getRange(2, 3, Math.max(sh.getMaxRows() - 1, 1), 1).setDataValidation(
         SpreadsheetApp.newDataValidation().requireValueInList(ORDER_STATUSES, true).setAllowInvalid(true).build());
       sh.getRange(1, 16, 1, 4).setBackground("#DFF5EC").setNote("Shown to the customer on the Track order page");
+      sh.getRange(1, 21, 1, 4).setBackground("#E8E6FF").setNote("Team only: never shown to the customer");
     }
   });
   props.setProperty("HEADERS", HEADER_VERSION);
@@ -447,7 +449,7 @@ const ADMIN_TABS = {
   payments:  ["ID", "Date", "Amount (₹)", "Order ref", "Customer", "Phone", "Type", "Payment method", "Note", "Added by", "Added at", "Cost (₹)"],
   documents: ["Number", "Type", "Date", "Order ref", "Customer", "Phone", "Items", "Subtotal (₹)", "Discount (₹)", "GST (₹)", "Total (₹)", "Created by", "Created at", "Customer GSTIN"],
   tasks:     ["ID", "Task", "Assigned to", "Due", "Status", "Order ref", "Note", "Created by", "Created at", "Done at"],
-  jobs:      ["ID", "Job", "Order ref", "Printer", "Spool ID", "Filament (g)", "Print time (h)", "Status", "Position", "Started", "Finished", "Note", "Updated by"],
+  jobs:      ["ID", "Job", "Order ref", "Printer", "Spool ID", "Filament (g)", "Print time (h)", "Status", "Position", "Started", "Finished", "Note", "Updated by", "Fail reason"],
   media:     ["ID", "Date", "Type", "Title", "Caption", "File ID", "Kind", "On website", "Instagram", "LinkedIn", "Added by", "Added at", "Pinned"],
   supplies:  ["ID", "Item", "Unit", "Quantity", "Low stock at", "Cost per unit (₹)", "Note", "Updated", "Updated by", "Used per order"],
   printlog:  ["ID", "Date", "Printer", "Type", "Note", "Cost (₹)", "Added by", "Added at"],
@@ -721,13 +723,24 @@ function findRow_(sh, col, value) {
 }
 function shortId_(prefix) { return prefix + "-" + Utilities.getUuid().replace(/-/g, "").slice(0, 8).toUpperCase(); }
 function stamp_() { return Utilities.formatDate(new Date(), "Asia/Kolkata", "dd MMM yyyy, HH:mm"); }
+// pure: "Deepak (deepak@x.com)" ↔ name and email, so the app can tell whether the other person made a change
+function whoLabel(who) { return who.name && who.name !== who.email ? who.name + " (" + who.email + ")" : String(who.email || ""); }
+function whoName(v) { const s = String(v || "").trim(), m = s.match(/^(.*?)\s*\(([^()]+@[^()]+)\)$/); return m ? m[1] : s.split("@")[0]; }
+function whoEmail(v) { const s = String(v || "").trim(), m = s.match(/\(([^()]+@[^()]+)\)$/); return (m ? m[1] : /@/.test(s) ? s : "").toLowerCase(); }
+// mark an order as changed by someone, so the other person gets a notification
+function markChanged_(sh, row, who, what) {
+  if (!who || !who.email) return;
+  sh.getRange(row, 22, 1, 3).setValues([[cell(whoLabel(who)), new Date(), cell(clean(what, 200))]]);
+  sh.getRange(row, 23).setNumberFormat("dd MMM yyyy, HH:mm");
+}
 
 function orderOut_(r) {
   const v = r.v;
   return { row: r.row, received: txt_(v[0]), ref: txt_(v[1]), status: txt_(v[2]) || "New", name: txt_(v[3]), phone: txt_(v[4]),
     material: txt_(v[5]), infill: pct_(v[6]), colour: txt_(v[7]), quantity: txt_(v[8]), weight: txt_(v[9]), size: txt_(v[10]),
     estimate: txt_(v[11]), notes: txt_(v[12]), files: links_(v[13]), filesNote: /⚠️/.test(String(v[13])) ? String(v[13]).split("\n").filter((x) => /⚠️/.test(x)).join(" ") : "",
-    source: txt_(v[14]), update: txt_(v[15]), courier: txt_(v[16]), tracking: txt_(v[17]), expected: txt_(v[18]), photos: photoIds(v[19]) };
+    source: txt_(v[14]), update: txt_(v[15]), courier: txt_(v[16]), tracking: txt_(v[17]), expected: txt_(v[18]), photos: photoIds(v[19]),
+    teamNote: txt_(v[20]), changedBy: whoName(v[21]), changedByEmail: whoEmail(v[21]), changedAt: txt_(v[22]), lastChange: txt_(v[23]) };
 }
 function messageOut_(r) {
   const v = r.v;
@@ -774,7 +787,13 @@ function adminSummary_(ss) {
   const monthExpenses = exps.filter((e) => e.date.slice(0, 7) === month && e.category !== SETTLE_CATEGORY).reduce((n, e) => n + e.amount, 0);
   const ages = {};
   orderRows.forEach((r) => { if (r.v[0] instanceof Date) ages[txt_(r.v[1])] = (Date.now() - r.v[0].getTime()) / 86400000; });
-  const reminders = buildReminders({ orders: orders, ages: ages, money: money, tasks: tasks, spools: spools, today: today, supplies: supplies, service: service });
+  const soon = Utilities.formatDate(new Date(Date.now() + 2 * 86400000), "Asia/Kolkata", "yyyy-MM-dd");
+  const reminders = buildReminders({ orders: orders, ages: ages, money: money, tasks: tasks, spools: spools, today: today, soon: soon, supplies: supplies, service: service, jobs: jobs });
+  // what changed on orders in the last 3 days, and who did it: the app notifies the other person
+  const activity = orderRows.filter((r) => r.v[22] instanceof Date && Date.now() - r.v[22].getTime() < 3 * 86400000)
+    .map((r) => ({ key: txt_(r.v[1]) + ":" + r.v[22].getTime(), ref: txt_(r.v[1]), name: txt_(r.v[3]), status: txt_(r.v[2]),
+      by: whoName(r.v[21]), byEmail: whoEmail(r.v[21]), at: txt_(r.v[22]), what: txt_(r.v[23]) }))
+    .sort((a, b) => b.key.split(":")[1] - a.key.split(":")[1]).slice(0, 20);
   return { ok: true,
     newOrders: orders.filter((o) => o.status === "New").length,
     activeOrders: orders.filter((o) => st(o).state === "active" && st(o).stage >= 1 && st(o).stage <= 4).length,
@@ -788,6 +807,7 @@ function adminSummary_(ss) {
     printing: jobs.filter((j) => j.status === "Printing").length,
     queued: jobs.filter((j) => j.status === "Queued").length,
     reminders: reminders,
+    activity: activity,
     recentOrders: orders.slice(0, 10).map((o) => ({ ref: o.ref, name: o.name, received: o.received, estimate: o.estimate, status: o.status })) };
 }
 
@@ -824,6 +844,14 @@ function buildReminders(x) {
     const m = x.money[o.ref];
     if (m && m.owed && /Delivered|Ready|Shipped/.test(o.status)) out.push({ key: "pay:" + o.ref + ":" + m.balance, kind: "money", ref: o.ref, title: "Collect ₹" + Math.round(m.balance) + " from " + first(o.name), text: o.ref + " is " + o.status.toLowerCase() + " but not fully paid." });
   });
+  x.orders.forEach((o) => {   // promised dates: late, or due in the next 2 days and not printed yet
+    const due = dayOf(o.expected);
+    if (!due || ["Confirmed", "Printing", "Ready", "On hold"].indexOf(o.status) < 0) return;
+    if (due < x.today) out.push({ key: "late:" + o.ref + ":" + due, kind: "order", ref: o.ref, title: "Late: " + first(o.name) + "'s order", text: o.ref + " was promised for " + o.expected + " and is still " + o.status.toLowerCase() + "." });
+    else if (x.soon && due <= x.soon && o.status !== "Ready") out.push({ key: "soon:" + o.ref + ":" + due, kind: "order", ref: o.ref, title: "Due " + (due === x.today ? "today" : "soon") + ": " + first(o.name) + "'s order", text: o.ref + " is promised for " + o.expected + " and is still " + o.status.toLowerCase() + "." });
+  });
+  filamentShort(x.spools, x.jobs || []).forEach((n) => out.push({ key: "short:" + n.spool.id + ":" + n.needed, kind: "stock", ref: n.spool.id,
+    title: "Not enough " + n.spool.material + " " + n.spool.colour + " for the queue", text: "Queued prints need " + n.needed + " g, only " + n.spool.remaining + " g left. Buy more before it runs out mid-print." }));
   x.tasks.forEach((t) => {
     if (t.status !== "Done" && t.due && t.due <= x.today) out.push({ key: "task:" + t.id + ":" + t.due, kind: "task", ref: t.id, title: (t.due < x.today ? "Overdue: " : "Due today: ") + t.title, text: t.assignee ? "For " + t.assignee + "." : "" });
   });
@@ -839,6 +867,23 @@ function buildReminders(x) {
   return out.slice(0, 30);
 }
 
+// pure: "8 Dec 2026", "08 Dec 2026, 10:00" or "2026-12-08" → "2026-12-08" ("" if it isn't a date)
+function dayOf(s) {
+  s = String(s || "").trim();
+  let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m) return m[1] + "-" + m[2] + "-" + m[3];
+  m = s.match(/^(\d{1,2})\s+([A-Za-z]{3})[a-z]*\.?,?\s+(\d{4})/);
+  if (!m) return "";
+  const mon = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"].indexOf(m[2].toLowerCase()) + 1;
+  return mon ? m[3] + "-" + String(mon).padStart(2, "0") + "-" + String(m[1]).padStart(2, "0") : "";
+}
+// pure: spools that don't have enough filament for the prints waiting on them
+function filamentShort(spools, jobs) {
+  const need = {};
+  jobs.filter((j) => (j.status === "Queued" || j.status === "Printing") && j.spoolId && j.grams > 0).forEach((j) => { need[j.spoolId] = (need[j.spoolId] || 0) + j.grams; });
+  return spools.filter((s) => need[s.id] > s.remaining).map((s) => ({ spool: s, needed: need[s.id] }));
+}
+
 function adminUpdateOrder_(ss, d, who) {
   const sh = ss.getSheetByName(TAB_TITLES.quote), row = findRow_(sh, 2, d.ref || "");
   if (!row) return { ok: false, error: "notfound", message: "Order " + d.ref + " wasn't found." };
@@ -851,6 +896,13 @@ function adminUpdateOrder_(ss, d, who) {
   [["update", 16, 500], ["courier", 17, 60], ["tracking", 18, 80], ["expected", 19, 40]].forEach(([k, col, max]) => {
     if (d[k] != null) sh.getRange(row, col).setValue(cell(clean(d[k], max)));
   });
+  let noteChanged = false;
+  if (d.teamNote != null) {
+    const note = clean(d.teamNote, 500);
+    noteChanged = String(sh.getRange(row, 21).getValue()).trim() !== note;
+    if (noteChanged) sh.getRange(row, 21).setValue(cell(note));
+  }
+  if (changed || noteChanged) markChanged_(sh, row, who, changed ? "Status → " + d.status : clean(d.teamNote, 500) ? "Note: " + clean(d.teamNote, 160) : "Note cleared");
   // once an order is confirmed, the customer sees a delivery date on Track order: about 10 days, unless one was set by hand
   if (changed && /^(Confirmed|Printing)$/.test(String(d.status)) && !String(sh.getRange(row, 19).getValue()).trim()) {
     sh.getRange(row, 19).setValue(expectedBy(new Date(), DELIVERY_DAYS));
@@ -1227,7 +1279,8 @@ function adminSaveTask_(ss, d, who) {
 function jobOut_(r) {
   const v = r.v;
   return { id: txt_(v[0]), title: txt_(v[1]), ref: txt_(v[2]), printer: txt_(v[3]), spoolId: txt_(v[4]), grams: Number(v[5]) || 0, hours: Number(v[6]) || 0,
-    status: txt_(v[7]) || "Queued", position: Number(v[8]) || 0, started: txt_(v[9]), finished: txt_(v[10]), note: txt_(v[11]), updatedBy: txt_(v[12]) };
+    status: txt_(v[7]) || "Queued", position: Number(v[8]) || 0, started: txt_(v[9]), finished: txt_(v[10]), note: txt_(v[11]), updatedBy: txt_(v[12]),
+    reason: txt_(v[13]), startedMs: v[9] instanceof Date ? v[9].getTime() : 0, finishedDay: day_(v[10]) };
 }
 // pure
 function checkJob(d) {
@@ -1273,12 +1326,16 @@ function adminJobStatus_(ss, d, who) {
   sh.getRange(row, 13).setValue(who.email);
   if (used.spoolId !== job.spoolId) sh.getRange(row, 5).setValue(used.spoolId);
   if (status === "Failed" && d.grams != null) sh.getRange(row, 12).setValue(cell(clean(("Failed print used " + used.grams + " g. " + job.note).trim(), 300)));
+  if (status === "Failed") sh.getRange(row, 14).setValue(cell(clean(d.reason || "Other", 60)));
   let spool = null;
   if (status === "Printing") {
     sh.getRange(row, 10).setValue(new Date()).setNumberFormat("dd MMM yyyy, HH:mm");
     if (job.ref) {   // move the order along so the customer sees it on the Track order page
       const qs = ss.getSheetByName(TAB_TITLES.quote), orow = findRow_(qs, 2, job.ref);
-      if (orow && ["New", "Quote sent", "Confirmed"].indexOf(String(qs.getRange(orow, 3).getValue())) >= 0) qs.getRange(orow, 3).setValue("Printing");
+      if (orow && ["New", "Quote sent", "Confirmed"].indexOf(String(qs.getRange(orow, 3).getValue())) >= 0) {
+        qs.getRange(orow, 3).setValue("Printing");
+        markChanged_(qs, orow, who, "Status → Printing");
+      }
     }
   }
   if (status === "Done" && job.status !== "Done") sh.getRange(row, 11).setValue(new Date()).setNumberFormat("dd MMM yyyy, HH:mm");
@@ -1324,6 +1381,7 @@ function adminCreateOrder_(ss, d, who) {
   const when = Utilities.formatDate(new Date(), "Asia/Kolkata", "dd MMM yyyy, HH:mm");
   sh.appendRow([when, ref, "New", cell(c.name), c.phone, cell(c.material), "", cell(c.colour), c.quantity, cell(c.weight), cell(c.size), c.estimate, cell(c.notes), "",
     "Added in the app · " + c.channel + " · " + who.email, "", "", "", "", ""]);
+  markChanged_(sh, sh.getLastRow(), who, "New order added (" + c.channel + ")");
   return { ok: true, order: orderOut_({ row: sh.getLastRow(), v: sh.getRange(sh.getLastRow(), 1, 1, TABS.quote.length).getValues()[0] }) };
 }
 
