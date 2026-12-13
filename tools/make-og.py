@@ -27,6 +27,8 @@ PAGES = {
     "careers":   ("Build <em>with us</em>", "Future roles at MakeMeProto: reels, social media, 3D design", "No CV formalities 🙌"),
     "terms":     ("Terms <em>&amp; Conditions</em>", "For our 3D printing, CAD and design services", "Clear and simple ✍️"),
     "privacy":   ("Privacy <em>Policy</em>", "What we collect, why, and your rights", "Your data stays yours 🔒"),
+    "refund":    ("Refunds <em>&amp; cancellation</em>", "When you can cancel, what we refund, and how fast", "Kuch gadbad? Hum theek karenge 🤝"),
+    "shipping":  ("Shipping <em>&amp; delivery</em>", "Across India, about 10 days from your advance", "Seedha aapke ghar 📦"),
 }
 
 PROTO = """<svg viewBox="0 0 120 110" width="330" height="302">
