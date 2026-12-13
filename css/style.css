@@ -2566,3 +2566,5 @@ body[data-page="product"] .price-float, body[data-page="shop"] .price-float { di
 .landing__table th { font-family: var(--f-mono); font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-2); }
 .landing__table td:last-child { white-space: nowrap; font-weight: 700; }
 .landing .faq__list summary { padding-right: 44px; }
+/* the home heading starts with what we do, in words people search for */
+.hero__kicker { display: block; font-family: var(--f-mono); font-size: clamp(.72rem, 1.4vw, .86rem); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); margin: 0 0 .9em; line-height: 1.4; }
