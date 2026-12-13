@@ -497,9 +497,9 @@ const DEFAULT_OPS_SETTINGS = {
   rates: {},              // filled from materials (₹ per gram it costs us), kept for older app versions
   gstPct: 0,              // 0 until you register for GST
   quoteValidDays: 7,
-  business: { name: "MakeMeProto", phone: "", email: "contact@makemeproto.com", address: "Ahmedabad, Gujarat", gstin: "", udyam: "", upi: "" },
+  business: { name: "MakeMeProto", phone: "", email: "contact@makemeproto.com", address: "Ahmedabad, Gujarat", gstin: "", udyam: "", upi: "", reviewLink: "" },
   serviceEveryHours: 150,   // remind to service a printer after this many print hours
-  // WhatsApp messages the app fills in. {name} {ref} {link} {courier} {tracking} are replaced.
+  // WhatsApp messages the app fills in. {name} {ref} {link} {courier} {tracking} {balance} {upi} {review} are replaced.
   templates: {
     "New": "Hi {name}! MakeMeProto here, about your request {ref}.",
     "Quote sent": "Hi {name}! Your quote for order {ref} is ready. Delivery takes about 10 days from your advance. Shall we go ahead?",
@@ -507,7 +507,8 @@ const DEFAULT_OPS_SETTINGS = {
     "Printing": "Hi {name}! Your order {ref} is on the printer now.\n\nTrack it any time: {link}",
     "Ready": "Hi {name}! Your order {ref} is ready. Pickup or delivery?\n\nTrack it any time: {link}",
     "Shipped": "Hi {name}! Your order {ref} is on its way with {courier} (tracking no. {tracking}).\n\nTrack it any time: {link}",
-    "Delivered": "Hi {name}! Hope you love your print! Could you share a photo or a quick Google review? It helps us a lot.",
+    "Delivered": "Hi {name}! Hope you love your print! 😊 Could you leave us a quick Google review? It helps a small studio like ours a lot. {review}\n\nAnd if you send us a photo of it in use, we'd love to share it.",
+    "Payment reminder": "Hi {name}! A gentle reminder from MakeMeProto: ₹{balance} is still due for your order {ref}.\n\nYou can pay by UPI to {upi}.\n\nTrack your order: {link}\n\nThank you! 🙏",
   },
 };
 const SESSION_DAYS = 30;
@@ -788,7 +789,10 @@ function adminSummary_(ss) {
   const ages = {};
   orderRows.forEach((r) => { if (r.v[0] instanceof Date) ages[txt_(r.v[1])] = (Date.now() - r.v[0].getTime()) / 86400000; });
   const soon = Utilities.formatDate(new Date(Date.now() + 2 * 86400000), "Asia/Kolkata", "yyyy-MM-dd");
-  const reminders = buildReminders({ orders: orders, ages: ages, money: money, tasks: tasks, spools: spools, today: today, soon: soon, supplies: supplies, service: service, jobs: jobs });
+  // days since each order was marked Delivered (from who-changed-what), to ask for a review 2 days later
+  const delivered = {};
+  orderRows.forEach((r) => { if (String(r.v[2]) === "Delivered" && /^Status → Delivered/.test(String(r.v[23])) && r.v[22] instanceof Date) delivered[txt_(r.v[1])] = (Date.now() - r.v[22].getTime()) / 86400000; });
+  const reminders = buildReminders({ orders: orders, ages: ages, money: money, tasks: tasks, spools: spools, today: today, soon: soon, supplies: supplies, service: service, jobs: jobs, delivered: delivered });
   // what changed on orders in the last 3 days, and who did it: the app notifies the other person
   const activity = orderRows.filter((r) => r.v[22] instanceof Date && Date.now() - r.v[22].getTime() < 3 * 86400000)
     .map((r) => ({ key: txt_(r.v[1]) + ":" + r.v[22].getTime(), ref: txt_(r.v[1]), name: txt_(r.v[3]), status: txt_(r.v[2]),
@@ -849,6 +853,10 @@ function buildReminders(x) {
     if (!due || ["Confirmed", "Printing", "Ready", "On hold"].indexOf(o.status) < 0) return;
     if (due < x.today) out.push({ key: "late:" + o.ref + ":" + due, kind: "order", ref: o.ref, title: "Late: " + first(o.name) + "'s order", text: o.ref + " was promised for " + o.expected + " and is still " + o.status.toLowerCase() + "." });
     else if (x.soon && due <= x.soon && o.status !== "Ready") out.push({ key: "soon:" + o.ref + ":" + due, kind: "order", ref: o.ref, title: "Due " + (due === x.today ? "today" : "soon") + ": " + first(o.name) + "'s order", text: o.ref + " is promised for " + o.expected + " and is still " + o.status.toLowerCase() + "." });
+  });
+  x.orders.forEach((o) => {   // 2 days after delivery: ask for a Google review and a photo (once, within 2 weeks)
+    const d = (x.delivered || {})[o.ref];
+    if (o.status === "Delivered" && d >= 2 && d < 14) out.push({ key: "review:" + o.ref, kind: "order", ref: o.ref, title: "Ask " + first(o.name) + " for a review", text: o.ref + " was delivered " + Math.floor(d) + " days ago. Ask for a Google review and a photo for your gallery." });
   });
   filamentShort(x.spools, x.jobs || []).forEach((n) => out.push({ key: "short:" + n.spool.id + ":" + n.needed, kind: "stock", ref: n.spool.id,
     title: "Not enough " + n.spool.material + " " + n.spool.colour + " for the queue", text: "Queued prints need " + n.needed + " g, only " + n.spool.remaining + " g left. Buy more before it runs out mid-print." }));
@@ -1114,6 +1122,7 @@ function pricing_() {
 const OLD_TEMPLATES = {
   "Quote sent": "Hi {name}! Your quote for order {ref} is ready. Shall we go ahead?",
   "Confirmed": "Hi {name}! Your order {ref} is confirmed. We'll start printing soon.\n\nTrack it any time: {link}",
+  "Delivered": "Hi {name}! Hope you love your print! Could you share a photo or a quick Google review? It helps us a lot.",
 };
 function mergeSettings(def, saved) {
   if (saved && saved.templates) {
@@ -1171,7 +1180,8 @@ function checkSettings(d) {
     serviceEveryHours: Math.round(num(d.serviceEveryHours, 10, 5000, D.serviceEveryHours)),
     templates: Object.keys(D.templates).reduce((o, k) => { const t = clean((d.templates || {})[k], 600); o[k] = t || D.templates[k]; return o; }, {}),
     business: { name: clean(b.name, 60) || "MakeMeProto", phone: clean(b.phone, 20), email: clean(b.email, 80), address: clean(b.address, 200),
-      gstin: clean(b.gstin, 20).toUpperCase(), udyam: clean(b.udyam, 30).toUpperCase(), upi: clean(b.upi, 60) } } };
+      gstin: clean(b.gstin, 20).toUpperCase(), udyam: clean(b.udyam, 30).toUpperCase(), upi: clean(b.upi, 60),
+      reviewLink: /^https:\/\/\S+$/.test(clean(b.reviewLink, 200)) ? clean(b.reviewLink, 200) : "" } } };
 }
 function adminSaveSettings_(d) {
   const c = checkSettings(d);
