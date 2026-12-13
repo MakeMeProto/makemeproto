@@ -870,6 +870,29 @@ async function postEntry(payload) {
   } finally { clearTimeout(t); }
 }
 
+/* Where a visitor came from (first page of the visit): Google, Instagram, a WhatsApp share… kept for this tab only.
+   It goes into the order's "Submitted from", so the app can show which marketing brings orders. */
+const VIA_NAMES = [[/google\./, "Google"], [/bing\./, "Bing"], [/instagram\./, "Instagram"], [/facebook\.|fb\./, "Facebook"], [/whatsapp\.|wa\.me/, "WhatsApp"],
+  [/linkedin\.|lnkd\.in/, "LinkedIn"], [/youtube\.|youtu\.be/, "YouTube"], [/^t\.co$|twitter\.|x\.com/, "X"]];
+(function rememberVia() {
+  try {
+    if (sessionStorage.getItem("mmp-via") != null) return;
+    const q = new URLSearchParams(location.search), utm = (q.get("utm_source") || q.get("ref") || "").trim().slice(0, 30);
+    let via = utm;
+    if (!via && document.referrer) {
+      const host = new URL(document.referrer).hostname.replace(/^www\./, "");
+      if (host && host !== location.hostname) via = (VIA_NAMES.find(([re]) => re.test(host)) || [null, host])[1];
+    }
+    sessionStorage.setItem("mmp-via", via);
+  } catch (e) {}
+})();
+function entrySource(form) {
+  let via = "";
+  try { via = sessionStorage.getItem("mmp-via") || ""; } catch (e) {}
+  const heard = form === "quote" ? ($("#oHeard")?.value || "") : "";
+  return [location.hostname || "local file", via && "via " + via, heard && "said " + heard].filter(Boolean).join(" · ").slice(0, 80);
+}
+
 /**
  * Save a form entry. Shows a card that tracks the upload, so people can keep browsing.
  *   form:   "quote" | "contact" | "careers"
@@ -887,7 +910,7 @@ async function sendEntry({ form, fields, files = [], wa, label, done, website = 
   const expect = Math.max(1500, bytes / 420), t0 = Date.now();
   const tick = setInterval(() => card.update({ progress: 0.95 * (1 - Math.exp(-(Date.now() - t0) / expect * 2.2)) }), 200);
   sending++;
-  const payload = { form, fields, website, elapsed: Date.now() - PAGE_START, source: location.hostname || "local file", base: location.href.split(/[?#]/)[0].replace(/[^/]*$/, ""), lang: LANG, files: [] };
+  const payload = { form, fields, website, elapsed: Date.now() - PAGE_START, source: entrySource(form), base: location.href.split(/[?#]/)[0].replace(/[^/]*$/, ""), lang: LANG, files: [] };
   try {
     for (const f of files) payload.files.push({ name: f.name, data: await toBase64(f) });
     const res = await postEntry(payload);
