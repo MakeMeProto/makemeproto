@@ -167,7 +167,13 @@ const original = new WeakMap();
 function setLang(lang, save) {
   LANG = lang === "en" ? "en" : "hi";
   document.documentElement.lang = LANG === "en" ? "en" : "en-IN";
-  $$("[data-en]").forEach((el) => {
+  // pages are written in English (what search engines read); data-hi holds the Hinglish
+  $$("[data-hi]").forEach((el) => {
+    if (!original.has(el)) original.set(el, el.innerHTML);
+    el.innerHTML = LANG === "en" ? original.get(el) : el.getAttribute("data-hi");
+    $$("[data-wa]", el).forEach((a) => { a.href = waLink(a.dataset.wa); });
+  });
+  $$("[data-en]").forEach((el) => {   // older markup: Hinglish in the page, English in data-en
     if (!original.has(el)) original.set(el, el.innerHTML);
     el.innerHTML = LANG === "en" ? el.getAttribute("data-en") : original.get(el);
     $$("[data-wa]", el).forEach((a) => { a.href = waLink(a.dataset.wa); });

@@ -2559,3 +2559,10 @@ body[data-page="product"] .price-float, body[data-page="shop"] .price-float { di
 /* the logo and menu words never break onto two lines */
 .logo { white-space: nowrap; flex: none; }
 .nav__links a { white-space: nowrap; }
+/* landing pages (custom 3D printing, 3D printing in Ahmedabad) */
+.landing__cta { display: flex; flex-wrap: wrap; gap: 10px; margin: 18px 0 0; }
+.landing__table { width: 100%; border-collapse: collapse; margin: 4px 0 14px; font-size: .95rem; }
+.landing__table th, .landing__table td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.landing__table th { font-family: var(--f-mono); font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-2); }
+.landing__table td:last-child { white-space: nowrap; font-weight: 700; }
+.landing .faq__list summary { padding-right: 44px; }

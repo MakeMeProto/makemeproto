@@ -25,7 +25,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700;800;900&family=Red+Hat+Text:wght@400;500;600;700&family=Red+Hat+Mono:wght@400;500;600&family=Caveat:wght@500;700&family=Kalam:wght@700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=20261130f">
+  <link rel="stylesheet" href="css/style.css?v=20261213a">
   <link rel="preconnect" href="https://script.google.com">
   <link rel="preconnect" href="https://lh3.googleusercontent.com">
 </head>
@@ -72,10 +72,10 @@
         <div class="shop__head">
           <div class="shop__intro section__head">
             <p class="shop__eyebrow mono">The Proto Shop</p>
-            <h2 class="shop__title" data-en="Ready-made,&lt;br&gt;&lt;span class=&quot;shop__hot&quot;&gt;&lt;span class=&quot;squiggle&quot;&gt;printed fresh&lt;/span&gt;.&lt;span class=&quot;shop__annot hand&quot; aria-hidden=&quot;true&quot;&gt;&lt;svg viewBox=&quot;0 0 60 30&quot;&gt;&lt;path d=&quot;M56 22C40 28 20 24 6 10m0 0 2 9m-2-9 9 1&quot;/&gt;&lt;/svg&gt;straight off the printer! 🔥&lt;/span&gt;&lt;/span&gt;">Ready-made,<br><span class="shop__hot"><span class="squiggle">garma-garam</span> print.<span class="shop__annot hand" aria-hidden="true"><svg viewBox="0 0 60 30"><path d="M56 22C40 28 20 24 6 10m0 0 2 9m-2-9 9 1"/></svg>printer se seedha! 🔥</span></span></h2>
-            <p class="section__sub" data-en="Designs we've printed and loved. Pick one, choose a colour, and order on WhatsApp. We print it fresh for you.">Jo designs humne print kiye aur pasand aaye, sab yahan hain. Pasand karo, rang chuno, aur WhatsApp pe order karo. Hum aapke liye fresh print karte hain.</p>
+            <h2 class="shop__title" data-hi="Ready-made,&lt;br&gt;&lt;span class=&quot;shop__hot&quot;&gt;&lt;span class=&quot;squiggle&quot;&gt;garma-garam&lt;/span&gt; print.&lt;span class=&quot;shop__annot hand&quot; aria-hidden=&quot;true&quot;&gt;&lt;svg viewBox=&quot;0 0 60 30&quot;&gt;&lt;path d=&quot;M56 22C40 28 20 24 6 10m0 0 2 9m-2-9 9 1&quot;/&gt;&lt;/svg&gt;printer se seedha! 🔥&lt;/span&gt;&lt;/span&gt;">Ready-made,<br><span class="shop__hot"><span class="squiggle">printed fresh</span>.<span class="shop__annot hand" aria-hidden="true"><svg viewBox="0 0 60 30"><path d="M56 22C40 28 20 24 6 10m0 0 2 9m-2-9 9 1"/></svg>straight off the printer! 🔥</span></span></h2>
+            <p class="section__sub" data-hi="Jo designs humne print kiye aur pasand aaye, sab yahan hain. Pasand karo, rang chuno, aur WhatsApp pe order karo. Hum aapke liye fresh print karte hain.">Designs we've printed and loved. Pick one, choose a colour, and order on WhatsApp. We print it fresh for you.</p>
           </div>
-          <aside class="shop__sticky hand" aria-label="How it works" data-en="No cart, no fuss.&lt;br&gt;Just WhatsApp us ✌️&lt;small&gt;Printed fresh · at your door in ~10 days&lt;/small&gt;">Cart nahi, jhanjhat nahi.<br>Bas WhatsApp karo ✌️<small>Fresh print · ~10 din mein ghar pe</small></aside>
+          <aside class="shop__sticky hand" aria-label="How it works" data-hi="Cart nahi, jhanjhat nahi.&lt;br&gt;Bas WhatsApp karo ✌️&lt;small&gt;Fresh print · ~10 din mein ghar pe&lt;/small&gt;">No cart, no fuss.<br>Just WhatsApp us ✌️<small>Printed fresh · at your door in ~10 days</small></aside>
         </div>
 
         <div class="shopbar">
@@ -106,11 +106,11 @@
           <aside class="sfilters" id="shopFilters" aria-label="Filters">
             <div class="sfilters__head">
               <p class="sfilters__title">Filters</p>
-              <button type="button" class="sfilters__clear" id="shopClear" data-en="Clear all">Sab hatao</button>
+              <button type="button" class="sfilters__clear" id="shopClear" data-hi="Sab hatao">Clear all</button>
               <button type="button" class="sfilters__x" id="shopFiltersClose" aria-label="Close filters">✕</button>
             </div>
             <fieldset class="sfilters__group" id="fMaterial"><legend class="mono">Material</legend><div class="sfilters__chips"></div></fieldset>
-            <fieldset class="sfilters__group"><legend class="mono" data-en="Price">Daam</legend>
+            <fieldset class="sfilters__group"><legend class="mono" data-hi="Daam">Price</legend>
               <div class="sfilters__chips" id="fPricePresets"></div>
               <div class="sfilters__range">
                 <label><span class="sr-only">Minimum price</span><input type="number" id="fMin" inputmode="numeric" min="0" placeholder="₹ Min"></label>
@@ -118,13 +118,13 @@
                 <label><span class="sr-only">Maximum price</span><input type="number" id="fMax" inputmode="numeric" min="0" placeholder="₹ Max"></label>
               </div>
             </fieldset>
-            <fieldset class="sfilters__group" id="fColour"><legend class="mono" data-en="Colour">Rang</legend><div class="sfilters__swatches"></div><p class="sfilters__picked" id="fColourPicked"></p></fieldset>
-            <fieldset class="sfilters__group"><legend class="mono" data-en="More">Aur</legend>
-              <label class="sfilters__check"><input type="checkbox" id="fCustom"> <span data-en="✏️ Can be personalised">✏️ Naam likhwa sakte ho</span></label>
-              <label class="sfilters__check"><input type="checkbox" id="fSale"> <span data-en="🏷️ On sale">🏷️ Sale pe hai</span></label>
+            <fieldset class="sfilters__group" id="fColour"><legend class="mono" data-hi="Rang">Colour</legend><div class="sfilters__swatches"></div><p class="sfilters__picked" id="fColourPicked"></p></fieldset>
+            <fieldset class="sfilters__group"><legend class="mono" data-hi="Aur">More</legend>
+              <label class="sfilters__check"><input type="checkbox" id="fCustom"> <span data-hi="✏️ Naam likhwa sakte ho">✏️ Can be personalised</span></label>
+              <label class="sfilters__check"><input type="checkbox" id="fSale"> <span data-hi="🏷️ Sale pe hai">🏷️ On sale</span></label>
             </fieldset>
-            <p class="sfilters__note hand" aria-hidden="true" data-en="Can't find it? We'll design it! →">Nahi mila? Hum design kar denge! →</p>
-            <button type="button" class="btn btn--ink btn--block sfilters__done" id="shopFiltersDone" data-en="Show results">Results dikhao</button>
+            <p class="sfilters__note hand" aria-hidden="true" data-hi="Nahi mila? Hum design kar denge! →">Can't find it? We'll design it! →</p>
+            <button type="button" class="btn btn--ink btn--block sfilters__done" id="shopFiltersDone" data-hi="Results dikhao">Show results</button>
           </aside>
 
           <div class="shop__main">
@@ -142,20 +142,20 @@
     <section class="section section--paper2" id="how-to-order">
       <div class="wrap">
         <div class="section__head">
-          <h2 data-en="Ordering is &lt;span class=&quot;squiggle&quot;&gt;easy&lt;/span&gt;.">Order karna <span class="squiggle">easy</span> hai.</h2>
-          <p class="section__sub" data-en="No cart and no online payment. We confirm everything with you on WhatsApp first.">Na cart, na online payment. Pehle WhatsApp pe sab confirm karte hain, phir print.</p>
+          <h2 data-hi="Order karna &lt;span class=&quot;squiggle&quot;&gt;easy&lt;/span&gt; hai.">Ordering is <span class="squiggle">easy</span>.</h2>
+          <p class="section__sub" data-hi="Na cart, na online payment. Pehle WhatsApp pe sab confirm karte hain, phir print.">No cart and no online payment. We confirm everything with you on WhatsApp first.</p>
         </div>
         <ol class="osteps">
           <li class="osteps__step"><span class="osteps__n mono">01</span><span class="osteps__note hand" aria-hidden="true">2 min ⏱️</span>
-            <h3 data-en="Pick a design">Design chuno</h3><p data-en="Choose the size, material, colour and quantity. Add a name if it can be personalised.">Size, material, rang aur quantity chuno. Personalise ho sakta hai toh naam bhi likh do.</p></li>
-          <li class="osteps__step"><span class="osteps__n mono">02</span><span class="osteps__note hand" aria-hidden="true" data-en="one tap 👆">bas ek tap 👆</span>
-            <h3 data-en="Order on WhatsApp">WhatsApp pe order</h3><p data-en="Tap Order on WhatsApp. Your order and its reference reach us in one message.">&quot;WhatsApp pe order karo&quot; dabao. Order aur uska reference ek hi message mein humare paas.</p></li>
-          <li class="osteps__step"><span class="osteps__n mono">03</span><span class="osteps__note hand" aria-hidden="true" data-en="fresh off the printer 🖨️">printer se seedha 🖨️</span>
-            <h3 data-en="We print it fresh">Hum fresh print karte hain</h3><p data-en="We confirm the price, you pay by UPI, and it reaches you in about 10 days. Track it any time.">Price confirm, aap UPI se pay karo, aur ~10 din mein order aapke ghar. Kabhi bhi track karo.</p></li>
+            <h3 data-hi="Design chuno">Pick a design</h3><p data-hi="Size, material, rang aur quantity chuno. Personalise ho sakta hai toh naam bhi likh do.">Choose the size, material, colour and quantity. Add a name if it can be personalised.</p></li>
+          <li class="osteps__step"><span class="osteps__n mono">02</span><span class="osteps__note hand" aria-hidden="true" data-hi="bas ek tap 👆">one tap 👆</span>
+            <h3 data-hi="WhatsApp pe order">Order on WhatsApp</h3><p data-hi="&amp;quot;WhatsApp pe order karo&amp;quot; dabao. Order aur uska reference ek hi message mein humare paas.">Tap Order on WhatsApp. Your order and its reference reach us in one message.</p></li>
+          <li class="osteps__step"><span class="osteps__n mono">03</span><span class="osteps__note hand" aria-hidden="true" data-hi="printer se seedha 🖨️">fresh off the printer 🖨️</span>
+            <h3 data-hi="Hum fresh print karte hain">We print it fresh</h3><p data-hi="Price confirm, aap UPI se pay karo, aur ~10 din mein order aapke ghar. Kabhi bhi track karo.">We confirm the price, you pay by UPI, and it reaches you in about 10 days. Track it any time.</p></li>
         </ol>
         <div class="shop__custom">
-          <p class="hand" data-en="Didn't find it? We'll make it for you!">Jo chahiye woh nahi mila? Hum bana denge!</p>
-          <a href="pricing.html#quote" class="btn btn--accent" data-en="⚡ Get a custom print price">⚡ Custom print ka price lo</a>
+          <p class="hand" data-hi="Jo chahiye woh nahi mila? Hum bana denge!">Didn't find it? We'll make it for you!</p>
+          <a href="pricing.html#quote" class="btn btn--accent" data-hi="⚡ Custom print ka price lo">⚡ Get a custom print price</a>
         </div>
       </div>
     </section>
@@ -171,7 +171,7 @@
             <span class="logo__text">make<b>me</b>proto</span>
             <svg class="logo__fil" viewBox="0 0 200 24" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M3 2c0 10 6 15 22 15 30 0 60-5 100-5 30 0 50 2 60 6 6 2 10-4 4-6s-8 6 8 8"/></svg>
           </a>
-          <p class="footer__tag">3D Design &amp; Printing Services<br><b data-en="Think it. Design it. Print it.">Socho. Design Karo. Print Karo.</b></p>
+          <p class="footer__tag">MakeMeProto (Make Me Proto): 3D Design &amp; Printing Services<br><b data-hi="Socho. Design Karo. Print Karo.">Think it. Design it. Print it.</b></p>
         <p class="footer__made hand">Made with ☕ + PLA by two friends in <span data-city>Ahmedabad</span>.</p>
         <div class="footer__social" aria-label="Follow MakeMeProto">
           <a href="https://www.linkedin.com/company/makemeproto" target="_blank" rel="noopener" aria-label="MakeMeProto on LinkedIn"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4.98 3.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5ZM3 9.5h4V21H3V9.5Zm7 0h3.8v1.6h.06c.53-1 1.84-2.06 3.79-2.06 4.05 0 4.8 2.67 4.8 6.13V21h-4v-5.1c0-1.22-.02-2.79-1.7-2.79-1.7 0-1.96 1.33-1.96 2.7V21h-4V9.5Z"/></svg></a>
@@ -191,6 +191,8 @@
           <p class="footer__h mono">Explore</p>
           <a href="shop.html">Shop</a>
           <a href="services.html">Services</a>
+          <a href="custom-3d-printing.html">Custom 3D Printing</a>
+          <a href="3d-printing-ahmedabad.html">3D Printing in Ahmedabad</a>
           <a href="pricing.html#quote">Instant Quote</a>
           <a href="track.html">Track Order</a>
           <a href="media.html">Gallery</a>
@@ -265,7 +267,7 @@
   </a>
   <!-- @end -->
 
-  <script src="js/main.js?v=20261130f"></script>
+  <script src="js/main.js?v=20261213a"></script>
   <script src="js/shop.js?v=20261128l" defer></script>
 </body>
 </html>
