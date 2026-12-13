@@ -46,7 +46,7 @@ const TABS = {
   careers: ["Received", "Reference", "Status", "Position", "Applicant name", "Phone number", "Email address", "City", "Portfolio link", "Cover note", "Attachments", "Submitted from"],
   newsletter: ["Subscribed", "Reference", "Status", "Email address", "First name", "Interests", "Language", "Submitted from", "Unsubscribe key"],
 };
-const HEADER_VERSION = "10";
+const HEADER_VERSION = "11";
 
 /* Order stages the customer sees on the Track order page. Pick one from the Status dropdown in the Quotes tab. */
 const ORDER_STATUSES = ["New", "Quote sent", "Confirmed", "Printing", "Ready", "Shipped", "Delivered", "On hold", "Cancelled"];   // bump when the headers above change; the sheet is updated on the next entry
@@ -442,10 +442,10 @@ function alertOnce_(subject, body) {
      GOOGLE_WEB_CLIENT_ID   the "Web application" OAuth client ID the app signs in with
    ========================================================================================= */
 const ADMIN_TABS = {
-  expenses:  ["ID", "Date", "Amount (₹)", "Category", "Paid by", "Payment method", "Note", "Added by", "Added at", "Split"],
+  expenses:  ["ID", "Date", "Amount (₹)", "Category", "Paid by", "Payment method", "Note", "Added by", "Added at", "Split", "Investment"],
   stock:     ["ID", "Material", "Colour", "Brand", "Spool size (g)", "Remaining (g)", "Low stock at (g)", "Note", "Updated", "Updated by", "Colour (hex)"],
-  payments:  ["ID", "Date", "Amount (₹)", "Order ref", "Customer", "Phone", "Type", "Payment method", "Note", "Added by", "Added at"],
-  documents: ["Number", "Type", "Date", "Order ref", "Customer", "Phone", "Items", "Subtotal (₹)", "Discount (₹)", "GST (₹)", "Total (₹)", "Created by", "Created at"],
+  payments:  ["ID", "Date", "Amount (₹)", "Order ref", "Customer", "Phone", "Type", "Payment method", "Note", "Added by", "Added at", "Cost (₹)"],
+  documents: ["Number", "Type", "Date", "Order ref", "Customer", "Phone", "Items", "Subtotal (₹)", "Discount (₹)", "GST (₹)", "Total (₹)", "Created by", "Created at", "Customer GSTIN"],
   tasks:     ["ID", "Task", "Assigned to", "Due", "Status", "Order ref", "Note", "Created by", "Created at", "Done at"],
   jobs:      ["ID", "Job", "Order ref", "Printer", "Spool ID", "Filament (g)", "Print time (h)", "Status", "Position", "Started", "Finished", "Note", "Updated by"],
   media:     ["ID", "Date", "Type", "Title", "Caption", "File ID", "Kind", "On website", "Instagram", "LinkedIn", "Added by", "Added at", "Pinned"],
@@ -495,7 +495,7 @@ const DEFAULT_OPS_SETTINGS = {
   rates: {},              // filled from materials (₹ per gram it costs us), kept for older app versions
   gstPct: 0,              // 0 until you register for GST
   quoteValidDays: 7,
-  business: { name: "MakeMeProto", phone: "", email: "contact@makemeproto.com", address: "Ahmedabad, Gujarat", gstin: "", upi: "" },
+  business: { name: "MakeMeProto", phone: "", email: "contact@makemeproto.com", address: "Ahmedabad, Gujarat", gstin: "", udyam: "", upi: "" },
   serviceEveryHours: 150,   // remind to service a printer after this many print hours
   // WhatsApp messages the app fills in. {name} {ref} {link} {courier} {tracking} are replaced.
   templates: {
@@ -742,7 +742,7 @@ function applicationOut_(r) {
 function expenseOut_(r) {
   const v = r.v;
   return { id: txt_(v[0]), date: day_(v[1]), amount: Number(v[2]) || 0, category: txt_(v[3]), paidBy: txt_(v[4]), method: txt_(v[5]),
-    note: txt_(v[6]), addedBy: txt_(v[7]), addedAt: txt_(v[8]), split: txt_(v[9]) };
+    note: txt_(v[6]), addedBy: txt_(v[7]), addedAt: txt_(v[8]), split: txt_(v[9]), investment: txt_(v[10]) === "Yes" };
 }
 function spoolOut_(r) {
   const v = r.v;
@@ -970,7 +970,7 @@ function adminAddExpense_(ss, d, who) {
   const c = checkExpense(d);
   if (!c.ok) return c;
   const sh = ss.getSheetByName(ADMIN_TAB_TITLES.expenses), id = shortId_("E");
-  sh.appendRow([id, String(d.date), c.amount, cell(c.category), cell(c.paidBy || who.name), cell(clean(d.method, 30)), cell(clean(d.note, 200)), who.email, stamp_(), cell(c.split)]);
+  sh.appendRow([id, String(d.date), c.amount, cell(c.category), cell(c.paidBy || who.name), cell(clean(d.method, 30)), cell(clean(d.note, 200)), who.email, stamp_(), cell(c.split), d.investment ? "Yes" : ""]);
   sh.getRange(sh.getLastRow(), 2).setNumberFormat("dd MMM yyyy");
   return { ok: true, id: id };
 }
@@ -981,7 +981,7 @@ function adminUpdateExpense_(ss, d, who) {
   if (!row) return { ok: false, error: "notfound", message: "That expense wasn't found. It may have been deleted." };
   sh.getRange(row, 2, 1, 6).setValues([[String(d.date), c.amount, cell(c.category), cell(c.paidBy || who.name), cell(clean(d.method, 30)), cell(clean(d.note, 200))]]);
   sh.getRange(row, 2).setNumberFormat("dd MMM yyyy");
-  sh.getRange(row, 10).setValue(cell(c.split));
+  sh.getRange(row, 10, 1, 2).setValues([[cell(c.split), d.investment ? "Yes" : ""]]);
   return { ok: true, id: String(d.id) };
 }
 
@@ -1119,7 +1119,7 @@ function checkSettings(d) {
     serviceEveryHours: Math.round(num(d.serviceEveryHours, 10, 5000, D.serviceEveryHours)),
     templates: Object.keys(D.templates).reduce((o, k) => { const t = clean((d.templates || {})[k], 600); o[k] = t || D.templates[k]; return o; }, {}),
     business: { name: clean(b.name, 60) || "MakeMeProto", phone: clean(b.phone, 20), email: clean(b.email, 80), address: clean(b.address, 200),
-      gstin: clean(b.gstin, 20).toUpperCase(), upi: clean(b.upi, 60) } } };
+      gstin: clean(b.gstin, 20).toUpperCase(), udyam: clean(b.udyam, 30).toUpperCase(), upi: clean(b.upi, 60) } } };
 }
 function adminSaveSettings_(d) {
   const c = checkSettings(d);
@@ -1133,7 +1133,7 @@ function adminSaveSettings_(d) {
 function paymentOut_(r) {
   const v = r.v;
   return { id: txt_(v[0]), date: day_(v[1]), amount: Number(v[2]) || 0, ref: txt_(v[3]), customer: txt_(v[4]), phone: txt_(v[5]), type: txt_(v[6]),
-    method: txt_(v[7]), note: txt_(v[8]), addedBy: txt_(v[9]), addedAt: txt_(v[10]) };
+    method: txt_(v[7]), note: txt_(v[8]), addedBy: txt_(v[9]), addedAt: txt_(v[10]), cost: Number(v[11]) || 0 };
 }
 // pure
 function checkPayment(d) {
@@ -1142,14 +1142,16 @@ function checkPayment(d) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(d.date || ""))) return { ok: false, error: "date", message: "Pick a date." };
   if (PAYMENT_TYPES.indexOf(String(d.type)) < 0) return { ok: false, error: "type", message: "Pick advance, full payment, balance or refund." };
   if (!clean(d.ref, 20) && !clean(d.customer, 60)) return { ok: false, error: "who", message: "Pick an order or add the customer's name." };
-  return { ok: true, amount: String(d.type) === "Refund" ? -amount : amount };
+  // what this sale cost us (filament, time, parts); profit = amount − cost. Never above the amount, none on a refund.
+  const cost = String(d.type) === "Refund" ? 0 : Math.min(amount, Math.max(0, Math.round((Number(d.cost) || 0) * 100) / 100));
+  return { ok: true, amount: String(d.type) === "Refund" ? -amount : amount, cost: cost };
 }
 function adminAddPayment_(ss, d, who) {
   const c = checkPayment(d);
   if (!c.ok) return c;
   const sh = ss.getSheetByName(ADMIN_TAB_TITLES.payments), id = shortId_("P");
   sh.appendRow([id, String(d.date), c.amount, cell(clean(d.ref, 20).toUpperCase()), cell(clean(d.customer, 60)), digits(d.phone).slice(-10), String(d.type),
-    cell(clean(d.method, 30)), cell(clean(d.note, 200)), who.email, stamp_()]);
+    cell(clean(d.method, 30)), cell(clean(d.note, 200)), who.email, stamp_(), c.cost || ""]);
   sh.getRange(sh.getLastRow(), 2).setNumberFormat("dd MMM yyyy");
   return { ok: true, id: id };
 }
@@ -1158,7 +1160,7 @@ function adminAddPayment_(ss, d, who) {
 function documentOut_(r) {
   const v = r.v;
   return { number: txt_(v[0]), type: txt_(v[1]), date: day_(v[2]), ref: txt_(v[3]), customer: txt_(v[4]), phone: txt_(v[5]), items: txt_(v[6]),
-    subtotal: Number(v[7]) || 0, discount: Number(v[8]) || 0, gst: Number(v[9]) || 0, total: Number(v[10]) || 0, createdBy: txt_(v[11]), createdAt: txt_(v[12]) };
+    subtotal: Number(v[7]) || 0, discount: Number(v[8]) || 0, gst: Number(v[9]) || 0, total: Number(v[10]) || 0, createdBy: txt_(v[11]), createdAt: txt_(v[12]), customerGstin: txt_(v[13]) };
 }
 // pure: works out the totals the same way the app does
 function checkDocument(d, gstPct) {
@@ -1188,7 +1190,7 @@ function adminIssueDocument_(ss, d, who) {
     const lines = c.items.map((i) => i.qty + " × " + i.name + " @ ₹" + i.rate).join("\n");
     const sh = ss.getSheetByName(ADMIN_TAB_TITLES.documents);
     sh.appendRow([number, d.type, date, cell(clean(d.ref, 20).toUpperCase()), cell(clean(d.customer, 60)), digits(d.phone).slice(-10), cell(lines),
-      c.subtotal, c.discount, c.gst, c.total, who.email, stamp_()]);
+      c.subtotal, c.discount, c.gst, c.total, who.email, stamp_(), cell(clean(d.customerGstin, 20).toUpperCase())]);
     sh.getRange(sh.getLastRow(), 3).setNumberFormat("dd MMM yyyy");
     return { ok: true, number: number, date: date, subtotal: c.subtotal, discount: c.discount, gst: c.gst, total: c.total, settings: settings };
   } finally { lock.releaseLock(); }
