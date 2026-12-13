@@ -10,7 +10,7 @@ X gets the wide assets/og/<page>.png (or index.png).
     python3 tools/seo.py           # update all pages
     python3 tools/seo.py --check   # fail if any page is out of date (used in CI)
 """
-import json, pathlib, re, sys
+import html, json, pathlib, re, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SITE = "https://makemeproto.com/"
@@ -24,6 +24,7 @@ BUSINESS = {
     "@type": "LocalBusiness",
     "@id": SITE + "#business",
     "name": "MakeMeProto",
+    "alternateName": ["Make Me Proto", "MakeMeProto 3D Printing", "makemeproto.com", "MakeMyProto"],
     "description": "3D design and 3D printing in Ahmedabad: prototypes, replacement parts, custom gifts, student projects and ready-made prints, delivered across India.",
     "url": SITE,
     "logo": SITE + "assets/brand/makemeproto-icon-4k.png",
@@ -39,7 +40,33 @@ BUSINESS = {
 LD_PAGES = {"index", "contact"}
 
 # Tells Google the site's name, so results show "MakeMeProto" above the address (home page only).
-WEBSITE = {"@context": "https://schema.org", "@type": "WebSite", "name": "MakeMeProto", "alternateName": ["Make Me Proto", "makemeproto.com"], "url": SITE}
+WEBSITE = {"@context": "https://schema.org", "@type": "WebSite", "name": "MakeMeProto", "alternateName": ["Make Me Proto", "makemeproto.com", "MakeMyProto"], "url": SITE}
+
+
+# Pages that answer questions get FAQ structured data, read from their own <details><summary> blocks.
+FAQ_PAGES = {"guide", "custom-3d-printing", "3d-printing-ahmedabad"}
+# Landing pages also say what the service is, who offers it and where.
+SERVICE = {
+    "custom-3d-printing": ("Custom 3D printing", {"@type": "Country", "name": "India"}),
+    "3d-printing-ahmedabad": ("3D printing service in Ahmedabad", {"@type": "City", "name": "Ahmedabad"}),
+}
+
+
+def strip(s):
+    return " ".join(html.unescape(re.sub(r"<[^>]+>", " ", s)).split())
+
+
+def faq_ld(page_html):
+    qa = re.findall(r"<summary>(.*?)</summary>\s*<div class=\"faq__a\">(.*?)</div>", page_html, re.S)
+    return {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
+        {"@type": "Question", "name": strip(q), "acceptedAnswer": {"@type": "Answer", "text": strip(a)}} for q, a in qa]}
+
+
+def service_ld(key, desc):
+    name, area = SERVICE[key]
+    return {"@context": "https://schema.org", "@type": "Service", "name": name, "serviceType": "3D printing", "description": desc,
+            "provider": {"@id": SITE + "#business"}, "areaServed": area, "url": SITE + key + ".html",
+            "offers": {"@type": "Offer", "priceCurrency": "INR", "priceSpecification": {"@type": "UnitPriceSpecification", "price": 5, "priceCurrency": "INR", "unitText": "per gram (PLA)"}}}
 
 
 def is_verification(page):
@@ -47,9 +74,9 @@ def is_verification(page):
     return re.fullmatch(r"google[0-9a-f]+\.html", page.name) is not None
 
 
-def block(page, html):
-    title = re.search(r"<title>(.*?)</title>", html, re.S).group(1).strip()
-    desc = re.search(r'<meta name="description" content="([^"]*)">', html).group(1)
+def block(page, page_html):
+    title = re.search(r"<title>(.*?)</title>", page_html, re.S).group(1).strip()
+    desc = re.search(r'<meta name="description" content="([^"]*)">', page_html).group(1)
     key = page.stem
     url = SITE + ("" if key == "index" else page.name)
     img = key if (ROOT / "assets/og" / f"{key}.png").exists() else "index"
@@ -70,7 +97,9 @@ def block(page, html):
         f'  <meta name="twitter:image" content="{SITE}assets/og/{img}.png">',
         '  <meta name="theme-color" content="#FF5A1F">',
     ] + ([f'  <script type="application/ld+json">{json.dumps(BUSINESS, ensure_ascii=False)}</script>'] if key in LD_PAGES else [])
-      + ([f'  <script type="application/ld+json">{json.dumps(WEBSITE, ensure_ascii=False)}</script>'] if key == "index" else []) + [
+      + ([f'  <script type="application/ld+json">{json.dumps(WEBSITE, ensure_ascii=False)}</script>'] if key == "index" else [])
+      + ([f'  <script type="application/ld+json">{json.dumps(service_ld(key, html.unescape(desc)), ensure_ascii=False)}</script>'] if key in SERVICE else [])
+      + ([f'  <script type="application/ld+json">{json.dumps(faq_ld(page_html), ensure_ascii=False)}</script>'] if key in FAQ_PAGES else []) + [
         "  " + END,
     ])
 

@@ -25,7 +25,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700;800;900&family=Red+Hat+Text:wght@400;500;600;700&family=Red+Hat+Mono:wght@400;500;600&family=Caveat:wght@500;700&family=Kalam:wght@700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=20261130f">
+  <link rel="stylesheet" href="css/style.css?v=20261213a">
   <link rel="preconnect" href="https://script.google.com">
   <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
   <script>try { if (!localStorage.getItem("mmp-pricing")) document.documentElement.classList.add("price-loading"); } catch (e) {}</script>
@@ -68,7 +68,7 @@
     <section class="section" id="quote">
       <div class="wrap">
         <div class="section__head">
-          <h2 data-en="How much? Find out &lt;span class=&quot;squiggle&quot;&gt;now&lt;/span&gt;.">Kitna lagega? <span class="squiggle">Abhi</span> pata karo.</h2>
+          <h2 data-hi="Kitna lagega? &lt;span class=&quot;squiggle&quot;&gt;Abhi&lt;/span&gt; pata karo.">How much? Find out <span class="squiggle">now</span>.</h2>
           <p class="section__sub">Upload an STL file or enter an approximate weight. You get an estimate in seconds, and <span class="hl">nothing is sent until you press Send</span>.</p>
         </div>
 
@@ -79,7 +79,7 @@
               <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 32V10M15 19l9-9 9 9"/><path d="M8 30v8h32v-8"/></svg>
               <p><b>Drop your STL file here</b><br><span>or <label for="stlFile" class="link">browse</label> · up to 500 MB</span></p>
               <p class="drop__file mono" id="fileInfo" hidden></p>
-              <p class="drop__note hand" aria-hidden="true" data-en="Just drag it in, done! ✨">Bas drag karo, ho gaya! ✨</p>
+              <p class="drop__note hand" aria-hidden="true" data-hi="Bas drag karo, ho gaya! ✨">Just drag it in, done! ✨</p>
             </div>
             <p class="sample">No file handy? <button type="button" class="link" id="sampleBtn">Try a sample (phone stand)</button></p>
 
@@ -99,7 +99,7 @@
                   <option value="ABS">ABS: heat resistant, functional</option>
                   <option value="TPU">TPU: flexible, rubber-like</option>
                 </select>
-                <small class="hnote hand" id="matNote" data-en="Not sure? Pick PLA 😉">Confused? PLA le lo 😉</small>
+                <small class="hnote hand" id="matNote" data-hi="Confused? PLA le lo 😉">Not sure? Pick PLA 😉</small>
               </label>
               <label class="field">
                 <span>Quantity</span>
@@ -127,15 +127,15 @@
             <label class="field">
               <span>Strength (infill) <b class="mono" id="infillVal">20%</b></span>
               <input type="range" id="infill" min="10" max="100" step="5" value="20">
-              <small class="hnote hand" data-en="More infill = stronger (and a bit heavier) 💪 · 15–20% is plenty for display pieces">Zyada infill = zyada strong (aur thoda heavy) 💪 · showpiece ke liye 15–20% kaafi hai</small>
+              <small class="hnote hand" data-hi="Zyada infill = zyada strong (aur thoda heavy) 💪 · showpiece ke liye 15–20% kaafi hai">More infill = stronger (and a bit heavier) 💪 · 15–20% is plenty for display pieces</small>
             </label>
           </form>
 
           <aside class="quote__result" aria-live="polite">
-            <p class="sticky hand" aria-hidden="true" data-en="Don&#x27;t know the weight?&lt;br&gt;No worries, just send a photo 🙂">Weight nahi pata?<br>No tension, bas photo bhejo 🙂</p>
+            <p class="sticky hand" aria-hidden="true" data-hi="Weight nahi pata?&lt;br&gt;No tension, bas photo bhejo 🙂">Don't know the weight?<br>No worries, just send a photo 🙂</p>
             <p class="mono quote__label">Estimated price</p>
             <p class="quote__price" id="price">₹ —</p>
-            <p class="quote__cheer hand" id="cheer" aria-hidden="true" data-en="That&#x27;s it! 🎉">Bas itna hi! 🎉</p>
+            <p class="quote__cheer hand" id="cheer" aria-hidden="true" data-hi="Bas itna hi! 🎉">That's it! 🎉</p>
             <p class="quote__note" id="priceNote">Upload a file or enter a weight to see your estimate.</p>
             <dl class="quote__stats mono">
               <div><dt>Weight</dt><dd id="statWeight">—</dd></div>
@@ -143,9 +143,9 @@
               <div><dt>Size</dt><dd id="statSize">—</dd></div>
               <div><dt>Volume</dt><dd id="statVol">—</dd></div>
             </dl>
-            <p class="quote__eta hand" data-en="🚚 At your door in about 10 days">🚚 ~10 din mein aapke ghar pe</p>
+            <p class="quote__eta hand" data-hi="🚚 ~10 din mein aapke ghar pe">🚚 At your door in about 10 days</p>
             <form class="order" id="orderForm" novalidate>
-              <p class="order__title hand" data-en="Like it? Send it to us 👇">Pasand aaya? Humein bhejo 👇</p>
+              <p class="order__title hand" data-hi="Pasand aaya? Humein bhejo 👇">Like it? Send it to us 👇</p>
               <div class="hp" aria-hidden="true"><label>Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
               <div class="order__row">
                 <label class="field"><span>Your name</span><input type="text" id="oName" required autocomplete="name" maxlength="80"></label>
@@ -172,7 +172,7 @@
     <section class="section section--paper2" id="prices">
       <div class="wrap">
         <div class="section__head">
-          <h2 data-en="What will it &lt;span class=&quot;squiggle&quot;&gt;cost&lt;/span&gt;?">Kitne ka <span class="squiggle">padega</span>?</h2>
+          <h2 data-hi="Kitne ka &lt;span class=&quot;squiggle&quot;&gt;padega&lt;/span&gt;?">What will it <span class="squiggle">cost</span>?</h2>
           <p>Real examples worked out with the same formula as the calculator above (20% infill). Weights are typical; yours may differ.</p>
         </div>
         <div class="exs">
@@ -181,7 +181,7 @@
             <h3>Keychain</h3>
             <p class="ex__meta mono">~8 g · PLA</p>
             <p class="ex__price" data-grams="8" data-mat="PLA" data-qty="1">₹—</p>
-            <p class="ex__note hand" data-en="One costs ₹300, and so do five 😉">Ek ka bhi ₹300, paanch ka bhi ₹300 😉</p>
+            <p class="ex__note hand" data-hi="Ek ka bhi ₹300, paanch ka bhi ₹300 😉">One costs ₹300, and so do five 😉</p>
             <button type="button" class="ex__try link" data-grams="8" data-mat="PLA">Calculate this →</button>
           </article>
           <article class="ex">
@@ -225,7 +225,7 @@
             <button type="button" class="ex__try link" data-grams="400" data-mat="PLA">Calculate this →</button>
           </article>
         </div>
-        <p class="exs__foot hand" data-en="+ 3D design (if you don&#x27;t have a file) starts from ₹300/hour. You always get the price first. 🤝">+ 3D design (if you don't have a file) starts from ₹300/hour. Price pehle batayenge, hamesha. 🤝</p>
+        <p class="exs__foot hand" data-hi="+ 3D design (if you don't have a file) starts from ₹300/hour. Price pehle batayenge, hamesha. 🤝">+ 3D design (if you don't have a file) starts from ₹300/hour. You always get the price first. 🤝</p>
       </div>
     </section>
 
@@ -233,12 +233,12 @@
     <section class="section" id="materials">
       <div class="wrap">
         <div class="section__head">
-          <h2 data-en="The right material for the job.">Sahi material, sahi kaam.</h2>
+          <h2 data-hi="Sahi material, sahi kaam.">The right material for the job.</h2>
           <p class="section__sub">Not sure which one? Tell us what the part will do and we'll suggest the right material.</p>
         </div>
         <div class="mats">
           <article class="mat">
-            <p class="annot annot--mat hand" aria-hidden="true"><span data-en="Not sure? Start with this one!">Confused? Isi se shuru karo!</span><svg viewBox="0 0 50 44"><path d="M4 8c20-4 34 6 36 30m0 0-7-7m7 7 5-9"/></svg></p>
+            <p class="annot annot--mat hand" aria-hidden="true"><span data-hi="Confused? Isi se shuru karo!">Not sure? Start with this one!</span><svg viewBox="0 0 50 44"><path d="M4 8c20-4 34 6 36 30m0 0-7-7m7 7 5-9"/></svg></p>
             <div class="mat__swatch" style="--c:#FF5A1F"></div>
             <h3>PLA</h3>
             <p>Easy, accurate, many colours. Best for gifts, models, prototypes and display pieces.</p>
@@ -275,7 +275,7 @@
             <div class="mat__swatch" style="--c:#141414"></div>
             <h3>TPU</h3>
             <p>Flexible like rubber. Phone cases, gaskets, grips, bumpers and wearable parts.</p>
-            <p class="mat__aside hand" data-en="Psst… this one bends!">Psst… isse bend kar sakte ho!</p>
+            <p class="mat__aside hand" data-hi="Psst… isse bend kar sakte ho!">Psst… this one bends!</p>
             <ul class="mono">
               <li><span>Strength</span><i style="--v:3"></i></li>
               <li><span>Heat</span><i style="--v:2"></i></li>
@@ -299,7 +299,7 @@
             <span class="logo__text">make<b>me</b>proto</span>
             <svg class="logo__fil" viewBox="0 0 200 24" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M3 2c0 10 6 15 22 15 30 0 60-5 100-5 30 0 50 2 60 6 6 2 10-4 4-6s-8 6 8 8"/></svg>
           </a>
-          <p class="footer__tag">3D Design &amp; Printing Services<br><b data-en="Think it. Design it. Print it.">Socho. Design Karo. Print Karo.</b></p>
+          <p class="footer__tag">MakeMeProto (Make Me Proto): 3D Design &amp; Printing Services<br><b data-hi="Socho. Design Karo. Print Karo.">Think it. Design it. Print it.</b></p>
         <p class="footer__made hand">Made with ☕ + PLA by two friends in <span data-city>Ahmedabad</span>.</p>
         <div class="footer__social" aria-label="Follow MakeMeProto">
           <a href="https://www.linkedin.com/company/makemeproto" target="_blank" rel="noopener" aria-label="MakeMeProto on LinkedIn"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4.98 3.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5ZM3 9.5h4V21H3V9.5Zm7 0h3.8v1.6h.06c.53-1 1.84-2.06 3.79-2.06 4.05 0 4.8 2.67 4.8 6.13V21h-4v-5.1c0-1.22-.02-2.79-1.7-2.79-1.7 0-1.96 1.33-1.96 2.7V21h-4V9.5Z"/></svg></a>
@@ -319,6 +319,8 @@
           <p class="footer__h mono">Explore</p>
           <a href="shop.html">Shop</a>
           <a href="services.html">Services</a>
+          <a href="custom-3d-printing.html">Custom 3D Printing</a>
+          <a href="3d-printing-ahmedabad.html">3D Printing in Ahmedabad</a>
           <a href="pricing.html#quote">Instant Quote</a>
           <a href="track.html">Track Order</a>
           <a href="media.html">Gallery</a>
@@ -358,7 +360,7 @@
   <div class="dropall" id="dropAll" aria-hidden="true">
     <div class="dropall__card">
       <svg viewBox="0 0 48 48"><path d="M24 32V10M15 19l9-9 9 9"/><path d="M8 30v8h32v-8"/></svg>
-      <b class="hand" data-en="Drop it! 📦">Chhod do! 📦</b>
+      <b class="hand" data-hi="Chhod do! 📦">Drop it! 📦</b>
       <span>Drop your STL anywhere. Price in seconds.</span>
     </div>
   </div>
@@ -402,6 +404,6 @@
   </a>
   <!-- @end -->
 
-  <script src="js/main.js?v=20261130f"></script>
+  <script src="js/main.js?v=20261213a"></script>
 </body>
 </html>
