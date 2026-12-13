@@ -1319,6 +1319,13 @@ function adminJobStatus_(ss, d, who) {
   const sh = ss.getSheetByName(ADMIN_TAB_TITLES.jobs), row = d.id ? findRow_(sh, 1, d.id) : 0;
   if (!row) return { ok: false, error: "notfound", message: "That job wasn't found." };
   const job = jobOut_({ row: row, v: sh.getRange(row, 1, 1, ADMIN_TABS.jobs.length).getValues()[0] });
+  // trying a failed print again: a fresh job at the end of the queue; the failed one stays as a record of what went wrong
+  if (status === "Queued" && job.status === "Failed") {
+    const r = adminSaveJob_(ss, { title: job.title, ref: job.ref, printer: d.printer || job.printer, spoolId: job.spoolId, grams: job.grams, hours: job.hours,
+      note: clean("Reprint (" + (job.reason || "failed") + ")", 300) }, who);
+    if (r.ok) sh.getRange(row, 14).setValue(cell(clean((job.reason || "Other") + " · tried again", 60)));
+    return r.ok ? { ok: true, spool: null } : r;
+  }
   // when a print ends (done or failed), the app says what was really used: grams and which spool
   const used = jobUse(job, d);
   const takeOff = used.spoolId && used.grams > 0 && ((status === "Done" && job.status !== "Done") || (status === "Failed" && d.grams != null && job.status !== "Failed"));
@@ -1338,7 +1345,7 @@ function adminJobStatus_(ss, d, who) {
       }
     }
   }
-  if (status === "Done" && job.status !== "Done") sh.getRange(row, 11).setValue(new Date()).setNumberFormat("dd MMM yyyy, HH:mm");
+  if ((status === "Done" && job.status !== "Done") || (status === "Failed" && job.status !== "Failed")) sh.getRange(row, 11).setValue(new Date()).setNumberFormat("dd MMM yyyy, HH:mm");
   if (takeOff) {   // take the filament off the spool (a failed print used filament too)
     const ss2 = ss.getSheetByName(ADMIN_TAB_TITLES.stock), srow = findRow_(ss2, 1, used.spoolId);
     if (srow) {
