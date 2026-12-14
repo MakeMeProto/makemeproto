@@ -234,11 +234,19 @@
       document.title = `${p.title} | MakeMeProto Shop`;
       const desc = (p.description || `${p.title}, 3D printed in Ahmedabad.`).replace(/\s+/g, " ").slice(0, 155);
       $('meta[name="description"]')?.setAttribute("content", desc);
+      // each product is its own page for Google: its address, not the blank product.html
+      const own = "https://makemeproto.com/" + productUrl(p).replace(/&sample=1$/, "");
+      let can = $('link[rel="canonical"]');
+      if (!can) { can = document.createElement("link"); can.rel = "canonical"; document.head.appendChild(can); }
+      can.href = own;
+      let ogu = $('meta[property="og:url"]');
+      if (!ogu) { ogu = document.createElement("meta"); ogu.setAttribute("property", "og:url"); document.head.appendChild(ogu); }
+      ogu.setAttribute("content", own);
       let ld = $("#productLd");
       if (!ld) { ld = document.createElement("script"); ld.type = "application/ld+json"; ld.id = "productLd"; document.head.appendChild(ld); }
       ld.textContent = JSON.stringify({ "@context": "https://schema.org", "@type": "Product", name: p.title, description: desc, image: p.images, sku: p.id, category: p.category,
         brand: { "@type": "Brand", name: "MakeMeProto" },
-        offers: { "@type": "Offer", priceCurrency: "INR", price: p.price, availability: "https://schema.org/MadeToOrder", url: location.href.split("#")[0] } });
+        offers: { "@type": "Offer", priceCurrency: "INR", price: p.price, availability: "https://schema.org/MadeToOrder", url: own } });
     }
 
     function chips(list, cur, attr, label) {
