@@ -82,13 +82,13 @@ def block(page, page_html):
     img = key if (ROOT / "assets/og" / f"{key}.png").exists() else "index"
     return "\n".join([
         START,
-        f'  <link rel="canonical" href="{url}">',
+    ] + ([] if key == "product" else [f'  <link rel="canonical" href="{url}">']) + [   # product.html: shop.js sets each product's own address
         '  <meta property="og:type" content="website">',
         '  <meta property="og:site_name" content="MakeMeProto">',
         '  <meta property="og:locale" content="en_IN">',
         f'  <meta property="og:title" content="{title}">',
         f'  <meta property="og:description" content="{desc}">',
-        f'  <meta property="og:url" content="{url}">',
+    ] + ([] if key == "product" else [f'  <meta property="og:url" content="{url}">']) + [
         f'  <meta property="og:image" content="{SITE}assets/og/thumb.png">',
         '  <meta property="og:image:width" content="256">',
         '  <meta property="og:image:height" content="256">',
