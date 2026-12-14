@@ -2328,7 +2328,7 @@ html.price-updated :is([data-rate], [data-min-price], .mat__price, .ex__price, #
 .pbadge { display: inline-flex; align-items: center; height: 24px; padding: 0 9px; font: 700 .74rem/1 var(--f-body); border-radius: 99px; background: var(--white); color: var(--ink); }
 .pbadge--sale { background: var(--accent); color: var(--white); }
 .pcard__top .pbadge--sale { position: absolute; top: 12px; right: 12px; z-index: 1; }
-.pcard__custom { position: absolute; left: 12px; bottom: 12px; z-index: 1; height: 28px; display: inline-flex; align-items: center; padding: 0 10px; border-radius: 99px;
+.pcard__custom { position: absolute; left: 12px; bottom: calc(14% + 8px); z-index: 1; height: 28px; display: inline-flex; align-items: center; padding: 0 10px; border-radius: 99px;
   background: rgba(255,253,248,.94); font: 600 .78rem/1 var(--f-body); color: var(--ink); box-shadow: 0 2px 6px rgba(0,0,0,.08); }
 .pcard__body { position: relative; z-index: 1; flex: 1; display: grid; grid-template-rows: auto auto 1fr auto; gap: 4px; padding: 16px; }
 .pcard__cat { font-size: .7rem; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); margin: 0; }
@@ -2507,9 +2507,9 @@ body[data-page="product"] .price-float, body[data-page="shop"] .price-float { di
   .pcard__dots .cdot { width: 13px; height: 13px; }
   .pcard__meta { font-size: .72rem; margin-top: 6px; padding-top: 8px; }
   .pcard__sticker { top: 8px; left: 8px; font-size: .85rem; padding: 4px 7px 5px; }
-  .pcard__top .pbadge--sale { top: auto; bottom: 8px; right: 8px; height: 22px; font-size: .68rem; padding: 0 7px; }
-  .pcard__sticker { max-width: calc(100% - 16px); white-space: nowrap; overflow: hidden; }
-  .pcard__custom { left: 8px; bottom: 8px; height: 24px; font-size: .68rem; padding: 0 8px; }
+  .pcard__top .pbadge--sale { top: 8px; bottom: auto; right: 8px; height: 22px; font-size: .68rem; padding: 0 7px; }
+  .pcard__sticker { max-width: calc(100% - 70px); white-space: nowrap; overflow: hidden; }
+  .pcard__custom { left: 8px; bottom: calc(16% + 4px); height: 24px; font-size: .68rem; padding: 0 8px; }
   .pcard--custom .pcard__title { font-size: 1.3rem; }
   .pcard__customin { padding: 20px 12px; gap: 8px; }
   .pcard__ask { font-size: .8rem; }
