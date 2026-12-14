@@ -2304,8 +2304,8 @@ html.price-updated :is([data-rate], [data-min-price], .mat__price, .ex__price, #
 .achip:hover { background: var(--accent); color: var(--white); }
 
 /* product grid */
-.pgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
-.pgrid--row { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.pgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); --cols: 3; --gap: 24px; container-type: inline-size; }
+.pgrid--row { grid-template-columns: repeat(4, minmax(0, 1fr)); --cols: 4; }
 .pcard { position: relative; display: flex; flex-direction: column; min-width: 0; background: var(--white); border: 1px solid var(--line); border-radius: var(--card-r, 18px); overflow: hidden;
   text-decoration: none; color: var(--ink); transition: transform .25s, box-shadow .25s, border-color .25s; }
 .pcard::before { content: ""; position: absolute; inset: auto 0 0 0; height: 0; z-index: 0; pointer-events: none;   /* layer stripes on hover, like the service cards */
@@ -2450,7 +2450,7 @@ body[data-page="product"] .price-float, body[data-page="shop"] .price-float { di
 .pdpbar { display: none; }
 
 @media (max-width: 1080px) {
-  .pgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); --cols: 2; }
 }
 @media (max-width: 980px) {
   .shop__head { grid-template-columns: 1fr; gap: 24px; }
@@ -2462,7 +2462,7 @@ body[data-page="product"] .price-float, body[data-page="shop"] .price-float { di
   .shopbar__search { grid-column: 1 / -1; }
   .shopbar__filters { display: flex; }
   .shop__body { grid-template-columns: 1fr; }
-  .pgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .pgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); --cols: 3; --gap: 16px; }
   /* filters become a sheet from the bottom */
   .sfilters { position: fixed; inset: auto 0 0 0; top: auto; z-index: 90; max-height: 84vh; overflow-y: auto; border-radius: 22px 22px 0 0; padding: 20px 20px calc(20px + env(safe-area-inset-bottom));
     transform: translateY(105%); transition: transform .35s cubic-bezier(.3,1.1,.5,1); box-shadow: 0 -20px 60px rgba(0,0,0,.25); }
@@ -2472,7 +2472,7 @@ body[data-page="product"] .price-float, body[data-page="shop"] .price-float { di
   .sfilters__note { display: none; }
   body.sheet-open { overflow: hidden; }
   body.sheet-open::after { content: ""; position: fixed; inset: 0; background: rgba(12,12,12,.45); z-index: 80; }
-  .pgrid--row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pgrid--row { grid-template-columns: repeat(2, minmax(0, 1fr)); --cols: 2; }
   .pdp__grid { grid-template-columns: 1fr; gap: 24px; }
   .pdp__gallery { position: static; }
   .osteps { grid-template-columns: 1fr; gap: 16px; }
@@ -2498,7 +2498,7 @@ body[data-page="product"] .price-float, body[data-page="shop"] .price-float { di
   .shop__cats .mfilter__btn { padding: 0 12px; font-size: .86rem; }
   .shop__status { margin-bottom: 12px; }
   .shop__count { font-size: 1.2rem; }
-  .pgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .pgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); --cols: 2; --gap: 12px; }
   .pcard__body { padding: 10px 12px 12px; gap: 2px; }
   .pcard__cat { font-size: .62rem; }
   .pcard__title { font-size: .92rem; min-height: 2.6em; }
@@ -2506,9 +2506,10 @@ body[data-page="product"] .price-float, body[data-page="shop"] .price-float { di
   .pcard__price s { display: none; }
   .pcard__dots .cdot { width: 13px; height: 13px; }
   .pcard__meta { font-size: .72rem; margin-top: 6px; padding-top: 8px; }
-  .pcard__sticker { top: 8px; left: 8px; font-size: .85rem; padding: 4px 7px 5px; }
+  .pcard__sticker { top: 8px; left: 8px; font-size: .85rem; padding: 4px 7px 5px; text-transform: capitalize; }
+  .pcard__stickerpre { display: none; }   /* phones: just "Favourite ⭐", so it never meets the sale badge */
   .pcard__top .pbadge--sale { top: 8px; bottom: auto; right: 8px; height: 22px; font-size: .68rem; padding: 0 7px; }
-  .pcard__sticker { max-width: calc(100% - 70px); white-space: nowrap; overflow: hidden; }
+  .pcard__sticker { max-width: calc(100% - 56px); white-space: nowrap; overflow: hidden; }
   .pcard__custom { left: 8px; bottom: calc(16% + 4px); height: 24px; font-size: .68rem; padding: 0 8px; }
   .pcard--custom .pcard__title { font-size: 1.3rem; }
   .pcard__customin { padding: 20px 12px; gap: 8px; }
@@ -2568,3 +2569,7 @@ body[data-page="product"] .price-float, body[data-page="shop"] .price-float { di
 .landing .faq__list summary { padding-right: 44px; }
 /* the home heading starts with what we do, in words people search for */
 .hero__kicker { display: block; font-family: var(--f-mono); font-size: clamp(.72rem, 1.4vw, .86rem); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); margin: 0 0 .9em; line-height: 1.4; }
+/* product photos end in a pill-shaped contact bar, inset from the photo edge; the card's corners follow
+   the same curve (pill radius + inset = 7.2% of the photo width), whatever the card's size */
+.pgrid > .pcard { border-radius: calc((100cqi - (var(--cols) - 1) * var(--gap)) / var(--cols) * .072); }
+.pdp__main { border-radius: 7.2%; }

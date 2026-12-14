@@ -64,7 +64,7 @@
     return `<a class="pcard" href="${productUrl(p)}" data-id="${esc(p.id)}">
       <span class="pcard__top">
         ${media(p, "pcard__media pmedia")}
-        ${p.featured ? `<span class="pcard__sticker hand">${T("Sabka favourite ⭐", "Crowd favourite ⭐")}</span>` : ""}
+        ${p.featured ? `<span class="pcard__sticker hand"><span class="pcard__stickerpre">${T("Sabka ", "Crowd ")}</span>favourite ⭐</span>` : ""}
         ${pct ? `<span class="pbadge pbadge--sale">−${pct}%</span>` : ""}
         ${p.personalise ? `<span class="pcard__custom">✏️ ${T("naam likhwao", "add a name")}</span>` : ""}
       </span>
