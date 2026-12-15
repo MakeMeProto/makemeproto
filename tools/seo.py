@@ -60,7 +60,10 @@ WEBSITE = {"@context": "https://schema.org", "@type": "WebSite", "name": "MakeMe
 
 
 # Pages that answer questions get FAQ structured data, read from their own <details><summary> blocks.
-FAQ_PAGES = {"guide", "custom-3d-printing", "3d-printing-ahmedabad"}
+FAQ_PAGES = {"guide", "custom-3d-printing", "3d-printing-ahmedabad",
+             "3d-printing-cost-india", "how-to-get-a-prototype-made", "3d-printing-for-college-projects"}
+# Guide articles: reachable from links inside the site and from Google, but not in the menu or footer.
+ARTICLES = {"3d-printing-cost-india": "2026-12-15", "how-to-get-a-prototype-made": "2026-12-15", "3d-printing-for-college-projects": "2026-12-15"}
 # Landing pages also say what the service is, who offers it and where.
 SERVICE = {
     "custom-3d-printing": ("Custom 3D printing", {"@type": "Country", "name": "India"}),
@@ -83,6 +86,14 @@ def service_ld(key, desc):
     return {"@context": "https://schema.org", "@type": "Service", "name": name, "serviceType": "3D printing", "description": desc,
             "provider": {"@id": SITE + "#business"}, "areaServed": area, "url": SITE + key + ".html",
             "offers": {"@type": "Offer", "priceCurrency": "INR", "priceSpecification": {"@type": "UnitPriceSpecification", "price": 5, "priceCurrency": "INR", "unitText": "per gram (PLA)"}}}
+
+
+def article_ld(key, title, desc):
+    h1 = title.split(" | ")[0]
+    return {"@context": "https://schema.org", "@type": "Article", "headline": html.unescape(h1), "description": desc,
+            "datePublished": ARTICLES[key], "dateModified": ARTICLES[key], "inLanguage": "en-IN",
+            "author": {"@id": SITE + "#business"}, "publisher": {"@id": SITE + "#business"},
+            "mainEntityOfPage": SITE + key + ".html", "image": SITE + "assets/og/index.png"}
 
 
 def is_verification(page):
@@ -115,6 +126,7 @@ def block(page, page_html):
     ] + ([f'  <script type="application/ld+json">{json.dumps(BUSINESS, ensure_ascii=False)}</script>'] if key in LD_PAGES else [])
       + ([f'  <script type="application/ld+json">{json.dumps(WEBSITE, ensure_ascii=False)}</script>'] if key == "index" else [])
       + ([f'  <script type="application/ld+json">{json.dumps(service_ld(key, html.unescape(desc)), ensure_ascii=False)}</script>'] if key in SERVICE else [])
+      + ([f'  <script type="application/ld+json">{json.dumps(article_ld(key, title, html.unescape(desc)), ensure_ascii=False)}</script>'] if key in ARTICLES else [])
       + ([f'  <script type="application/ld+json">{json.dumps(faq_ld(page_html), ensure_ascii=False)}</script>'] if key in FAQ_PAGES else []) + [
         "  " + END,
     ])
