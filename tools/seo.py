@@ -34,8 +34,24 @@ BUSINESS = {
     "address": {"@type": "PostalAddress", "addressLocality": "Ahmedabad", "addressRegion": "Gujarat", "addressCountry": "IN"},
     "areaServed": [{"@type": "City", "name": "Ahmedabad"}, {"@type": "Country", "name": "India"}],
     "priceRange": "₹300+",
-    "sameAs": ["https://instagram.com/makemeproto", "https://www.linkedin.com/company/makemeproto"],
-    "knowsAbout": ["3D printing", "3D modeling", "CAD design", "Rapid prototyping", "PLA", "PETG", "ABS", "TPU"],
+    # Every public profile of the business, so Google links them to this one business.
+    # Add the IndiaMART and TradeIndia company pages here once those sites publish them.
+    "sameAs": [
+        "https://www.instagram.com/makemeproto",
+        "https://www.linkedin.com/company/makemeproto",
+        "https://www.justdial.com/Mehsana/Makemeproto/9999P2762-2762-261121153635-I1P3_BZDET",
+    ],
+    "knowsAbout": ["3D printing", "3D modeling", "CAD design", "Rapid prototyping", "Product design", "PLA", "PETG", "ABS", "TPU"],
+    "openingHoursSpecification": [{"@type": "OpeningHoursSpecification",
+        "dayOfWeek": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"], "opens": "10:00", "closes": "19:00"}],
+    "hasOfferCatalog": {"@type": "OfferCatalog", "name": "3D design and printing services", "itemListElement": [
+        {"@type": "Offer", "itemOffered": {"@type": "Service", "name": "3D printing service"},
+         "priceSpecification": {"@type": "UnitPriceSpecification", "price": 5, "priceCurrency": "INR", "unitText": "per gram (PLA)"}},
+        {"@type": "Offer", "itemOffered": {"@type": "Service", "name": "Rapid prototyping"},
+         "priceSpecification": {"@type": "PriceSpecification", "minPrice": 300, "priceCurrency": "INR"}},
+        {"@type": "Offer", "itemOffered": {"@type": "Service", "name": "3D CAD modeling"},
+         "priceSpecification": {"@type": "UnitPriceSpecification", "price": 300, "priceCurrency": "INR", "unitText": "per hour"}},
+    ]},
 }
 LD_PAGES = {"index", "contact"}
 
@@ -44,7 +60,10 @@ WEBSITE = {"@context": "https://schema.org", "@type": "WebSite", "name": "MakeMe
 
 
 # Pages that answer questions get FAQ structured data, read from their own <details><summary> blocks.
-FAQ_PAGES = {"guide", "custom-3d-printing", "3d-printing-ahmedabad"}
+FAQ_PAGES = {"guide", "custom-3d-printing", "3d-printing-ahmedabad",
+             "3d-printing-cost-india", "how-to-get-a-prototype-made", "3d-printing-for-college-projects"}
+# Guide articles: reachable from links inside the site and from Google, but not in the menu or footer.
+ARTICLES = {"3d-printing-cost-india": "2026-12-15", "how-to-get-a-prototype-made": "2026-12-15", "3d-printing-for-college-projects": "2026-12-15"}
 # Landing pages also say what the service is, who offers it and where.
 SERVICE = {
     "custom-3d-printing": ("Custom 3D printing", {"@type": "Country", "name": "India"}),
@@ -67,6 +86,14 @@ def service_ld(key, desc):
     return {"@context": "https://schema.org", "@type": "Service", "name": name, "serviceType": "3D printing", "description": desc,
             "provider": {"@id": SITE + "#business"}, "areaServed": area, "url": SITE + key + ".html",
             "offers": {"@type": "Offer", "priceCurrency": "INR", "priceSpecification": {"@type": "UnitPriceSpecification", "price": 5, "priceCurrency": "INR", "unitText": "per gram (PLA)"}}}
+
+
+def article_ld(key, title, desc):
+    h1 = title.split(" | ")[0]
+    return {"@context": "https://schema.org", "@type": "Article", "headline": html.unescape(h1), "description": desc,
+            "datePublished": ARTICLES[key], "dateModified": ARTICLES[key], "inLanguage": "en-IN",
+            "author": {"@id": SITE + "#business"}, "publisher": {"@id": SITE + "#business"},
+            "mainEntityOfPage": SITE + key + ".html", "image": SITE + "assets/og/index.png"}
 
 
 def is_verification(page):
@@ -99,6 +126,7 @@ def block(page, page_html):
     ] + ([f'  <script type="application/ld+json">{json.dumps(BUSINESS, ensure_ascii=False)}</script>'] if key in LD_PAGES else [])
       + ([f'  <script type="application/ld+json">{json.dumps(WEBSITE, ensure_ascii=False)}</script>'] if key == "index" else [])
       + ([f'  <script type="application/ld+json">{json.dumps(service_ld(key, html.unescape(desc)), ensure_ascii=False)}</script>'] if key in SERVICE else [])
+      + ([f'  <script type="application/ld+json">{json.dumps(article_ld(key, title, html.unescape(desc)), ensure_ascii=False)}</script>'] if key in ARTICLES else [])
       + ([f'  <script type="application/ld+json">{json.dumps(faq_ld(page_html), ensure_ascii=False)}</script>'] if key in FAQ_PAGES else []) + [
         "  " + END,
     ])
@@ -108,7 +136,13 @@ def site_files():
     """sitemap.xml and robots.txt, made from the pages that exist."""
     pages = [p for p in sorted(ROOT.glob("*.html")) if p.name not in NO_INDEX and not is_verification(p)]
     pages.sort(key=lambda p: (p.stem != "index", p.stem))
-    urls = "\n".join(f"  <url><loc>{SITE + ('' if p.stem == 'index' else p.name)}</loc></url>" for p in pages)
+    locs = [SITE + ('' if p.stem == 'index' else p.name) for p in pages]
+    # Product pages only exist once shop.js loads a product, so Google learns them from this list.
+    # Refresh tools/product-pages.txt when products are added (one product.html?id=…&n=… address per line).
+    listed = ROOT / "tools" / "product-pages.txt"
+    if listed.exists():
+        locs += [SITE + line.strip() for line in listed.read_text().splitlines() if line.strip()]
+    urls = "\n".join(f"  <url><loc>{html.escape(u)}</loc></url>" for u in locs)
     sitemap = f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{urls}\n</urlset>\n'
     robots = f"User-agent: *\nAllow: /\nDisallow: /backend/\n\nSitemap: {SITE}sitemap.xml\n"
     return {"sitemap.xml": sitemap, "robots.txt": robots}
