@@ -1,9 +1,9 @@
-product.html?id=P-7E3D51C2&n=spider-man-mask-red
+product.html?id=P-7E3D51C2&n=hero-mask-red
 product.html?id=P-9D2F64A1&n=deadpool-mask
 product.html?id=P-3B8E07D5&n=daredevil-mask-blackout
 product.html?id=P-5C2A9B47&n=batman-mask-matte-black
-product.html?id=P-C9943318&n=spider-man-mask
-product.html?id=P-4A1D9F65&n=dr-doom-mask
+product.html?id=P-C9943318&n=hero-mask-white
+product.html?id=P-4A1D9F65&n=iron-villain-mask
 product.html?id=P-669A102B&n=ganesh-ji-idol-black-gold
 product.html?id=P-C67EE78B&n=ganesh-ji-idol-pearl-white
 product.html?id=P-EED30583&n=wave-lamp-shade
