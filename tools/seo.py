@@ -39,6 +39,7 @@ BUSINESS = {
     "sameAs": [
         "https://www.instagram.com/makemeproto",
         "https://www.linkedin.com/company/makemeproto",
+        "https://www.facebook.com/makemeproto",
         "https://www.justdial.com/Mehsana/Makemeproto/9999P2762-2762-261121153635-I1P3_BZDET",
     ],
     "knowsAbout": ["3D printing", "3D modeling", "CAD design", "Rapid prototyping", "Product design", "PLA", "PETG", "ABS", "TPU"],
