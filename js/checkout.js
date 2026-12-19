@@ -27,6 +27,8 @@
     const box = $("#checkout");
     const api = window.mmpCart;
     let quote = null, couponMsg = null, pay = "full", busyPay = false, pending = null, asked = 0;
+    // "idle" | "open" (Razorpay window open) | "verifying" (payment taken, confirming it): leaving is blocked unless idle
+    let payState = "idle", rzInstance = null;
     const me = read("mmp-me", {}) || {}, saved = read(ADDR, {}) || {};
     const f = { name: saved.name || me.name || "", phone: saved.phone || me.phone || "", email: saved.email || "", line1: saved.line1 || "", line2: saved.line2 || "", landmark: saved.landmark || "",
       city: saved.city || "", state: saved.state || "", pincode: saved.pincode || "", agree: false };
@@ -207,17 +209,70 @@
         name: "MakeMeProto", description: `Order ${r.ref}`, image: api.base() + "assets/og/thumb.png",
         prefill: { name: customer.name, email: customer.email || undefined, contact: customer.phone.replace(/\D/g, "").slice(-10) },
         notes: { ref: r.ref }, theme: { color: getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#FF5A1F" },
-        modal: { ondismiss: () => { if (!busyPay) return; setBusy(false); toast({ icon: "💳", title: "Payment not completed", text: "Nothing was charged. Tap Pay whenever you're ready.", timeout: 7000 }); } },
+        modal: { ondismiss: () => { if (payState !== "open") return; cancelPayment(true, true); } },
         handler: (resp) => verify(r, customer, resp),
       });
       rz.on("payment.failed", (e) => {
         toast({ kind: "error", icon: "⚠️", title: "Payment failed", text: (e && e.error && e.error.description) || "Please try again or use another method.", timeout: 9000 });
       });
+      rzInstance = rz;
+      payState = "open";
+      history.pushState({ mmpPay: 1 }, "", location.href);   // so Back asks first instead of leaving
       setBusy(true, "Waiting for payment…");
       rz.open();
     }
 
+    // stops a payment that is still open: nothing is charged, the order isn't placed
+    function cancelPayment(popState, notify) {
+      payState = "idle";
+      try { if (rzInstance) rzInstance.close(); } catch (e) {}
+      rzInstance = null;
+      setBusy(false);
+      if (popState && history.state && history.state.mmpPay) history.back();
+      if (notify) toast({ icon: "💳", title: "Payment cancelled", text: "Nothing was charged. Tap Pay whenever you're ready.", timeout: 7000 });
+    }
+
+    // the question shown when someone tries to leave during a payment
+    function askLeave(onLeave) {
+      if (document.getElementById("mmpLeave")) return;
+      const canCancel = !!onLeave, o = document.createElement("div");
+      o.id = "mmpLeave"; o.setAttribute("role", "alertdialog"); o.setAttribute("aria-modal", "true");
+      o.style.cssText = "position:fixed;inset:0;z-index:100000;background:rgba(20,20,20,.55);display:flex;align-items:center;justify-content:center;padding:16px";
+      const btn = "border:0;border-radius:999px;padding:12px 18px;font:700 15px system-ui,sans-serif;cursor:pointer";
+      o.innerHTML = `<div style="background:#fffdf8;color:#141414;border-radius:18px;max-width:380px;width:100%;padding:24px;font:15px/1.5 system-ui,sans-serif;box-shadow:0 20px 60px rgba(0,0,0,.3)">
+        <h2 style="margin:0 0 8px;font-size:20px">${canCancel ? "Cancel your payment?" : "Confirming your payment…"}</h2>
+        <p style="margin:0 0 18px;color:#555">${canCancel ? "Your order isn't placed until payment goes through. Nothing has been charged." : "Please don't close or leave this page. This takes a few seconds."}</p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end">
+          <button type="button" id="mmpStay" style="${btn};background:#FF5A1F;color:#fff">${canCancel ? "Keep paying" : "OK, I'll wait"}</button>
+          ${canCancel ? `<button type="button" id="mmpCancel" style="${btn};background:transparent;color:#141414;box-shadow:inset 0 0 0 1.5px #141414">Cancel payment</button>` : ""}
+        </div></div>`;
+      document.body.appendChild(o);
+      const close = () => o.remove();
+      o.querySelector("#mmpStay").addEventListener("click", close);
+      const cancel = o.querySelector("#mmpCancel");
+      if (cancel) cancel.addEventListener("click", () => { close(); onLeave(); });
+    }
+
+    // leaving the page: refresh, closing the tab, a link, or Back
+    addEventListener("beforeunload", (e) => { if (payState !== "idle") { e.preventDefault(); e.returnValue = ""; } });
+    document.addEventListener("click", (e) => {
+      if (payState === "idle") return;
+      const a = e.target.closest && e.target.closest("a[href]");
+      if (!a || a.id === "mmpCancel" || a.id === "mmpStay") return;
+      e.preventDefault(); e.stopPropagation();
+      const go = () => { location.href = a.href; };
+      if (payState === "open") askLeave(() => { cancelPayment(false, false); go(); });
+      else askLeave(null);
+    }, true);
+    addEventListener("popstate", () => {
+      if (payState === "idle") return;
+      history.pushState({ mmpPay: 1 }, "", location.href);
+      if (payState === "open") askLeave(() => { cancelPayment(false, false); history.go(-2); });
+      else askLeave(null);
+    });
+
     async function verify(r, customer, resp) {
+      payState = "verifying";
       setBusy(true, "Confirming payment…");
       const last = { ref: r.ref, phone: customer.phone };
       keep(LAST, last);
@@ -230,6 +285,7 @@
         } catch (e) { await new Promise((w) => setTimeout(w, 1500)); }
       }
       api.clear(); api.setCoupon(""); pending = null;
+      payState = "idle";
       location.href = `order-success.html?ref=${encodeURIComponent(r.ref)}${ok ? "" : "&check=1"}${!ok && msg ? "&m=" + encodeURIComponent(msg) : ""}`;
     }
 
@@ -238,6 +294,9 @@
     addEventListener("mmp:cart", () => { if (!busyPay) { pending = null; ask(); } });
     render();
     ask();
+    // get Razorpay's script and the success page ready before the customer taps Pay
+    loadRzp().catch(() => {});
+    const pf = document.createElement("link"); pf.rel = "prefetch"; pf.href = "order-success.html"; document.head.appendChild(pf);
   }
 
   /* =========================================================
