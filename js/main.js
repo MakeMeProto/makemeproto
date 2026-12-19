@@ -1488,6 +1488,7 @@ function initNewsletter() {
 const TRACK_STEPS = [
   { icon: "🧾", hi: "Mil gaya", en: "Received" },
   { icon: "✅", hi: "Confirm", en: "Confirmed" },
+  { icon: "🧩", hi: "3D model ban raha", en: "3D modeling" },
   { icon: "🖨️", hi: "Print ho raha", en: "Printing" },
   { icon: "📦", hi: "Ready", en: "Ready" },
   { icon: "🚚", hi: "Raste mein", en: "Shipped" },
@@ -1502,11 +1503,12 @@ function trackHeadline(r) {
   return [
     T(`${n}aapki request humein mil gayi 🧾`, `${n}we've got your request 🧾`),
     T(`${n}aapka order confirm hai ✅`, `${n}your order is confirmed ✅`),
+    T(`${n}aapke order ka 3D model ban raha hai 🧩`, `${n}your order is being 3D modeled 🧩`),
     T(`${n}aapka order print ho raha hai 🖨️`, `${n}your order is on the printer 🖨️`),
     T(`${n}aapka order ready hai 📦`, `${n}your order is ready 📦`),
     T(`${n}aapka order raste mein hai 🚚`, `${n}your order is on its way 🚚`),
     T(`${n}order pahunch gaya! 🎉`, `${n}your order was delivered! 🎉`),
-  ][Math.max(0, Math.min(5, r.stage))];
+  ][Math.max(0, Math.min(6, r.stage))];
 }
 function trackNext(r) {
   if (r.shop && r.shop.payment !== "paid" && r.stage === 0 && r.state !== "cancelled") return "The online payment wasn't completed. WhatsApp us and we'll send you a payment link.";
@@ -1516,11 +1518,12 @@ function trackNext(r) {
   return [
     "We're checking your file and will WhatsApp you the final price.",
     "Your order is in the print queue and will be on the printer soon.",
+    "We're preparing the 3D model for printing. Next up is the printer.",
     "Once it's printed, we'll check it and pack it.",
     "It's ready for the courier or pickup. We'll send you the details.",
     "Use the tracking number on the courier's website to follow it.",
     "How did it turn out? Send us a photo, we love seeing them!",
-  ][Math.max(0, Math.min(5, r.stage))];
+  ][Math.max(0, Math.min(6, r.stage))];
 }
 
 function initTrack() {
@@ -1535,8 +1538,8 @@ function initTrack() {
   function render(r) {
     const stopped = r.state === "cancelled" || r.state === "hold";
     const at = stopped ? -1 : r.stage;
-    const steps = TRACK_STEPS.map((st, i) => `<li class="tstep${i < at || (i === at && r.stage === 5) ? " is-done" : ""}${i === at && r.stage !== 5 ? " is-now" : ""}">
-        <span class="tstep__dot" aria-hidden="true">${i < at || r.stage === 5 ? "✓" : st.icon}</span><span class="tstep__label">${T(st.hi, st.en)}</span></li>`).join("");
+    const steps = TRACK_STEPS.map((st, i) => `<li class="tstep${i < at || (i === at && r.stage === 6) ? " is-done" : ""}${i === at && r.stage !== 5 ? " is-now" : ""}">
+        <span class="tstep__dot" aria-hidden="true">${i < at || r.stage === 6 ? "✓" : st.icon}</span><span class="tstep__label">${T(st.hi, st.en)}</span></li>`).join("");
     const item = [r.item.quantity && r.item.quantity + " ×", r.item.material, r.item.colour && r.item.colour !== "Not sure" ? r.item.colour : "", r.item.infill && r.item.infill + " infill"].filter(Boolean).join(" · ");
     const sh = r.shop;
     const rows = [
@@ -1546,8 +1549,8 @@ function initTrack() {
       ["Courier", r.courier],
       ["Tracking number", r.tracking],
     ].filter(([, v]) => v);
-    const pct = stopped ? 0 : Math.round((Math.max(0, r.stage) / 5) * 100);
-    out.innerHTML = `<div class="trackres__card${stopped ? " is-stopped" : ""}${r.stage === 5 ? " is-done" : ""}">
+    const pct = stopped ? 0 : Math.round((Math.max(0, r.stage) / 6) * 100);
+    out.innerHTML = `<div class="trackres__card${stopped ? " is-stopped" : ""}${r.stage === 6 ? " is-done" : ""}">
       <div class="trackres__head">
         <div>
           <p class="trackres__ref mono">${"Order"} ${escHtml(r.ref)} · ${"Status"}: <b>${escHtml(r.status)}</b></p>
@@ -1579,7 +1582,7 @@ function initTrack() {
     </div>`;
     out.hidden = false;
     requestAnimationFrame(() => out.querySelector(".trackres__card")?.classList.add("show"));
-    if (r.stage === 5 && !stopped) window.mmpGuide?.cheer?.();
+    if (r.stage === 6 && !stopped) window.mmpGuide?.cheer?.();
   }
 
   async function lookup(scroll = true) {
