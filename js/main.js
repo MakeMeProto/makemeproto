@@ -18,18 +18,6 @@ const CONFIG = {
   community: "https://chat.whatsapp.com/B8mMWGawUccGTI1NfGah29",                     // the 3D Adda WhatsApp community invite link (leave "" to use a WhatsApp message instead)
   maxFileMb: 500,                    // biggest STL the quote calculator will read
 
-  // Shop cart: flat shipping per order across India in ₹ (null = "added at checkout", 0 = free),
-  // and whether the cart offers online checkout (Razorpay) or only "Order on WhatsApp".
-  shipping: null,
-  checkout: true,
-  // Head sizes for masks and helmets (head circumference). Shown on products with "mask", "helmet" or "cowl" in the name, category or tags.
-  headSizes: [
-    { k: "S", cm: "54–55 cm" },
-    { k: "M", cm: "56–57 cm" },
-    { k: "L", cm: "58–59 cm" },
-    { k: "XL", cm: "60–62 cm" },
-  ],
-
   // Visitor stats: Cloudflare Web Analytics (free, no cookies). Paste the token from
   // Cloudflare → Analytics & Logs → Web Analytics → makemeproto.com → "Manage site" (the token in the JS snippet).
   // Only counts visits on the live site, never the test sites or a local copy.
@@ -1495,7 +1483,6 @@ const TRACK_STEPS = [
 ];
 function trackHeadline(r) {
   const n = r.firstName ? r.firstName + ", " : "";
-  if (r.shop && r.shop.payment !== "paid" && r.stage === 0 && r.state !== "cancelled") return T(`${n}aapka order payment ka intezaar kar raha hai 💳`, `${n}your order is waiting for payment 💳`);
   if (r.state === "cancelled") return T(`${n}ye order cancel ho gaya hai`, `${n}this order was cancelled`);
   if (r.state === "hold") return T(`${n}aapka order abhi hold pe hai ⏸️`, `${n}your order is on hold ⏸️`);
   if (r.state === "quoted") return T(`${n}aapka quote ready hai 💬`, `${n}your quote is ready 💬`);
@@ -1509,17 +1496,16 @@ function trackHeadline(r) {
   ][Math.max(0, Math.min(5, r.stage))];
 }
 function trackNext(r) {
-  if (r.shop && r.shop.payment !== "paid" && r.stage === 0 && r.state !== "cancelled") return "The online payment wasn't completed. WhatsApp us and we'll send you a payment link.";
-  if (r.state === "cancelled") return "If you have any questions, message us on WhatsApp.";
-  if (r.state === "hold") return "We'll message you on WhatsApp to sort out the next step.";
-  if (r.state === "quoted") return "Confirm the price on WhatsApp and pay the advance, and we'll start printing.";
+  if (r.state === "cancelled") return T("Koi sawaal ho toh WhatsApp pe poochho.", "If you have any questions, message us on WhatsApp.");
+  if (r.state === "hold") return T("Hum aapse WhatsApp pe baat karke aage badhenge.", "We'll message you on WhatsApp to sort out the next step.");
+  if (r.state === "quoted") return T("WhatsApp pe price confirm karo aur advance bhejo, phir printing shuru.", "Confirm the price on WhatsApp and pay the advance, and we'll start printing.");
   return [
-    "We're checking your file and will WhatsApp you the final price.",
-    "Your order is in the print queue and will be on the printer soon.",
-    "Once it's printed, we'll check it and pack it.",
-    "It's ready for the courier or pickup. We'll send you the details.",
-    "Use the tracking number on the courier's website to follow it.",
-    "How did it turn out? Send us a photo, we love seeing them!",
+    T("Hum aapki file check karke WhatsApp pe final price bhejenge.", "We're checking your file and will WhatsApp you the final price."),
+    T("Aapka order print queue mein hai. Jaldi printer pe hoga.", "Your order is in the print queue and will be on the printer soon."),
+    T("Print ke baad hum isse check karke pack karenge.", "Once it's printed, we'll check it and pack it."),
+    T("Courier ya pickup ke liye taiyaar. Hum details bhejenge.", "It's ready for the courier or pickup. We'll send you the details."),
+    T("Tracking number se courier ki website pe dekh sakte ho.", "Use the tracking number on the courier's website to follow it."),
+    T("Kaisa laga? Ek photo bhejo, humein bahut pasand aata hai!", "How did it turn out? Send us a photo, we love seeing them!"),
   ][Math.max(0, Math.min(5, r.stage))];
 }
 
@@ -1538,43 +1524,33 @@ function initTrack() {
     const steps = TRACK_STEPS.map((st, i) => `<li class="tstep${i < at || (i === at && r.stage === 5) ? " is-done" : ""}${i === at && r.stage !== 5 ? " is-now" : ""}">
         <span class="tstep__dot" aria-hidden="true">${i < at || r.stage === 5 ? "✓" : st.icon}</span><span class="tstep__label">${T(st.hi, st.en)}</span></li>`).join("");
     const item = [r.item.quantity && r.item.quantity + " ×", r.item.material, r.item.colour && r.item.colour !== "Not sure" ? r.item.colour : "", r.item.infill && r.item.infill + " infill"].filter(Boolean).join(" · ");
-    const sh = r.shop;
     const rows = [
-      ["Received", r.received],
-      ["Expected by", r.expected],
-      ...(sh ? [] : [["Item", item], ["Size", r.item.size], ["Website estimate", r.estimate]]),
-      ["Courier", r.courier],
-      ["Tracking number", r.tracking],
+      [T("Request mili", "Received"), r.received],
+      [T("Kab tak", "Expected by"), r.expected],
+      [T("Order", "Item"), item],
+      [T("Size", "Size"), r.item.size],
+      [T("Website estimate", "Website estimate"), r.estimate],
+      [T("Courier", "Courier"), r.courier],
+      [T("Tracking number", "Tracking number"), r.tracking],
     ].filter(([, v]) => v);
     const pct = stopped ? 0 : Math.round((Math.max(0, r.stage) / 5) * 100);
     out.innerHTML = `<div class="trackres__card${stopped ? " is-stopped" : ""}${r.stage === 5 ? " is-done" : ""}">
       <div class="trackres__head">
         <div>
-          <p class="trackres__ref mono">${"Order"} ${escHtml(r.ref)} · ${"Status"}: <b>${escHtml(r.status)}</b></p>
+          <p class="trackres__ref mono">${T("Order", "Order")} ${escHtml(r.ref)} · ${T("Status", "Status")}: <b>${escHtml(r.status)}</b></p>
           <h2 class="trackres__title">${escHtml(trackHeadline(r))}</h2>
           <p class="trackres__next">${escHtml(trackNext(r))}</p>
         </div>
-        <button type="button" class="btn btn--ghost btn--sm" data-refresh>↻ ${"Refresh"}</button>
+        <button type="button" class="btn btn--ghost btn--sm" data-refresh>↻ ${T("Refresh", "Refresh")}</button>
       </div>
       ${stopped ? `<p class="trackres__banner">${r.state === "hold" ? "⏸️" : "✖️"} ${escHtml(r.status)}</p>`
-        : `<div class="tsteps-bar" style="--frac:${(pct / 100).toFixed(2)}"><ol class="tstepper" aria-label="${"Order progress"}">${steps}</ol></div>`}
-      ${r.update ? `<div class="trackres__update"><span aria-hidden="true">💬</span><div><b>${"Update from us"}</b><p>${escHtml(r.update)}</p></div></div>` : ""}
-      ${(r.photos || []).length ? `<div class="trackres__photos"><b>${"Photos of your print"}</b><div>${r.photos.map((ph) => `<a href="${escHtml(ph.full)}" target="_blank" rel="noopener"><img src="${escHtml(ph.thumb)}" alt="${"Order photo"}" loading="lazy"></a>`).join("")}</div></div>` : ""}
-      ${sh ? `<div class="trackres__shop">
-        <ul class="coitems">${(sh.items || []).map((x) => `<li class="coitem">${x.thumb ? `<img src="${escHtml(x.thumb)}" alt="" loading="lazy">` : `<span class="coitem__none" aria-hidden="true">🛍️</span>`}<div><b>${escHtml(x.title)}</b><small>${[x.option, x.size ? "Head " + x.size : "", x.material, x.colour, x.text ? `${x.textLabel || "Name"}: “${x.text}”` : ""].filter(Boolean).map(escHtml).join(" · ")}</small>${x.note ? `<small class="coitem__note">✏️ ${escHtml(x.note)}</small>` : ""}</div><span class="coitem__q mono">× ${x.qty}</span><b class="coitem__p">${inr(x.total)}</b></li>`).join("")}</ul>
-        <div class="trackres__pay">
-          <p class="csum__row"><span>${"Order total"}</span><b>${inr((sh.amounts || {}).total || 0)}</b></p>
-          <p class="csum__row csum__row--save"><span>${sh.payment === "paid" ? "Paid online" : "Payment"}</span><span>${sh.payment === "paid" ? inr(sh.paid) + (sh.method ? " · " + escHtml(sh.method.toUpperCase()) : "") : "Not paid yet"}</span></p>
-          ${sh.payment === "paid" && sh.paymentId ? `<p class="csum__row csum__row--muted"><span>Payment ID</span><span class="mono">${escHtml(sh.paymentId)}</span></p>` : ""}
-          ${sh.payment === "paid" && sh.paidAt ? `<p class="csum__row csum__row--muted"><span>Paid on</span><span>${escHtml(sh.paidAt)}</span></p>` : ""}
-          ${sh.due && sh.payment === "paid" ? `<p class="csum__row"><span>${"Due before dispatch"}</span><b>${inr(sh.due)}</b></p>` : ""}
-          ${sh.address ? `<p class="trackres__addr"><span class="mono">${"Delivering to"}</span>${escHtml(sh.address).replace(/\n/g, "<br>")}</p>` : ""}
-        </div>
-      </div>` : ""}
+        : `<div class="tsteps-bar" style="--frac:${(pct / 100).toFixed(2)}"><ol class="tstepper" aria-label="${T("Order ki progress", "Order progress")}">${steps}</ol></div>`}
+      ${r.update ? `<div class="trackres__update"><span aria-hidden="true">💬</span><div><b>${T("Humari taraf se update", "Update from us")}</b><p>${escHtml(r.update)}</p></div></div>` : ""}
+      ${(r.photos || []).length ? `<div class="trackres__photos"><b>${T("Aapke print ki photos", "Photos of your print")}</b><div>${r.photos.map((ph) => `<a href="${escHtml(ph.full)}" target="_blank" rel="noopener"><img src="${escHtml(ph.thumb)}" alt="${T("Order ki photo", "Order photo")}" loading="lazy"></a>`).join("")}</div></div>` : ""}
       ${rows.length ? `<dl class="trackres__info">${rows.map(([k, v]) => `<div><dt class="mono">${escHtml(k)}</dt><dd>${escHtml(v)}</dd></div>`).join("")}</dl>` : ""}
       <div class="trackres__actions">
-        <a class="btn btn--ink" href="${waLink(waFormat("Order status 🔍", [["Reference", r.ref], ["Status shown", r.status]], "Hi! I have a question about my order."))}" target="_blank" rel="noopener">💬 ${"Ask about this order on WhatsApp"}</a>
-        <button type="button" class="btn btn--ghost" data-another>${"Track another order"}</button>
+        <a class="btn btn--ink" href="${waLink(waFormat("Order status 🔍", [["Reference", r.ref], ["Status shown", r.status]], "Hi! I have a question about my order."))}" target="_blank" rel="noopener">💬 ${T("Is order ke baare mein WhatsApp karo", "Ask about this order on WhatsApp")}</a>
+        <button type="button" class="btn btn--ghost" data-another>${T("Doosra order track karo", "Track another order")}</button>
       </div>
     </div>`;
     out.hidden = false;
@@ -1584,11 +1560,11 @@ function initTrack() {
 
   async function lookup(scroll = true) {
     const r0 = ref.value.trim().toUpperCase(), p0 = phone.value.trim();
-    if (!/^[QCJN]-\d{4}-[A-Z0-9]{3}$/.test(r0)) { setHint(hint, "The reference looks like Q-2411-ABC.", true); ref.focus(); return; }
-    if (!phoneOk(p0)) { setHint(hint, "Please add the 10-digit mobile number you used for the order.", true); phone.focus(); return; }
+    if (!/^[QCJN]-\d{4}-[A-Z0-9]{3}$/.test(r0)) { setHint(hint, T("Reference aisa dikhta hai: Q-2411-ABC", "The reference looks like Q-2411-ABC."), true); ref.focus(); return; }
+    if (!phoneOk(p0)) { setHint(hint, T("Order wala 10 digit mobile number daalo.", "Please add the 10-digit mobile number you used for the order."), true); phone.focus(); return; }
     if (!formsOn()) { window.open(waLink(waFormat("Order status 🔍", [["Reference", r0], ["Phone", p0]])), "_blank", "noopener"); return; }
     setHint(hint, "");
-    busy(btn, true, "Looking it up…");
+    busy(btn, true, T("Dhoondh rahe hain…", "Looking it up…"));
     try {
       const r = await postEntry({ form: "track", fields: { ref: r0, phone: p0 }, website: honeypot(form), source: location.hostname || "local file" });
       if (r && r.ok) {
@@ -1597,10 +1573,10 @@ function initTrack() {
         history.replaceState(null, "", location.pathname + "?ref=" + encodeURIComponent(r.ref));
       } else {
         out.hidden = true;
-        setHint(hint, (r && r.message) || "We couldn't find that order.", true);
+        setHint(hint, (r && r.message) || T("Ye order nahi mila.", "We couldn't find that order."), true);
       }
     } catch (e) {
-      setHint(hint, "No connection. Please try again.", true);
+      setHint(hint, T("Network nahi mila. Dobara try karo.", "No connection. Please try again."), true);
     } finally { busy(btn, false); }
   }
 
@@ -1862,16 +1838,9 @@ function initWaFloat() {
 }
 
 /* ---------- Proto the guide: dances in the corner, explains each section, shows how the printer works ---------- */
-/* On phones Proto stays calm: parked half-hidden at the left edge, one hello per visit, talks again only when tapped,
-   never wanders over the menu or the page, and isn't shown on the shopping pages that have their own sticky buttons. */
-const protoCalm = () => matchMedia("(hover: none), (max-width: 760px)").matches;
 function initGuide() {
   const g = $("#guide");
   if (!g) return;
-  const calm = protoCalm();
-  if (calm && /^(cart|checkout|ordered|product)$/.test(document.body.dataset.page || "")) { g.remove(); return; }
-  if (calm) { g.classList.add("calm"); g.classList.remove("right", "g-drop"); }
-  const greeted = () => { try { return sessionStorage.getItem("mmp-proto-hi") === "1"; } catch (e) { return false; } };
   const text = $("#guideText"), cta = $("#guideCta"), bubble = $("#guideBubble");
   const P = () => window.mmpPrinter;
   const scrollToPrinter = () => P()?.el.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -1920,7 +1889,6 @@ function initGuide() {
   function say(key, force) {
     const tip = typeof TIPS[key] === "function" ? TIPS[key]() : TIPS[key];
     if (!tip || (quiet && !force)) return;
-    if (calm && !force) { if (greeted()) return; try { sessionStorage.setItem("mmp-proto-hi", "1"); } catch (e) { /* private mode */ } }
     const msg = T(tip[0], tip[1]);
     text.textContent = msg;
     const btn = tip[2];
@@ -1962,7 +1930,6 @@ function initGuide() {
         if (shownKey === "intro" && key !== "intro" && bubble.classList.contains("show")) hide();   // that tip was about getting here
         g.classList.toggle("away", key === "contact");   // Proto goes "home" to the contact form
         clearTimeout(dwellT);
-        if (calm) return;                                  // phones: no tips while scrolling; tap Proto to hear one
         if (key === "contact" || seen.has(key)) return;  // each tip once; tap Proto to hear it again
         // wait until the visitor actually stops on the section, and leave a gap after the last tip
         const wait = Math.max(1800, 5000 - (Date.now() - lastSaid));
@@ -1973,7 +1940,7 @@ function initGuide() {
   }
   // first tip: on laptops right away; on phones only once the printer is actually on screen
   const frameEl = $(".printer__frame");
-  const firstTip = () => setTimeout(() => { if (!seen.has(pageKey) && (calm || current === pageKey)) say(pageKey); }, 2500);
+  const firstTip = () => setTimeout(() => { if (!seen.has(pageKey) && current === pageKey) say(pageKey); }, 2500);
   if (document.body.classList.contains("is-being-born")) addEventListener("mmp:born", () => { if (pageKey !== "hero") firstTip(); }, { once: true });
   else if (pageKey !== "hero") firstTip();
   else if (innerWidth > 860 || !frameEl || !("IntersectionObserver" in window)) setTimeout(() => say("hero"), 3000);
@@ -2043,7 +2010,7 @@ function initGuideFun() {
   addEventListener("scroll", () => {
     const now = performance.now(), v = Math.abs(scrollY - lastY) / Math.max(1, now - lastT);
     lastY = scrollY; lastT = now;
-    if (v > 4 && now - wobT > 2500 && !g.classList.contains("away") && !g.classList.contains("calm")) { wobT = now; act("wobble", 900); pop("Woah, dheere! 🌀", "Whoa, slow down! 🌀", 1400); }
+    if (v > 4 && now - wobT > 2500 && !g.classList.contains("away")) { wobT = now; act("wobble", 900); pop("Woah, dheere! 🌀", "Whoa, slow down! 🌀", 1400); }
   }, { passive: true });
 
   /* little habits every few seconds: wink, look around, stretch, jump, spin */
@@ -2063,7 +2030,7 @@ function initGuideFun() {
   const IMPORTANT = ".job,.legal__toc,.faq__chips,.path,.play__title,.homecta__btns,.fixer__steps,.makeit,.snap,.chatmock,.intro__tag,h1,h2,h3,.hero__lead,.hero__nofile,.hero__chips,.section__head p,.section__sub,.eyebrow,.btn,.hero__cta,input,select,textarea,.printer__frame,.shelf,.spools,.printer__readout,.card,.ex,.mat,.uses__panel,.uses__tabs,.quote__result,.drop,.compare,.notebook,.maker,.note,.fix,.tile,summary,.step,.nameideas,.nametag,.review__card,.adda__card,.contact__form";
   function overlap(a, b) { const w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top); return w > 0 && h > 0 ? w * h : 0; }
   function findSpot() {
-    if (pinned || g.classList.contains("calm") || g.classList.contains("dragging") || g.classList.contains("away")) return;
+    if (pinned || g.classList.contains("dragging") || g.classList.contains("away")) return;
     const els = $$(IMPORTANT).map((e) => e.getBoundingClientRect()).filter((r) => r.bottom > 0 && r.top < innerHeight && r.width > 0);
     const bw = W(), bh = H(), bubW = Math.min(270, innerWidth - bw - 50), bubH = Math.max(110, bub.offsetHeight || 120);
     const cur = g.getBoundingClientRect();
@@ -2141,7 +2108,7 @@ function initGuideFun() {
     setTimeout(() => { g.classList.remove("snapping"); fit(); }, 520);
   }
   bot.addEventListener("pointerdown", (e) => {
-    if (e.button !== 0 || g.classList.contains("calm")) return;   // on phones he stays parked; tap to talk
+    if (e.button !== 0) return;
     const r = g.getBoundingClientRect();
     drag = { x: e.clientX, y: e.clientY, ox: e.clientX - r.left, oy: e.clientY - r.top, moved: false, id: e.pointerId };
   });
