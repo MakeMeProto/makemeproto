@@ -1509,17 +1509,17 @@ function trackHeadline(r) {
   ][Math.max(0, Math.min(5, r.stage))];
 }
 function trackNext(r) {
-  if (r.shop && r.shop.payment !== "paid" && r.stage === 0 && r.state !== "cancelled") return T("Payment poora nahi hua tha. WhatsApp karo, hum payment link bhej denge.", "The online payment wasn't completed. WhatsApp us and we'll send you a payment link.");
-  if (r.state === "cancelled") return T("Koi sawaal ho toh WhatsApp pe poochho.", "If you have any questions, message us on WhatsApp.");
-  if (r.state === "hold") return T("Hum aapse WhatsApp pe baat karke aage badhenge.", "We'll message you on WhatsApp to sort out the next step.");
-  if (r.state === "quoted") return T("WhatsApp pe price confirm karo aur advance bhejo, phir printing shuru.", "Confirm the price on WhatsApp and pay the advance, and we'll start printing.");
+  if (r.shop && r.shop.payment !== "paid" && r.stage === 0 && r.state !== "cancelled") return "The online payment wasn't completed. WhatsApp us and we'll send you a payment link.";
+  if (r.state === "cancelled") return "If you have any questions, message us on WhatsApp.";
+  if (r.state === "hold") return "We'll message you on WhatsApp to sort out the next step.";
+  if (r.state === "quoted") return "Confirm the price on WhatsApp and pay the advance, and we'll start printing.";
   return [
-    T("Hum aapki file check karke WhatsApp pe final price bhejenge.", "We're checking your file and will WhatsApp you the final price."),
-    T("Aapka order print queue mein hai. Jaldi printer pe hoga.", "Your order is in the print queue and will be on the printer soon."),
-    T("Print ke baad hum isse check karke pack karenge.", "Once it's printed, we'll check it and pack it."),
-    T("Courier ya pickup ke liye taiyaar. Hum details bhejenge.", "It's ready for the courier or pickup. We'll send you the details."),
-    T("Tracking number se courier ki website pe dekh sakte ho.", "Use the tracking number on the courier's website to follow it."),
-    T("Kaisa laga? Ek photo bhejo, humein bahut pasand aata hai!", "How did it turn out? Send us a photo, we love seeing them!"),
+    "We're checking your file and will WhatsApp you the final price.",
+    "Your order is in the print queue and will be on the printer soon.",
+    "Once it's printed, we'll check it and pack it.",
+    "It's ready for the courier or pickup. We'll send you the details.",
+    "Use the tracking number on the courier's website to follow it.",
+    "How did it turn out? Send us a photo, we love seeing them!",
   ][Math.max(0, Math.min(5, r.stage))];
 }
 
@@ -1540,39 +1540,41 @@ function initTrack() {
     const item = [r.item.quantity && r.item.quantity + " ×", r.item.material, r.item.colour && r.item.colour !== "Not sure" ? r.item.colour : "", r.item.infill && r.item.infill + " infill"].filter(Boolean).join(" · ");
     const sh = r.shop;
     const rows = [
-      [T("Request mili", "Received"), r.received],
-      [T("Kab tak", "Expected by"), r.expected],
-      ...(sh ? [] : [[T("Order", "Item"), item], [T("Size", "Size"), r.item.size], [T("Website estimate", "Website estimate"), r.estimate]]),
-      [T("Courier", "Courier"), r.courier],
-      [T("Tracking number", "Tracking number"), r.tracking],
+      ["Received", r.received],
+      ["Expected by", r.expected],
+      ...(sh ? [] : [["Item", item], ["Size", r.item.size], ["Website estimate", r.estimate]]),
+      ["Courier", r.courier],
+      ["Tracking number", r.tracking],
     ].filter(([, v]) => v);
     const pct = stopped ? 0 : Math.round((Math.max(0, r.stage) / 5) * 100);
     out.innerHTML = `<div class="trackres__card${stopped ? " is-stopped" : ""}${r.stage === 5 ? " is-done" : ""}">
       <div class="trackres__head">
         <div>
-          <p class="trackres__ref mono">${T("Order", "Order")} ${escHtml(r.ref)} · ${T("Status", "Status")}: <b>${escHtml(r.status)}</b></p>
+          <p class="trackres__ref mono">${"Order"} ${escHtml(r.ref)} · ${"Status"}: <b>${escHtml(r.status)}</b></p>
           <h2 class="trackres__title">${escHtml(trackHeadline(r))}</h2>
           <p class="trackres__next">${escHtml(trackNext(r))}</p>
         </div>
-        <button type="button" class="btn btn--ghost btn--sm" data-refresh>↻ ${T("Refresh", "Refresh")}</button>
+        <button type="button" class="btn btn--ghost btn--sm" data-refresh>↻ ${"Refresh"}</button>
       </div>
       ${stopped ? `<p class="trackres__banner">${r.state === "hold" ? "⏸️" : "✖️"} ${escHtml(r.status)}</p>`
-        : `<div class="tsteps-bar" style="--frac:${(pct / 100).toFixed(2)}"><ol class="tstepper" aria-label="${T("Order ki progress", "Order progress")}">${steps}</ol></div>`}
-      ${r.update ? `<div class="trackres__update"><span aria-hidden="true">💬</span><div><b>${T("Humari taraf se update", "Update from us")}</b><p>${escHtml(r.update)}</p></div></div>` : ""}
-      ${(r.photos || []).length ? `<div class="trackres__photos"><b>${T("Aapke print ki photos", "Photos of your print")}</b><div>${r.photos.map((ph) => `<a href="${escHtml(ph.full)}" target="_blank" rel="noopener"><img src="${escHtml(ph.thumb)}" alt="${T("Order ki photo", "Order photo")}" loading="lazy"></a>`).join("")}</div></div>` : ""}
+        : `<div class="tsteps-bar" style="--frac:${(pct / 100).toFixed(2)}"><ol class="tstepper" aria-label="${"Order progress"}">${steps}</ol></div>`}
+      ${r.update ? `<div class="trackres__update"><span aria-hidden="true">💬</span><div><b>${"Update from us"}</b><p>${escHtml(r.update)}</p></div></div>` : ""}
+      ${(r.photos || []).length ? `<div class="trackres__photos"><b>${"Photos of your print"}</b><div>${r.photos.map((ph) => `<a href="${escHtml(ph.full)}" target="_blank" rel="noopener"><img src="${escHtml(ph.thumb)}" alt="${"Order photo"}" loading="lazy"></a>`).join("")}</div></div>` : ""}
       ${sh ? `<div class="trackres__shop">
         <ul class="coitems">${(sh.items || []).map((x) => `<li class="coitem">${x.thumb ? `<img src="${escHtml(x.thumb)}" alt="" loading="lazy">` : `<span class="coitem__none" aria-hidden="true">🛍️</span>`}<div><b>${escHtml(x.title)}</b><small>${[x.option, x.size ? "Head " + x.size : "", x.material, x.colour, x.text ? `${x.textLabel || "Name"}: “${x.text}”` : ""].filter(Boolean).map(escHtml).join(" · ")}</small>${x.note ? `<small class="coitem__note">✏️ ${escHtml(x.note)}</small>` : ""}</div><span class="coitem__q mono">× ${x.qty}</span><b class="coitem__p">${inr(x.total)}</b></li>`).join("")}</ul>
         <div class="trackres__pay">
-          <p class="csum__row"><span>${T("Total", "Order total")}</span><b>${inr((sh.amounts || {}).total || 0)}</b></p>
-          <p class="csum__row csum__row--save"><span>${sh.payment === "paid" ? T("Paid online", "Paid online") : T("Payment", "Payment")}</span><span>${sh.payment === "paid" ? inr(sh.paid) + (sh.method ? " · " + escHtml(sh.method.toUpperCase()) : "") : T("Abhi baaki", "Not paid yet")}</span></p>
-          ${sh.due && sh.payment === "paid" ? `<p class="csum__row"><span>${T("Dispatch se pehle", "Due before dispatch")}</span><b>${inr(sh.due)}</b></p>` : ""}
-          ${sh.address ? `<p class="trackres__addr"><span class="mono">${T("Delivery", "Delivering to")}</span>${escHtml(sh.address).replace(/\n/g, "<br>")}</p>` : ""}
+          <p class="csum__row"><span>${"Order total"}</span><b>${inr((sh.amounts || {}).total || 0)}</b></p>
+          <p class="csum__row csum__row--save"><span>${sh.payment === "paid" ? "Paid online" : "Payment"}</span><span>${sh.payment === "paid" ? inr(sh.paid) + (sh.method ? " · " + escHtml(sh.method.toUpperCase()) : "") : "Not paid yet"}</span></p>
+          ${sh.payment === "paid" && sh.paymentId ? `<p class="csum__row csum__row--muted"><span>Payment ID</span><span class="mono">${escHtml(sh.paymentId)}</span></p>` : ""}
+          ${sh.payment === "paid" && sh.paidAt ? `<p class="csum__row csum__row--muted"><span>Paid on</span><span>${escHtml(sh.paidAt)}</span></p>` : ""}
+          ${sh.due && sh.payment === "paid" ? `<p class="csum__row"><span>${"Due before dispatch"}</span><b>${inr(sh.due)}</b></p>` : ""}
+          ${sh.address ? `<p class="trackres__addr"><span class="mono">${"Delivering to"}</span>${escHtml(sh.address).replace(/\n/g, "<br>")}</p>` : ""}
         </div>
       </div>` : ""}
       ${rows.length ? `<dl class="trackres__info">${rows.map(([k, v]) => `<div><dt class="mono">${escHtml(k)}</dt><dd>${escHtml(v)}</dd></div>`).join("")}</dl>` : ""}
       <div class="trackres__actions">
-        <a class="btn btn--ink" href="${waLink(waFormat("Order status 🔍", [["Reference", r.ref], ["Status shown", r.status]], "Hi! I have a question about my order."))}" target="_blank" rel="noopener">💬 ${T("Is order ke baare mein WhatsApp karo", "Ask about this order on WhatsApp")}</a>
-        <button type="button" class="btn btn--ghost" data-another>${T("Doosra order track karo", "Track another order")}</button>
+        <a class="btn btn--ink" href="${waLink(waFormat("Order status 🔍", [["Reference", r.ref], ["Status shown", r.status]], "Hi! I have a question about my order."))}" target="_blank" rel="noopener">💬 ${"Ask about this order on WhatsApp"}</a>
+        <button type="button" class="btn btn--ghost" data-another>${"Track another order"}</button>
       </div>
     </div>`;
     out.hidden = false;
@@ -1582,11 +1584,11 @@ function initTrack() {
 
   async function lookup(scroll = true) {
     const r0 = ref.value.trim().toUpperCase(), p0 = phone.value.trim();
-    if (!/^[QCJN]-\d{4}-[A-Z0-9]{3}$/.test(r0)) { setHint(hint, T("Reference aisa dikhta hai: Q-2411-ABC", "The reference looks like Q-2411-ABC."), true); ref.focus(); return; }
-    if (!phoneOk(p0)) { setHint(hint, T("Order wala 10 digit mobile number daalo.", "Please add the 10-digit mobile number you used for the order."), true); phone.focus(); return; }
+    if (!/^[QCJN]-\d{4}-[A-Z0-9]{3}$/.test(r0)) { setHint(hint, "The reference looks like Q-2411-ABC.", true); ref.focus(); return; }
+    if (!phoneOk(p0)) { setHint(hint, "Please add the 10-digit mobile number you used for the order.", true); phone.focus(); return; }
     if (!formsOn()) { window.open(waLink(waFormat("Order status 🔍", [["Reference", r0], ["Phone", p0]])), "_blank", "noopener"); return; }
     setHint(hint, "");
-    busy(btn, true, T("Dhoondh rahe hain…", "Looking it up…"));
+    busy(btn, true, "Looking it up…");
     try {
       const r = await postEntry({ form: "track", fields: { ref: r0, phone: p0 }, website: honeypot(form), source: location.hostname || "local file" });
       if (r && r.ok) {
@@ -1595,10 +1597,10 @@ function initTrack() {
         history.replaceState(null, "", location.pathname + "?ref=" + encodeURIComponent(r.ref));
       } else {
         out.hidden = true;
-        setHint(hint, (r && r.message) || T("Ye order nahi mila.", "We couldn't find that order."), true);
+        setHint(hint, (r && r.message) || "We couldn't find that order.", true);
       }
     } catch (e) {
-      setHint(hint, T("Network nahi mila. Dobara try karo.", "No connection. Please try again."), true);
+      setHint(hint, "No connection. Please try again.", true);
     } finally { busy(btn, false); }
   }
 

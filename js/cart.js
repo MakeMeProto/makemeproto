@@ -230,6 +230,7 @@
     </div>`;
   api.couponHtml = (q, msg) => {
     const code = api.coupon(), on = q && q.coupon && q.coupon.ok;
+    if (q && q.couponBox === false && !on) return "";   // no live coupons: no coupon box
     return `<div class="ccoupon">
       ${on ? `<div class="ccoupon__on"><span aria-hidden="true">🏷️</span><div><b class="mono">${esc(code)}</b><small>${esc(q.coupon.message)} · −${inr(q.coupon.off)}</small></div><button type="button" class="cline__remove" data-coupon-off>${"Remove"}</button></div>`
         : `<form class="ccoupon__form" data-coupon-form novalidate><label class="sr-only" for="couponIn">${"Coupon code"}</label>

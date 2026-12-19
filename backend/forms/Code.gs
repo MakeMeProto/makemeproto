@@ -765,7 +765,7 @@ function shopOrderOut(v) {
       qty: Number(l.qty) || 1, total: Number(l.total) || 0 })),
     mrp: Number(a.mrp) || 0, subtotal: Number(a.subtotal) || 0, coupon: a.coupon ? String(a.coupon.code || "") : "", couponOff: a.coupon ? Number(a.coupon.off) || 0 : 0,
     shipping: Number(a.shipping) || 0, packaging: Number(a.packaging) || 0, total: Number(a.total) || 0, chose: a.pay === "advance" ? "advance" : "full",
-    paid: t.paid, due: t.due, payment: t.payment, method: t.method, address: t.address };
+    paid: t.paid, due: t.due, payment: t.payment, method: t.method, paymentId: t.paymentId, paidAt: t.paidAt, address: t.address };
 }
 function messageOut_(r) {
   const v = r.v;
@@ -2056,12 +2056,13 @@ function countProductOrder_(id) {
    ========================================================= */
 // Defaults. The owners change shipping, packaging, the sale and the welcome banner from the app (More → Shop settings).
 const SHOP = {
-  shipping: 0,        // flat delivery charge per order, all India (₹)
-  packaging: 0,       // packaging charge per order (₹)
+  shipping: 299,      // flat delivery charge per order, all India (₹)
+  packaging: 99,      // packaging charge per order (₹)
   freeShipAbove: 0,   // orders at or above this (after coupon) ship free; 0 = never
   advancePct: 50,     // a customer may pay this share now and the rest before dispatch
   salePct: 0,         // store-wide sale: % off every product that has no discount of its own
-  banner: { on: false, title: "Welcome offer 🎉", text: "10% off your first order", code: "WELCOME10" },
+  banner: { on: false, title: "Welcome offer 🎉", text: "10% off your first order", code: "" },
+  couponBox: true,    // show the coupon box on the website; the ops app turns it off when there are no coupons
   maxQty: 99,         // per line
   maxLines: 20,
   deliveryDays: 10,   // "Expected by" for a paid order
@@ -2082,7 +2083,7 @@ function checkShopSettings(d) {
   const sale = Number(d.salePct) || 0;
   if (sale < 0 || sale > 90) return { ok: false, error: "sale", message: "The store-wide sale must be between 0% and 90%." };
   return { ok: true, settings: { shipping: money(d.shipping, 5000), packaging: money(d.packaging, 5000), freeShipAbove: money(d.freeShipAbove, 1000000),
-    advancePct: adv, salePct: Math.round(sale), banner: { on: !!b.on, title: clean(b.title, 40) || SHOP.banner.title, text: clean(b.text, 90) || SHOP.banner.text, code: code } } };
+    advancePct: adv, salePct: Math.round(sale), couponBox: d.couponBox !== false, banner: { on: !!b.on, title: clean(b.title, 40) || SHOP.banner.title, text: clean(b.text, 90) || SHOP.banner.text, code: code } } };
 }
 function adminSaveShop_(d) {
   const c = checkShopSettings(d);
@@ -2186,7 +2187,7 @@ function shopTrack(row) {
   if (!Array.isArray(items)) return null;
   const paid = Number(pay.paid) || 0, total = Number(amounts && amounts.total) || 0;
   return { items: items.map((l) => ({ title: l.title, thumb: l.thumb, option: l.option, size: l.size, material: l.material, colour: l.colour, text: l.text, textLabel: l.textLabel, note: l.note, qty: l.qty, total: l.total })),
-    amounts: amounts, address: String(row[26] || ""), paid: paid, due: Math.max(0, total - paid), payment: pay.status || "pending", method: pay.method || "" };
+    amounts: amounts, address: String(row[26] || ""), paid: paid, due: Math.max(0, total - paid), payment: pay.status || "pending", method: pay.method || "", paymentId: String(pay.id || ""), paidAt: String(pay.at || "") };
 }
 
 function rzpKeys_() {
@@ -2292,13 +2293,24 @@ function adminDeleteCoupon_(ss, d) {
   return { ok: true };
 }
 
+// Show the coupon box only when the owner allows it and a coupon is live (test mode always shows it, with the test coupons)
+function couponBoxOn_(ss, set, test) {
+  if (set.couponBox === false) return false;
+  if (test) return true;
+  const sh = ss.getSheetByName(ADMIN_TAB_TITLES.coupons), last = sh ? sh.getLastRow() : 0;
+  if (last < 2) return false;
+  return sh.getRange(2, 1, last - 1, ADMIN_TABS.coupons.length).getValues().some((v) => {
+    const c = couponOut(v);
+    return !!c.code && c.active && (!c.till || c.till.getTime() >= Date.now() - 86400000);
+  });
+}
 function cartQuote_(b) {
   try {
     const ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty("SHEET_ID"));
     ensureHeaders_(ss);
     const pay = onlinePay_(b);
     const priced = priceCart(b.items, shopProducts_(), couponFor_(ss, b.coupon), shopCfg_(pay.test), new Date());
-    return Object.assign({ ok: true, online: pay.on, testMode: !!pay.test }, priced);
+    return Object.assign({ ok: true, online: pay.on, testMode: !!pay.test, couponBox: couponBoxOn_(ss, shopSettings_(), pay.test) }, priced);
   } catch (e) { console.error(e); return { ok: false, error: "server", message: "Couldn't load prices. Please try again." }; }
 }
 

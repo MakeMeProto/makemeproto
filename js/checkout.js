@@ -294,6 +294,8 @@
             ${a.packaging ? `<p class="csum__row"><span>Packaging</span><span>${inr(a.packaging)}</span></p>` : ""}
             <p class="csum__row csum__row--total"><span>Total</span><b>${inr(a.total || 0)}</b></p>
             <p class="csum__row csum__row--save"><span>Paid</span><span>${inr(s.paid)}</span></p>
+            ${s.paymentId ? `<p class="csum__row csum__row--muted"><span>Payment ID</span><span class="mono">${esc(s.paymentId)}</span></p>` : ""}
+            ${s.paidAt ? `<p class="csum__row csum__row--muted"><span>Paid on</span><span>${esc(s.paidAt)}</span></p>` : ""}
             ${s.due ? `<p class="csum__row"><span><b>Due before dispatch</b></span><b>${inr(s.due)}</b></p>` : ""}
           </div>
           ${s.address ? `<div class="okaddr"><h3>Delivering to</h3><p>${esc(s.address).replace(/\n/g, "<br>")}</p></div>` : ""}
