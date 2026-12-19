@@ -532,7 +532,7 @@ function admin_(b) {
 
 /* ---- team: owners (ADMIN_EMAILS) see everything; team members, added by an owner in the app, see no money ---- */
 const OWNER_ONLY = ["expenses", "addExpense", "updateExpense", "deleteExpense", "payments", "addPayment", "deletePayment",
-  "documents", "issueDocument", "saveSettings", "team", "saveTeam"];
+  "documents", "issueDocument", "saveSettings", "team", "saveTeam", "deleteOrder"];
 function ownerEmails_() { return String(PropertiesService.getScriptProperties().getProperty("ADMIN_EMAILS") || "").toLowerCase().split(/[,\s]+/).filter(Boolean); }
 function teamList_() {
   try { const t = JSON.parse(PropertiesService.getScriptProperties().getProperty("TEAM") || "[]"); return Array.isArray(t) ? t : []; } catch (e) { return []; }
@@ -603,6 +603,7 @@ function adminAction_(ss, action, d, who) {
     case "summary": return adminSummary_(ss);
     case "orders": { const orders = rows_(ss, TAB_TITLES.quote, TABS.quote.length, 400).map(orderOut_); return { ok: true, orders: orders, money: orderMoney_(ss, orders) }; }
     case "updateOrder": return adminUpdateOrder_(ss, d, who);
+    case "deleteOrder": return adminDeleteOrder_(ss, d);
     case "inbox": return { ok: true, messages: rows_(ss, TAB_TITLES.contact, TABS.contact.length, 300).map(messageOut_),
       applications: rows_(ss, TAB_TITLES.careers, TABS.careers.length, 300).map(applicationOut_) };
     case "setInboxStatus": return adminInboxStatus_(ss, d);
@@ -1413,6 +1414,33 @@ function orderPhotoFolder_() {
   props.setProperty("ORDER_PHOTO_FOLDER_ID", f.getId());
   return f;
 }
+/* Owner only. Removes an order row with its print jobs and tasks; its photos and the customer's files go to the Drive trash (30 days to undo).
+   An order with payments recorded is kept, so the money reports stay right: delete those payments first. */
+function adminDeleteOrder_(ss, d) {
+  const ref = String(d.ref || "").trim();
+  const sh = ss.getSheetByName(TAB_TITLES.quote), row = ref ? findRow_(sh, 2, ref) : 0;
+  if (!row) return { ok: false, error: "notfound", message: "Order " + ref + " wasn't found. It may already be deleted." };
+  const pay = ss.getSheetByName(ADMIN_TAB_TITLES.payments);
+  if (pay && rowsWithRef_(pay, 4, ref).length) return { ok: false, error: "haspayments", message: "Order " + ref + " has payments recorded. Delete those payments first, then the order." };
+  [[ADMIN_TAB_TITLES.jobs, 3], [ADMIN_TAB_TITLES.tasks, 6]].forEach(([title, col]) => {
+    const t = ss.getSheetByName(title);
+    if (t) rowsWithRef_(t, col, ref).sort((a, b) => b - a).forEach((r) => t.deleteRow(r));
+  });
+  const v = sh.getRange(row, 1, 1, TABS.quote.length).getValues()[0];
+  const fileIds = photoIds(v[19]).concat(links_(v[13]).map(driveId).filter(Boolean));
+  fileIds.forEach((id) => { try { DriveApp.getFileById(id).setTrashed(true); } catch (e) { /* already gone */ } });
+  sh.deleteRow(row);
+  return { ok: true };
+}
+function rowsWithRef_(sh, col, ref) {
+  const last = sh.getLastRow(), out = [];
+  if (last < 2) return out;
+  sh.getRange(2, col, last - 1, 1).getValues().forEach((x, i) => { if (String(x[0]).trim().toUpperCase() === ref.toUpperCase()) out.push(i + 2); });
+  return out;
+}
+// pure: the Drive file ID in a ".../file/d/<id>/view" or "...?id=<id>" link
+function driveId(url) { const m = String(url || "").match(/\/d\/([\w-]{10,})|[?&]id=([\w-]{10,})/); return m ? (m[1] || m[2]) : ""; }
+
 function adminOrderPhoto_(ss, d, add) {
   const sh = ss.getSheetByName(TAB_TITLES.quote), row = findRow_(sh, 2, d.ref || "");
   if (!row) return { ok: false, error: "notfound", message: "Order " + d.ref + " wasn't found." };
