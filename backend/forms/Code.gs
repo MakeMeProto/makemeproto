@@ -928,6 +928,10 @@ function adminUpdateOrder_(ss, d, who) {
   [["update", 16, 500], ["courier", 17, 60], ["tracking", 18, 80], ["expected", 19, 40]].forEach(([k, col, max]) => {
     if (d[k] != null) sh.getRange(row, col).setValue(cell(clean(d[k], max)));
   });
+  // order details the owner can correct in the app; the price goes in "Website estimate", which the money figures read
+  [["name", 4, 120], ["phone", 5, 30], ["material", 6, 60], ["quantity", 9, 20], ["weight", 10, 40], ["size", 11, 60], ["estimate", 12, 40], ["notes", 13, 500]].forEach(([k, col, max]) => {
+    if (d[k] != null) sh.getRange(row, col).setValue(cell(clean(d[k], max)));
+  });
   let noteChanged = false;
   if (d.teamNote != null) {
     const note = clean(d.teamNote, 500);
