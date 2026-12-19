@@ -207,7 +207,7 @@
       const rz = new window.Razorpay({
         key: r.keyId, amount: r.amount, currency: r.currency, order_id: r.order,
         name: "MakeMeProto", description: `Order ${r.ref}`, image: api.base() + "assets/og/thumb.png",
-        prefill: { name: customer.name, email: customer.email || undefined, contact: customer.phone.replace(/\D/g, "").slice(-10) },
+        prefill: { name: customer.name, email: customer.email || undefined, contact: "+91" + customer.phone.replace(/\D/g, "").slice(-10) },
         notes: { ref: r.ref }, theme: { color: getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#FF5A1F" },
         modal: { ondismiss: () => { if (payState !== "open") return; cancelPayment(true, true); } },
         handler: (resp) => verify(r, customer, resp),
