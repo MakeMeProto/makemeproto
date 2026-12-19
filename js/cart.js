@@ -235,6 +235,7 @@
         : `<form class="ccoupon__form" data-coupon-form novalidate><label class="sr-only" for="couponIn">${T("Coupon code", "Coupon code")}</label>
             <input id="couponIn" class="mono" type="text" maxlength="30" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="${T("Coupon code", "Coupon code")}" value="${esc(msg && msg.code || "")}">
             <button type="submit" class="btn btn--ghost btn--sm">${T("Lagao", "Apply")}</button></form>`}
+      ${q && q.testMode && !on ? `<p class="ccoupon__test"><span>🧪 ${T("Test coupons", "Test coupons")}:</span>${["TEST10", "TEST200", "TESTBIG"].map((c) => `<button type="button" class="ccoupon__chip mono" data-try="${c}">${c}</button>`).join("")}</p>` : ""}
       ${msg && msg.text ? `<p class="ccoupon__msg${msg.bad ? " is-error" : ""}">${esc(msg.text)}</p>` : ""}
     </div>`;
   };
@@ -251,7 +252,11 @@
       if (q.coupon && q.coupon.ok) { api.setCoupon(code); toast({ kind: "ok", icon: "🏷️", title: `${code} ${T("lag gaya", "applied")}`, text: `${q.coupon.message} · −${inr(q.coupon.off)}`, timeout: 4000 }); done(null, q); }
       else done({ text: (q.coupon && q.coupon.message) || T("Ye coupon nahi chalega.", "That coupon can't be used."), bad: true, code });
     });
-    root.addEventListener("click", (e) => { if (e.target.closest("[data-coupon-off]")) { api.setCoupon(""); done(null); } });
+    root.addEventListener("click", (e) => {
+      if (e.target.closest("[data-coupon-off]")) { api.setCoupon(""); done(null); return; }
+      const t = e.target.closest("[data-try]"), form = $("[data-coupon-form]", root);
+      if (t && form) { $("input", form).value = t.dataset.try; form.requestSubmit(); }
+    });
   };
 
   /* =========================================================

@@ -3081,3 +3081,39 @@ html[lang="hi"] .receipt .ccoupon__form::before { content: "Coupon hai? 🏷️"
   .costeps li + li::before { width: 10px; margin: 0 5px; }
   .costeps li span { width: 24px; height: 24px; font-size: .95rem; }
 }
+
+/* receipt: white paper version (replaces the dark card) */
+.receipt { background: var(--white); color: var(--ink); border: 1px solid var(--line); border-bottom: 0; box-shadow: 0 22px 50px -26px rgba(0,0,0,.35); }
+.receipt::before { content: ""; position: absolute; z-index: 2; top: -11px; left: 50%; width: 92px; height: 22px; margin-left: -46px; background: rgba(255,241,168,.85); transform: rotate(-3deg); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+.receipt::after { bottom: -11px; background: linear-gradient(135deg, var(--white) 50%, transparent 50%) 0 0 / 16px 12px repeat-x, linear-gradient(225deg, var(--white) 50%, transparent 50%) 0 0 / 16px 12px repeat-x;
+  filter: drop-shadow(0 1px 0 var(--line)); }
+.receipt__kicker { color: var(--muted); }
+.receipt .csum__title { color: var(--ink); }
+.receipt .cline__remove, .receipt .okaddr a { color: var(--ink-2); }
+.receipt .csum__row { color: var(--ink-2); }
+.receipt .csum__row--save { color: #13905F; }
+.receipt .csum__row--total, .receipt .csum__row--total b { color: var(--ink); }
+.receipt .csum__row--total, .receipt .cbreak, .receipt .coitems, .receipt .okaddr { border-top-color: var(--line); }
+.receipt .csum__secure, .receipt .csum__soon { color: var(--muted); }
+.receipt .csum__secure b { color: var(--accent-ink); }
+.receipt .csum__warn { background: #fff0e8; color: var(--accent-ink); }
+.receipt .btn--ghost { color: var(--ink); border-color: var(--ink); }
+.receipt .btn--ghost:hover { background: var(--ink); color: var(--paper); }
+.receipt .ccoupon__form { background: var(--paper); border-color: var(--line); }
+.receipt .ccoupon__form::before { background: var(--white); color: var(--accent-ink); }
+.receipt .ccoupon__form input { color: var(--ink); }
+.receipt .ccoupon__form input::placeholder { color: var(--muted); }
+.receipt .ccoupon__form input:focus { background: var(--white); }
+.receipt .ccoupon__form .btn { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.receipt .ccoupon__msg { color: #13905F; }
+.receipt .ccoupon__msg.is-error { color: #c0392b; }
+.receipt .coitem { border-color: var(--line); }
+.receipt .coitem small, .receipt .coitem__q, .receipt .okaddr h3 { color: var(--muted); }
+.receipt .csave { box-shadow: 0 12px 20px -12px rgba(0,0,0,.35); }
+
+/* test-mode helpers (test sites only) */
+.ccoupon__test { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 10px 0 0; font-size: .8rem; color: var(--muted); }
+.ccoupon__chip { padding: 5px 10px; border: 1.5px dashed var(--accent); border-radius: 8px; background: color-mix(in srgb, var(--accent) 8%, var(--white)); color: var(--accent-ink); font-size: .78rem; font-weight: 600; letter-spacing: .05em; cursor: pointer; }
+.ccoupon__chip:hover { background: var(--accent); color: var(--white); border-style: solid; }
+.conotice--test { background: #e3e9ff; font-size: 1.2rem; margin-bottom: 18px; }
+.conotice--test p { font-size: .9rem; margin: 4px 0 0; }

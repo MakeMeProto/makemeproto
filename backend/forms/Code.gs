@@ -2136,9 +2136,18 @@ function rzp_(method, path, payload) {
   let body = {}; try { body = JSON.parse(res.getContentText()); } catch (e) { /* not JSON */ }
   return { ok: code >= 200 && code < 300, code: code, body: body };
 }
+// Test coupons: work only while Razorpay test keys are set, so they can never reach a real order
+const TEST_COUPONS = [
+  ["TEST10", "%", 10, 500, 300, "", "", "yes", "Test: 10% off, up to ₹300, on ₹500+"],
+  ["TEST200", "₹", 200, 999, 0, "", "", "yes", "Test: ₹200 off on ₹999+"],
+  ["TESTBIG", "%", 90, 0, 0, "", "", "yes", "Test: 90% off, for a cheap test payment"],
+];
+// While testing, show a sample shipping and packaging charge until the real ones are set in SHOP
+function shopCfg_(test) { return test && !SHOP.shipping && !SHOP.packaging ? Object.assign({}, SHOP, { shipping: 99, packaging: 49 }) : SHOP; }
 function couponFor_(ss, code) {
   code = String(code || "").trim().toUpperCase().slice(0, 30);
   if (!code) return null;
+  if (/^rzp_test_/.test(rzpKeys_().id)) { const t = TEST_COUPONS.find((v) => v[0] === code); if (t) return { code: code, c: couponOut(t), row: 0 }; }
   const sh = ss.getSheetByName(ADMIN_TAB_TITLES.coupons), last = sh ? sh.getLastRow() : 0;
   if (last < 2) return { code: code, c: null, row: 0 };
   const vals = sh.getRange(2, 1, last - 1, ADMIN_TABS.coupons.length).getValues();
@@ -2151,8 +2160,8 @@ function cartQuote_(b) {
   try {
     const ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty("SHEET_ID"));
     ensureHeaders_(ss);
-    const priced = priceCart(b.items, shopProducts_(), couponFor_(ss, b.coupon), SHOP, new Date());
     const pay = onlinePay_(b);
+    const priced = priceCart(b.items, shopProducts_(), couponFor_(ss, b.coupon), shopCfg_(pay.test), new Date());
     return Object.assign({ ok: true, online: pay.on, testMode: !!pay.test }, priced);
   } catch (e) { console.error(e); return { ok: false, error: "server", message: "Couldn't load prices. Please try again." }; }
 }
@@ -2170,7 +2179,7 @@ function checkout_(b) {
   const ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty("SHEET_ID"));
   ensureHeaders_(ss);
   const cp = couponFor_(ss, b.coupon);
-  const priced = priceCart(b.items, shopProducts_(), cp, SHOP, new Date());
+  const priced = priceCart(b.items, shopProducts_(), cp, shopCfg_(pay.test), new Date());
   if (!priced.lines.length) return { ok: false, error: "empty", message: "Your cart is empty or its items are no longer in the shop." };
   if (priced.problems.length) return { ok: false, error: "changed", message: "Some items in your cart changed. Please check your cart again.", problems: priced.problems };
   if (b.coupon && !(priced.coupon && priced.coupon.ok)) return { ok: false, error: "coupon", message: (priced.coupon && priced.coupon.message) || "That coupon can't be used." };

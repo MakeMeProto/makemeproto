@@ -54,11 +54,19 @@
       }
       if (!quote) { box.innerHTML = `${steps(1)}<div class="coload"><span class="spinner" aria-hidden="true"></span>${T("Price check kar rahe hain…", "Checking prices…")}</div>`; return; }
       const q = quote.failed ? api.localQuote() : quote, online = !!quote.online;
+      // test mode only: fill empty boxes with sample details so the whole flow can be tried quickly
+      if (quote.testMode && !f._test) {
+        f._test = true;
+        const demo = { name: "Test Customer", phone: "98765 43210", email: "", line1: "B-12, Test Apartments", line2: "Bopal Road, Bopal", landmark: "Test order, please ignore", city: "Ahmedabad", state: "Gujarat", pincode: "380058" };
+        Object.keys(demo).forEach((k) => { if (!f[k]) f[k] = demo[k]; });
+        f.agree = true;
+      }
       const full = q.total, adv = q.advance || Math.ceil(q.total / 2), rest = full - adv;
       const lines = (quote.lines && quote.lines.length ? quote.lines : items);
       box.innerHTML = `${steps(1)}
       <div class="cpage copage">
         <div class="copage__main">
+          ${quote.testMode ? `<div class="conotice conotice--test">🧪 <div><b>${T("Test mode: koi asli paisa nahi katega", "Test mode: no real money is taken")}</b><p>${T("Sample details bhar diye hain. Sasta test chahiye to coupon", "We filled in sample details. For a cheap test, use coupon")} <b class="mono">TESTBIG</b> (90% off). ${T("Razorpay mein UPI ID", "In Razorpay, pay by UPI with")} <b class="mono">success@razorpay</b> ${T("se pay karo.", "")}</p></div></div>` : ""}
           ${!online ? `<div class="conotice">💳 <div><b>${quote.failed ? T("Server se baat nahi ho payi", "We couldn't reach our server") : T("Online payment jaldi aa raha hai", "Online payment is coming soon")}</b><p>${T("Abhi apna cart WhatsApp pe order karo. Hum confirm karke payment link bhejenge.", "For now, please order your cart on WhatsApp. We'll confirm and send you a payment link.")}</p><a href="cart.html" class="btn btn--accent btn--sm">${T("Cart se WhatsApp order", "Order from cart on WhatsApp")} →</a></div></div>` : ""}
           <form id="coForm" novalidate>
             <div class="hp" aria-hidden="true"><label>Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
