@@ -752,7 +752,20 @@ function orderOut_(r) {
     material: txt_(v[5]), infill: pct_(v[6]), colour: txt_(v[7]), quantity: txt_(v[8]), weight: txt_(v[9]), size: txt_(v[10]),
     estimate: txt_(v[11]), notes: txt_(v[12]), files: links_(v[13]), filesNote: /⚠️/.test(String(v[13])) ? String(v[13]).split("\n").filter((x) => /⚠️/.test(x)).join(" ") : "",
     source: txt_(v[14]), update: txt_(v[15]), courier: txt_(v[16]), tracking: txt_(v[17]), expected: txt_(v[18]), photos: photoIds(v[19]),
-    teamNote: txt_(v[20]), changedBy: whoName(v[21]), changedByEmail: whoEmail(v[21]), changedAt: txt_(v[22]), lastChange: txt_(v[23]) };
+    teamNote: txt_(v[20]), changedBy: whoName(v[21]), changedByEmail: whoEmail(v[21]), changedAt: txt_(v[22]), lastChange: txt_(v[23]),
+    email: txt_(v[27]), shop: shopOrderOut(v) };
+}
+// pure: a website shop order (cart + checkout) for the app: every item with its size and note, the money and the address
+function shopOrderOut(v) {
+  const t = shopTrack(v);
+  if (!t) return null;
+  const a = t.amounts || {};
+  return { items: t.items.map((l) => ({ title: String(l.title || ""), thumb: String(l.thumb || ""), option: String(l.option || ""), size: String(l.size || ""),
+      material: String(l.material || ""), colour: String(l.colour || ""), text: String(l.text || ""), textLabel: String(l.textLabel || ""), note: String(l.note || ""),
+      qty: Number(l.qty) || 1, total: Number(l.total) || 0 })),
+    mrp: Number(a.mrp) || 0, subtotal: Number(a.subtotal) || 0, coupon: a.coupon ? String(a.coupon.code || "") : "", couponOff: a.coupon ? Number(a.coupon.off) || 0 : 0,
+    shipping: Number(a.shipping) || 0, packaging: Number(a.packaging) || 0, total: Number(a.total) || 0, chose: a.pay === "advance" ? "advance" : "full",
+    paid: t.paid, due: t.due, payment: t.payment, method: t.method, address: t.address };
 }
 function messageOut_(r) {
   const v = r.v;
@@ -840,11 +853,11 @@ function orderMoney(orders, docs, pays) {
     if (!o.ref) return;
     const mine = docs.filter((d) => d.ref === o.ref);   // newest first
     const inv = mine.filter((d) => d.type === "Invoice")[0], quote = mine.filter((d) => d.type === "Quote")[0];
-    const total = inv ? inv.total : quote ? quote.total : amountOf(o.estimate);
+    const total = inv ? inv.total : quote ? quote.total : o.shop ? o.shop.total : amountOf(o.estimate);
     const paid = pays.filter((p) => p.ref === o.ref).reduce((n, p) => n + p.amount, 0);
     const stage = orderStage(o.status);
     const balance = Math.round((total - paid) * 100) / 100;
-    out[o.ref] = { total: total, paid: paid, balance: balance, source: inv ? "invoice" : quote ? "quote" : "estimate",
+    out[o.ref] = { total: total, paid: paid, balance: balance, source: inv ? "invoice" : quote ? "quote" : o.shop ? "shop" : "estimate",
       owed: (stage.state === "active" || stage.state === "delivered") && stage.stage >= 1 && balance > 0 && total > 0 };
   });
   return out;
