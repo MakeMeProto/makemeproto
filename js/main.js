@@ -1838,9 +1838,16 @@ function initWaFloat() {
 }
 
 /* ---------- Proto the guide: dances in the corner, explains each section, shows how the printer works ---------- */
+/* On phones Proto stays calm: parked half-hidden at the left edge, one hello per visit, talks again only when tapped,
+   never wanders over the menu or the page, and isn't shown on the shopping pages that have their own sticky buttons. */
+const protoCalm = () => matchMedia("(hover: none), (max-width: 760px)").matches;
 function initGuide() {
   const g = $("#guide");
   if (!g) return;
+  const calm = protoCalm();
+  if (calm && /^(cart|checkout|ordered|product)$/.test(document.body.dataset.page || "")) { g.remove(); return; }
+  if (calm) { g.classList.add("calm"); g.classList.remove("right", "g-drop"); }
+  const greeted = () => { try { return sessionStorage.getItem("mmp-proto-hi") === "1"; } catch (e) { return false; } };
   const text = $("#guideText"), cta = $("#guideCta"), bubble = $("#guideBubble");
   const P = () => window.mmpPrinter;
   const scrollToPrinter = () => P()?.el.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -1889,6 +1896,7 @@ function initGuide() {
   function say(key, force) {
     const tip = typeof TIPS[key] === "function" ? TIPS[key]() : TIPS[key];
     if (!tip || (quiet && !force)) return;
+    if (calm && !force) { if (greeted()) return; try { sessionStorage.setItem("mmp-proto-hi", "1"); } catch (e) { /* private mode */ } }
     const msg = T(tip[0], tip[1]);
     text.textContent = msg;
     const btn = tip[2];
@@ -1930,6 +1938,7 @@ function initGuide() {
         if (shownKey === "intro" && key !== "intro" && bubble.classList.contains("show")) hide();   // that tip was about getting here
         g.classList.toggle("away", key === "contact");   // Proto goes "home" to the contact form
         clearTimeout(dwellT);
+        if (calm) return;                                  // phones: no tips while scrolling; tap Proto to hear one
         if (key === "contact" || seen.has(key)) return;  // each tip once; tap Proto to hear it again
         // wait until the visitor actually stops on the section, and leave a gap after the last tip
         const wait = Math.max(1800, 5000 - (Date.now() - lastSaid));
@@ -1940,7 +1949,7 @@ function initGuide() {
   }
   // first tip: on laptops right away; on phones only once the printer is actually on screen
   const frameEl = $(".printer__frame");
-  const firstTip = () => setTimeout(() => { if (!seen.has(pageKey) && current === pageKey) say(pageKey); }, 2500);
+  const firstTip = () => setTimeout(() => { if (!seen.has(pageKey) && (calm || current === pageKey)) say(pageKey); }, 2500);
   if (document.body.classList.contains("is-being-born")) addEventListener("mmp:born", () => { if (pageKey !== "hero") firstTip(); }, { once: true });
   else if (pageKey !== "hero") firstTip();
   else if (innerWidth > 860 || !frameEl || !("IntersectionObserver" in window)) setTimeout(() => say("hero"), 3000);
@@ -2010,7 +2019,7 @@ function initGuideFun() {
   addEventListener("scroll", () => {
     const now = performance.now(), v = Math.abs(scrollY - lastY) / Math.max(1, now - lastT);
     lastY = scrollY; lastT = now;
-    if (v > 4 && now - wobT > 2500 && !g.classList.contains("away")) { wobT = now; act("wobble", 900); pop("Woah, dheere! 🌀", "Whoa, slow down! 🌀", 1400); }
+    if (v > 4 && now - wobT > 2500 && !g.classList.contains("away") && !g.classList.contains("calm")) { wobT = now; act("wobble", 900); pop("Woah, dheere! 🌀", "Whoa, slow down! 🌀", 1400); }
   }, { passive: true });
 
   /* little habits every few seconds: wink, look around, stretch, jump, spin */
@@ -2030,7 +2039,7 @@ function initGuideFun() {
   const IMPORTANT = ".job,.legal__toc,.faq__chips,.path,.play__title,.homecta__btns,.fixer__steps,.makeit,.snap,.chatmock,.intro__tag,h1,h2,h3,.hero__lead,.hero__nofile,.hero__chips,.section__head p,.section__sub,.eyebrow,.btn,.hero__cta,input,select,textarea,.printer__frame,.shelf,.spools,.printer__readout,.card,.ex,.mat,.uses__panel,.uses__tabs,.quote__result,.drop,.compare,.notebook,.maker,.note,.fix,.tile,summary,.step,.nameideas,.nametag,.review__card,.adda__card,.contact__form";
   function overlap(a, b) { const w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top); return w > 0 && h > 0 ? w * h : 0; }
   function findSpot() {
-    if (pinned || g.classList.contains("dragging") || g.classList.contains("away")) return;
+    if (pinned || g.classList.contains("calm") || g.classList.contains("dragging") || g.classList.contains("away")) return;
     const els = $$(IMPORTANT).map((e) => e.getBoundingClientRect()).filter((r) => r.bottom > 0 && r.top < innerHeight && r.width > 0);
     const bw = W(), bh = H(), bubW = Math.min(270, innerWidth - bw - 50), bubH = Math.max(110, bub.offsetHeight || 120);
     const cur = g.getBoundingClientRect();
@@ -2108,7 +2117,7 @@ function initGuideFun() {
     setTimeout(() => { g.classList.remove("snapping"); fit(); }, 520);
   }
   bot.addEventListener("pointerdown", (e) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || g.classList.contains("calm")) return;   // on phones he stays parked; tap to talk
     const r = g.getBoundingClientRect();
     drag = { x: e.clientX, y: e.clientY, ox: e.clientX - r.left, oy: e.clientY - r.top, moved: false, id: e.pointerId };
   });
