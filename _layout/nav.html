@@ -16,6 +16,16 @@
         <a href="about.html">About us</a>
         <a href="contact.html" class="btn btn--sm btn--ink">Contact</a>
       </nav>
+      <div class="navicons">
+        <a href="wishlist.html" class="navicon" id="navWish" aria-label="Wishlist">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-7.5-10.4A4.3 4.3 0 0 1 12 7.4a4.3 4.3 0 0 1 7.5 2.7c0 5.8-7.5 10.4-7.5 10.4Z"/></svg>
+          <b class="navicon__n" data-wish-count hidden></b>
+        </a>
+        <a href="cart.html" class="navicon" id="navCart" aria-label="Cart" aria-controls="cartDrawer">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1.2 11.1a2 2 0 0 1-2 1.9H8.2a2 2 0 0 1-2-1.9L5 8Z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/></svg>
+          <b class="navicon__n" data-cart-count hidden></b>
+        </a>
+      </div>
       <button type="button" class="langbtn" id="langBtn" aria-label="Switch language between Hinglish and English">
         <span data-lang="hi">हिं</span><span data-lang="en">EN</span>
       </button>

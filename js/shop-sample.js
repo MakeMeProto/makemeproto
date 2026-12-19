@@ -31,6 +31,9 @@ window.MMP_SHOP_SAMPLE = (() => {
       P({ id: "P-SAMPLE07", slug: "bottle-opener", title: "Wall bottle opener", category: "Tools & parts", price: 299, materials: ["PETG"], added: "2026-11-12", description: "Strong PETG with a steel insert." }),
       P({ id: "P-SAMPLE08", slug: "ganesha", title: "Mini Ganesha idol", category: "Gifts", price: 399, orders: 6, featured: false, added: "2026-11-24",
         materials: ["PLA"], colours: [{ name: "Silk gold", hex: "#C9A227" }, { name: "White marble", hex: "#EFEDE7" }], options: [{ name: "8 cm", add: 0 }, { name: "12 cm", add: 250 }], description: "A detailed little idol for the car dashboard or study table." }),
+      P({ id: "P-SAMPLE09", slug: "hero-mask", title: "Hero mask", category: "Gifts", price: 2999, was: 5000, orders: 5, added: "2026-12-10", materials: ["PLA"],
+        colours: [{ name: "Red", hex: "#C8102E" }, { name: "White", hex: "#F4F6FA" }], tags: ["mask", "cosplay"],
+        description: "A full-size wearable hero mask, 3D printed and hand-painted. Pick your head size so it fits." }),
     ],
   };
 })();
