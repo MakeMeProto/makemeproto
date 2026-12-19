@@ -43,12 +43,13 @@ const TABS = {
   quote:   ["Received", "Reference", "Status", "Customer name", "WhatsApp number", "Material", "Infill density", "Colour", "Quantity", "Estimated weight", "Dimensions", "Website estimate", "Customer notes", "Attachments", "Submitted from",
             "Customer update", "Courier", "Tracking number", "Expected by", "Photos",   // update…expected and photos are shown to the customer on the Track order page
             "Team note", "Changed by", "Changed at", "Last change",   // for the two of us only: never shown to the customer
-            "Order items", "Order amounts", "Delivery address", "Email", "Online payment"],   // shop checkout orders (JSON), filled by checkout_
+            "Order items", "Order amounts", "Delivery address", "Email", "Online payment",   // shop checkout orders (JSON), filled by checkout_
+            "Order name", "Their order ID"],   // team only: what the order is ("Name lamp – RIYA") and the customer's or marketplace's own order number
   contact: ["Received", "Reference", "Status", "Customer name", "Phone number", "Service required", "Message", "Submitted from"],
   careers: ["Received", "Reference", "Status", "Position", "Applicant name", "Phone number", "Email address", "City", "Portfolio link", "Cover note", "Attachments", "Submitted from"],
   newsletter: ["Subscribed", "Reference", "Status", "Email address", "First name", "Interests", "Language", "Submitted from", "Unsubscribe key"],
 };
-const HEADER_VERSION = "14";
+const HEADER_VERSION = "15";
 
 /* Order stages the customer sees on the Track order page. Pick one from the Status dropdown in the Quotes tab. */
 const ORDER_STATUSES = ["New", "Quote sent", "Confirmed", "3D modeling", "Printing", "Ready", "Shipped", "Delivered", "On hold", "Cancelled"];   // bump when the headers above change; the sheet is updated on the next entry
@@ -754,7 +755,7 @@ function orderOut_(r) {
     estimate: txt_(v[11]), notes: txt_(v[12]), files: links_(v[13]), filesNote: /⚠️/.test(String(v[13])) ? String(v[13]).split("\n").filter((x) => /⚠️/.test(x)).join(" ") : "",
     source: txt_(v[14]), update: txt_(v[15]), courier: txt_(v[16]), tracking: txt_(v[17]), expected: txt_(v[18]), photos: photoIds(v[19]),
     teamNote: txt_(v[20]), changedBy: whoName(v[21]), changedByEmail: whoEmail(v[21]), changedAt: txt_(v[22]), lastChange: txt_(v[23]),
-    email: txt_(v[27]), shop: shopOrderOut(v) };
+    email: txt_(v[27]), shop: shopOrderOut(v), title: txt_(v[29]), theirRef: txt_(v[30]) };
 }
 // pure: a website shop order (cart + checkout) for the app: every item with its size and note, the money and the address
 function shopOrderOut(v) {
@@ -930,7 +931,7 @@ function adminUpdateOrder_(ss, d, who) {
     if (d[k] != null) sh.getRange(row, col).setValue(cell(clean(d[k], max)));
   });
   // order details the owner can correct in the app; the price goes in "Website estimate", which the money figures read
-  [["name", 4, 120], ["phone", 5, 30], ["material", 6, 60], ["quantity", 9, 20], ["weight", 10, 40], ["size", 11, 60], ["estimate", 12, 40], ["notes", 13, 500]].forEach(([k, col, max]) => {
+  [["name", 4, 120], ["phone", 5, 30], ["material", 6, 60], ["quantity", 9, 20], ["weight", 10, 40], ["size", 11, 60], ["estimate", 12, 40], ["notes", 13, 500], ["title", 30, 80], ["theirRef", 31, 40]].forEach(([k, col, max]) => {
     if (d[k] != null) sh.getRange(row, col).setValue(cell(clean(d[k], max)));
   });
   let noteChanged = false;
@@ -1418,7 +1419,8 @@ function checkNewOrder(d) {
   const qty = Math.max(1, Math.min(100000, Math.round(Number(d.quantity) || 1)));
   const est = Number(String(d.estimate || "").replace(/[^\d.]/g, "")) || 0;
   return { ok: true, name: name, phone: phone, channel: channel, quantity: qty, estimate: est > 0 ? "₹" + est : "",
-    material: clean(d.material, 20), colour: clean(d.colour, 30), size: clean(d.size, 40), weight: clean(d.weight, 20), notes: clean(d.notes, 1000) };
+    material: clean(d.material, 20), colour: clean(d.colour, 30), size: clean(d.size, 40), weight: clean(d.weight, 20), notes: clean(d.notes, 1000),
+    title: clean(d.title, 80), theirRef: clean(d.theirRef, 40) };
 }
 function adminCreateOrder_(ss, d, who) {
   const c = checkNewOrder(d);
@@ -1426,7 +1428,7 @@ function adminCreateOrder_(ss, d, who) {
   const ref = makeRef("Q"), sh = ss.getSheetByName(TAB_TITLES.quote);
   const when = Utilities.formatDate(new Date(), "Asia/Kolkata", "dd MMM yyyy, HH:mm");
   sh.appendRow([when, ref, "New", cell(c.name), c.phone, cell(c.material), "", cell(c.colour), c.quantity, cell(c.weight), cell(c.size), c.estimate, cell(c.notes), "",
-    "Added in the app · " + c.channel + " · " + who.email, "", "", "", "", ""]);
+    "Added in the app · " + c.channel + " · " + who.email, "", "", "", "", "", "", "", "", "", "", "", "", "", "", cell(c.title), cell(c.theirRef)]);
   markChanged_(sh, sh.getLastRow(), who, "New order added (" + c.channel + ")");
   return { ok: true, order: orderOut_({ row: sh.getLastRow(), v: sh.getRange(sh.getLastRow(), 1, 1, TABS.quote.length).getValues()[0] }) };
 }
