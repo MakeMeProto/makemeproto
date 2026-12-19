@@ -51,7 +51,7 @@ const TABS = {
 const HEADER_VERSION = "14";
 
 /* Order stages the customer sees on the Track order page. Pick one from the Status dropdown in the Quotes tab. */
-const ORDER_STATUSES = ["New", "Quote sent", "Confirmed", "Printing", "Ready", "Shipped", "Delivered", "On hold", "Cancelled"];   // bump when the headers above change; the sheet is updated on the next entry
+const ORDER_STATUSES = ["New", "Quote sent", "Confirmed", "3D modeling", "Printing", "Ready", "Shipped", "Delivered", "On hold", "Cancelled"];   // bump when the headers above change; the sheet is updated on the next entry
 const TAB_TITLES = { quote: "Quotes", contact: "Contact", careers: "Careers", newsletter: "Subscribers" };
 const PREFIX = { quote: "Q", contact: "C", careers: "J", newsletter: "N" };
 
@@ -509,6 +509,7 @@ const DEFAULT_OPS_SETTINGS = {
     "New": "Hi {name}! MakeMeProto here, about your request {ref}.",
     "Quote sent": "Hi {name}! Your quote for order {ref} is ready. Delivery takes about 10 days from your advance. Shall we go ahead?",
     "Confirmed": "Hi {name}! Your order {ref} is confirmed. It will reach you in about 10 days.\n\nTrack it any time: {link}",
+    "3D modeling": "Hi {name}! Your order {ref} is in 3D modeling: we're preparing your model for printing.\n\nTrack it any time: {link}",
     "Printing": "Hi {name}! Your order {ref} is on the printer now.\n\nTrack it any time: {link}",
     "Ready": "Hi {name}! Your order {ref} is ready. Pickup or delivery?\n\nTrack it any time: {link}",
     "Shipped": "Hi {name}! Your order {ref} is on its way with {courier} (tracking no. {tracking}).\n\nTrack it any time: {link}",
@@ -824,7 +825,7 @@ function adminSummary_(ss) {
     .sort((a, b) => b.key.split(":")[1] - a.key.split(":")[1]).slice(0, 20);
   return { ok: true,
     newOrders: orders.filter((o) => o.status === "New").length,
-    activeOrders: orders.filter((o) => st(o).state === "active" && st(o).stage >= 1 && st(o).stage <= 4).length,
+    activeOrders: orders.filter((o) => st(o).state === "active" && st(o).stage >= 1 && st(o).stage <= 5).length,
     newMessages: msgs.filter((m) => m.status === "New").length + apps.filter((a) => a.status === "New").length,
     monthExpenses: monthExpenses,
     monthIncome: monthIncome,
@@ -874,7 +875,7 @@ function buildReminders(x) {
   });
   x.orders.forEach((o) => {   // promised dates: late, or due in the next 2 days and not printed yet
     const due = dayOf(o.expected);
-    if (!due || ["Confirmed", "Printing", "Ready", "On hold"].indexOf(o.status) < 0) return;
+    if (!due || ["Confirmed", "3D modeling", "Printing", "Ready", "On hold"].indexOf(o.status) < 0) return;
     if (due < x.today) out.push({ key: "late:" + o.ref + ":" + due, kind: "order", ref: o.ref, title: "Late: " + first(o.name) + "'s order", text: o.ref + " was promised for " + o.expected + " and is still " + o.status.toLowerCase() + "." });
     else if (x.soon && due <= x.soon && o.status !== "Ready") out.push({ key: "soon:" + o.ref + ":" + due, kind: "order", ref: o.ref, title: "Due " + (due === x.today ? "today" : "soon") + ": " + first(o.name) + "'s order", text: o.ref + " is promised for " + o.expected + " and is still " + o.status.toLowerCase() + "." });
   });
@@ -928,6 +929,10 @@ function adminUpdateOrder_(ss, d, who) {
   [["update", 16, 500], ["courier", 17, 60], ["tracking", 18, 80], ["expected", 19, 40]].forEach(([k, col, max]) => {
     if (d[k] != null) sh.getRange(row, col).setValue(cell(clean(d[k], max)));
   });
+  // order details the owner can correct in the app; the price goes in "Website estimate", which the money figures read
+  [["name", 4, 120], ["phone", 5, 30], ["material", 6, 60], ["quantity", 9, 20], ["weight", 10, 40], ["size", 11, 60], ["estimate", 12, 40], ["notes", 13, 500]].forEach(([k, col, max]) => {
+    if (d[k] != null) sh.getRange(row, col).setValue(cell(clean(d[k], max)));
+  });
   let noteChanged = false;
   if (d.teamNote != null) {
     const note = clean(d.teamNote, 500);
@@ -970,7 +975,7 @@ function matchSpool(spools, material, colour) {
 function autoPlan(status, flags, jobs) {
   const open = jobs.filter((j) => j.status === "Queued" || j.status === "Printing");
   const plan = [];
-  const stage = { "Confirmed": 1, "Printing": 2, "Ready": 3, "Shipped": 4, "Delivered": 4 }[status] || 0;
+  const stage = { "Confirmed": 1, "3D modeling": 1, "Printing": 2, "Ready": 3, "Shipped": 4, "Delivered": 4 }[status] || 0;
   if (stage >= 1 && !flags.job && !jobs.length) plan.push("addJob");
   if (stage === 2) plan.push("startJobs");
   if (stage >= 3) plan.push("finishJobs");
@@ -1714,10 +1719,11 @@ function orderStage(status) {
   const t = String(status || "").toLowerCase();
   if (/cancel/.test(t)) return { stage: -1, state: "cancelled" };
   if (/hold|paused|waiting/.test(t)) return { stage: -1, state: "hold" };
-  if (/deliver|picked up|collected|complete|done/.test(t)) return { stage: 5, state: "delivered" };
-  if (/ship|dispatch|courier|out for/.test(t)) return { stage: 4, state: "active" };
-  if (/ready|quality|packed|packing/.test(t)) return { stage: 3, state: "active" };
-  if (/print|production|making/.test(t)) return { stage: 2, state: "active" };
+  if (/deliver|picked up|collected|complete|done/.test(t)) return { stage: 6, state: "delivered" };
+  if (/ship|dispatch|courier|out for/.test(t)) return { stage: 5, state: "active" };
+  if (/ready|quality|packed|packing/.test(t)) return { stage: 4, state: "active" };
+  if (/print|production|making/.test(t)) return { stage: 3, state: "active" };
+  if (/3d|model/.test(t)) return { stage: 2, state: "active" };
   if (/confirm|paid|advance|accepted/.test(t)) return { stage: 1, state: "active" };
   return { stage: 0, state: /quote sent|quoted/.test(t) ? "quoted" : "active" };
 }
