@@ -95,21 +95,21 @@
 
   /* ---------- shared bits ---------- */
   const productUrl = (x) => `product.html?id=${encodeURIComponent(x.id)}&n=${encodeURIComponent(x.slug || "")}`;
-  const details = (x) => [x.option, x.size ? `${T("Head", "Head")} ${x.size}` : "", x.material, x.colour, x.text ? `${x.textLabel || T("Naam", "Name")}: “${x.text}”` : ""].filter(Boolean).map(esc).join(" · ");
+  const details = (x) => [x.option, x.size ? `${"Head"} ${x.size}` : "", x.material, x.colour, x.text ? `${x.textLabel || "Name"}: “${x.text}”` : ""].filter(Boolean).map(esc).join(" · ");
   const thumb = (x, cls) => x.thumb ? `<img class="${cls}" src="${esc(x.thumb)}" alt="" loading="lazy" decoding="async">` : `<span class="${cls} ${cls}--none" aria-hidden="true">🛍️</span>`;
-  const qtyBox = (x) => `<div class="qty qty--sm"><button type="button" data-q="-1" data-key="${esc(x.key)}" aria-label="${T("Kam", "Less")}"${x.qty <= 1 ? " disabled" : ""}>−</button><output>${x.qty}</output><button type="button" data-q="1" data-key="${esc(x.key)}" aria-label="${T("Zyada", "More")}"${x.qty >= MAX_QTY ? " disabled" : ""}>+</button></div>`;
-  const removeBtn = (x, label) => `<button type="button" class="cline__remove" data-remove="${esc(x.key)}">${label ? T("Hatao", "Remove") : `<span aria-hidden="true">✕</span><span class="sr-only">${T("Hatao", "Remove")} ${esc(x.title)}</span>`}</button>`;
-  const shipNote = () => CONFIG.shipping != null ? (CONFIG.shipping ? inr(CONFIG.shipping) : T("Free", "Free")) : T("Checkout pe", "At checkout");
+  const qtyBox = (x) => `<div class="qty qty--sm"><button type="button" data-q="-1" data-key="${esc(x.key)}" aria-label="${"Less"}"${x.qty <= 1 ? " disabled" : ""}>−</button><output>${x.qty}</output><button type="button" data-q="1" data-key="${esc(x.key)}" aria-label="${"More"}"${x.qty >= MAX_QTY ? " disabled" : ""}>+</button></div>`;
+  const removeBtn = (x, label) => `<button type="button" class="cline__remove" data-remove="${esc(x.key)}">${label ? "Remove" : `<span aria-hidden="true">✕</span><span class="sr-only">${"Remove"} ${esc(x.title)}</span>`}</button>`;
+  const shipNote = () => CONFIG.shipping != null ? (CONFIG.shipping ? inr(CONFIG.shipping) : "Free") : "At checkout";
 
   function line(x, big) {
-    const price = x.gone ? `<span class="cline__gone">${T("Ab shop mein nahi", "No longer in the shop")}</span>` : `<b class="cline__price">${inr(x.price * x.qty)}</b>${x.qty > 1 ? `<small class="cline__each mono">${inr(x.price)} ${T("har ek", "each")}</small>` : ""}`;
+    const price = x.gone ? `<span class="cline__gone">${"No longer in the shop"}</span>` : `<b class="cline__price">${inr(x.price * x.qty)}</b>${x.qty > 1 ? `<small class="cline__each mono">${inr(x.price)} ${"each"}</small>` : ""}`;
     return `<li style="--tilt:${[-3, 2, -1.5, 3][Math.abs(api.items().findIndex((y) => y.key === x.key)) % 4]}deg" class="cline${big ? " cline--big" : ""}${x.gone ? " is-gone" : ""}">
       <a class="cline__media" href="${productUrl(x)}" tabindex="-1" aria-hidden="true">${thumb(x, "cline__img")}</a>
       <div class="cline__info">
         <a class="cline__title" href="${productUrl(x)}">${esc(x.title)}</a>
         ${details(x) ? `<p class="cline__opts">${details(x)}</p>` : ""}
-        ${x.note ? `<p class="cline__note"><span class="cline__notehead mono">${T("Aapki note", "Your note")}</span>${esc(x.note)}</p>` : ""}
-        ${x.was && !x.gone && x.was !== x.price ? `<p class="cline__changed">${T("Price update hua", "Price updated")}: <s>${inr(x.was)}</s> → ${inr(x.price)}</p>` : ""}
+        ${x.note ? `<p class="cline__note"><span class="cline__notehead mono">${"Your note"}</span>${esc(x.note)}</p>` : ""}
+        ${x.was && !x.gone && x.was !== x.price ? `<p class="cline__changed">${"Price updated"}: <s>${inr(x.was)}</s> → ${inr(x.price)}</p>` : ""}
         <div class="cline__row">${x.gone ? "" : qtyBox(x)}${removeBtn(x, big)}</div>
       </div>
       <div class="cline__end">${price}</div>
@@ -122,8 +122,8 @@
       if (q) { const x = api.items().find((y) => y.key === q.dataset.key); if (x) api.setQty(x.key, x.qty + +q.dataset.q); }
       if (r) {
         const removed = api.remove(r.dataset.remove);
-        if (removed) toast({ icon: "🗑️", title: T("Cart se hata diya", "Removed from cart"), text: removed.item.title, timeout: 6000,
-          actions: [{ label: T("Wapas lao", "Undo"), primary: true, onClick: () => api.restore(removed) }] });
+        if (removed) toast({ icon: "🗑️", title: "Removed from cart", text: removed.item.title, timeout: 6000,
+          actions: [{ label: "Undo", primary: true, onClick: () => api.restore(removed) }] });
       }
     });
   }
@@ -133,8 +133,8 @@
     const n = api.count(), w = api.wish().length;
     $$("[data-cart-count]").forEach((b) => { b.textContent = n > 99 ? "99+" : n; b.hidden = !n; });
     $$("[data-wish-count]").forEach((b) => { b.textContent = w > 99 ? "99+" : w; b.hidden = !w; });
-    $("#navCart")?.setAttribute("aria-label", `${T("Cart", "Cart")}: ${n} ${n === 1 ? T("item", "item") : T("items", "items")}`);
-    $("#navWish")?.setAttribute("aria-label", `${T("Wishlist", "Wishlist")}: ${w}`);
+    $("#navCart")?.setAttribute("aria-label", `${"Cart"}: ${n} ${n === 1 ? "item" : "items"}`);
+    $("#navWish")?.setAttribute("aria-label", `${"Wishlist"}: ${w}`);
     $$("[data-wish]").forEach((b) => { const on = api.hasWish(b.dataset.wish); b.classList.toggle("is-on", on); b.setAttribute("aria-pressed", on); });
   }
 
@@ -153,16 +153,16 @@
     const items = api.items(), n = api.count();
     drawer.innerHTML = `<div class="cdrawer__panel">
       <div class="cdrawer__head">
-        <h2 class="cdrawer__title" id="cdrawerTitle">${T("Aapka cart", "Your cart")} <span class="mono">${n}</span></h2>
-        <button type="button" class="cdrawer__x" data-close aria-label="${T("Band karo", "Close")}">✕</button>
+        <h2 class="cdrawer__title" id="cdrawerTitle">${"Your cart"} <span class="mono">${n}</span></h2>
+        <button type="button" class="cdrawer__x" data-close aria-label="${"Close"}">✕</button>
       </div>
       ${items.length ? `<ul class="clines">${items.map((x) => line(x)).join("")}</ul>
       <div class="cdrawer__foot">
-        <p class="csum__row"><span>${T("Subtotal", "Subtotal")}</span><b>${inr(api.subtotal())}</b></p>
-        <p class="csum__row csum__row--muted"><span>${T("Shipping", "Shipping")}</span><span>${shipNote()}</span></p>
-        <a href="${CONFIG.checkout ? "checkout.html" : "cart.html"}" class="btn btn--accent btn--block">${CONFIG.checkout ? T("Checkout karo", "Checkout") : T("Cart dekho aur order karo", "View cart & order")} →</a>
-        ${CONFIG.checkout ? `<a href="cart.html" class="btn btn--ghost btn--block">${T("Cart dekho", "View cart")}</a>` : `<button type="button" class="btn btn--ghost btn--block" data-close>${T("Aur shopping karo", "Keep shopping")}</button>`}
-      </div>` : `<div class="cempty cempty--small"><p class="cempty__emoji" aria-hidden="true">🛒</p><p class="cempty__title hand">${T("Cart khaali hai", "Your cart is empty")}</p><a href="shop.html" class="btn btn--accent">🛍️ ${T("Shop dekho", "Browse the shop")}</a></div>`}
+        <p class="csum__row"><span>${"Subtotal"}</span><b>${inr(api.subtotal())}</b></p>
+        <p class="csum__row csum__row--muted"><span>${"Shipping"}</span><span>${shipNote()}</span></p>
+        <a href="${CONFIG.checkout ? "checkout.html" : "cart.html"}" class="btn btn--accent btn--block">${CONFIG.checkout ? "Checkout" : "View cart & order"} →</a>
+        ${CONFIG.checkout ? `<a href="cart.html" class="btn btn--ghost btn--block">${"View cart"}</a>` : `<button type="button" class="btn btn--ghost btn--block" data-close>${"Keep shopping"}</button>`}
+      </div>` : `<div class="cempty cempty--small"><p class="cempty__emoji" aria-hidden="true">🛒</p><p class="cempty__title hand">${"Your cart is empty"}</p><a href="shop.html" class="btn btn--accent">🛍️ ${"Browse the shop"}</a></div>`}
     </div>`;
   }
   function openDrawer() {
@@ -199,8 +199,8 @@
     e.preventDefault(); e.stopPropagation();
     const on = api.toggleWish(b.dataset.wish);
     b.classList.remove("pop"); void b.offsetWidth; if (on) b.classList.add("pop");
-    if (document.body.dataset.page !== "wishlist") toast({ icon: on ? "💛" : "🤍", title: on ? T("Wishlist mein save ho gaya", "Saved to your wishlist") : T("Wishlist se hata diya", "Removed from your wishlist"),
-      timeout: 3500, actions: on ? [{ label: T("Wishlist dekho", "View wishlist"), href: "wishlist.html", newTab: false }] : [] });
+    if (document.body.dataset.page !== "wishlist") toast({ icon: on ? "💛" : "🤍", title: on ? "Saved to your wishlist" : "Removed from your wishlist",
+      timeout: 3500, actions: on ? [{ label: "View wishlist", href: "wishlist.html", newTab: false }] : [] });
   });
 
   /* ---------- prices from our server: discounts, coupon, shipping, packaging, total ---------- */
@@ -218,24 +218,24 @@
     const live = api.items().filter((x) => !x.gone), subtotal = live.reduce((a, x) => a + x.price * x.qty, 0);
     return { local: true, count: live.reduce((a, x) => a + x.qty, 0), mrp: subtotal, subtotal, saved: 0, coupon: null, shipping: null, packaging: null, total: subtotal, online: false };
   };
-  const money = (n) => (n ? inr(n) : T("Free", "Free"));
+  const money = (n) => (n ? inr(n) : "Free");
   api.breakdownHtml = (q) => `<div class="cbreak">
-      <p class="csum__row"><span>${T("Price", "Price")} (${q.count} ${q.count === 1 ? T("item", "item") : T("items", "items")})</span><span>${inr(q.mrp)}</span></p>
-      ${q.saved > 0 ? `<p class="csum__row csum__row--save"><span>${T("MRP pe discount", "Discount on MRP")}</span><span>−${inr(q.saved)}</span></p>` : ""}
-      ${q.coupon && q.coupon.ok ? `<p class="csum__row csum__row--save"><span>${T("Coupon", "Coupon")} <b class="mono">${esc(q.coupon.code)}</b></span><span>−${inr(q.coupon.off)}</span></p>` : ""}
-      <p class="csum__row"><span>${T("Shipping", "Shipping")}</span><span>${q.shipping == null ? T("Checkout pe", "At checkout") : money(q.shipping)}</span></p>
-      ${q.packaging ? `<p class="csum__row"><span>${T("Packaging", "Packaging")}</span><span>${inr(q.packaging)}</span></p>` : ""}
-      <p class="csum__row csum__row--total"><span>${T("Total", "Total amount")}</span><b>${inr(q.total)}</b></p>
-      ${q.saved + (q.coupon && q.coupon.ok ? q.coupon.off : 0) > 0 ? `<p class="csave">🎉 ${T("Is order pe aap bacha rahe ho", "You save")} <b>${inr(q.saved + (q.coupon && q.coupon.ok ? q.coupon.off : 0))}</b>${T("", " on this order")}</p>` : ""}
+      <p class="csum__row"><span>${"Price"} (${q.count} ${q.count === 1 ? "item" : "items"})</span><span>${inr(q.mrp)}</span></p>
+      ${q.saved > 0 ? `<p class="csum__row csum__row--save"><span>${"Discount on MRP"}</span><span>−${inr(q.saved)}</span></p>` : ""}
+      ${q.coupon && q.coupon.ok ? `<p class="csum__row csum__row--save"><span>${"Coupon"} <b class="mono">${esc(q.coupon.code)}</b></span><span>−${inr(q.coupon.off)}</span></p>` : ""}
+      <p class="csum__row"><span>${"Shipping"}</span><span>${q.shipping == null ? "At checkout" : money(q.shipping)}</span></p>
+      ${q.packaging ? `<p class="csum__row"><span>${"Packaging"}</span><span>${inr(q.packaging)}</span></p>` : ""}
+      <p class="csum__row csum__row--total"><span>${"Total amount"}</span><b>${inr(q.total)}</b></p>
+      ${q.saved + (q.coupon && q.coupon.ok ? q.coupon.off : 0) > 0 ? `<p class="csave">🎉 ${"You save"} <b>${inr(q.saved + (q.coupon && q.coupon.ok ? q.coupon.off : 0))}</b>${" on this order"}</p>` : ""}
     </div>`;
   api.couponHtml = (q, msg) => {
     const code = api.coupon(), on = q && q.coupon && q.coupon.ok;
     return `<div class="ccoupon">
-      ${on ? `<div class="ccoupon__on"><span aria-hidden="true">🏷️</span><div><b class="mono">${esc(code)}</b><small>${esc(q.coupon.message)} · −${inr(q.coupon.off)}</small></div><button type="button" class="cline__remove" data-coupon-off>${T("Hatao", "Remove")}</button></div>`
-        : `<form class="ccoupon__form" data-coupon-form novalidate><label class="sr-only" for="couponIn">${T("Coupon code", "Coupon code")}</label>
-            <input id="couponIn" class="mono" type="text" maxlength="30" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="${T("Coupon code", "Coupon code")}" value="${esc(msg && msg.code || "")}">
-            <button type="submit" class="btn btn--ghost btn--sm">${T("Lagao", "Apply")}</button></form>`}
-      ${q && q.testMode && !on ? `<p class="ccoupon__test"><span>🧪 ${T("Test coupons", "Test coupons")}:</span>${["TEST10", "TEST200", "TESTBIG"].map((c) => `<button type="button" class="ccoupon__chip mono" data-try="${c}">${c}</button>`).join("")}</p>` : ""}
+      ${on ? `<div class="ccoupon__on"><span aria-hidden="true">🏷️</span><div><b class="mono">${esc(code)}</b><small>${esc(q.coupon.message)} · −${inr(q.coupon.off)}</small></div><button type="button" class="cline__remove" data-coupon-off>${"Remove"}</button></div>`
+        : `<form class="ccoupon__form" data-coupon-form novalidate><label class="sr-only" for="couponIn">${"Coupon code"}</label>
+            <input id="couponIn" class="mono" type="text" maxlength="30" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="${"Coupon code"}" value="${esc(msg && msg.code || "")}">
+            <button type="submit" class="btn btn--ghost btn--sm">${"Apply"}</button></form>`}
+      ${q && q.testMode && !on ? `<p class="ccoupon__test"><span>🧪 ${"Test coupons"}:</span>${["TEST10", "TEST200", "TESTBIG"].map((c) => `<button type="button" class="ccoupon__chip mono" data-try="${c}">${c}</button>`).join("")}</p>` : ""}
       ${msg && msg.text ? `<p class="ccoupon__msg${msg.bad ? " is-error" : ""}">${esc(msg.text)}</p>` : ""}
     </div>`;
   };
@@ -245,12 +245,12 @@
       const f = e.target.closest("[data-coupon-form]"); if (!f) return;
       e.preventDefault();
       const code = $("input", f).value.trim().toUpperCase();
-      if (!code) { done({ text: T("Coupon code daalo.", "Enter a coupon code."), bad: true }); return; }
+      if (!code) { done({ text: "Enter a coupon code.", bad: true }); return; }
       const btn = $("button", f); btn.disabled = true; btn.textContent = "…";
       const q = await api.quote(code);
-      if (!q) { done({ text: T("Abhi check nahi ho paya, dobara try karo.", "Couldn't check that right now. Please try again."), bad: true, code }); return; }
-      if (q.coupon && q.coupon.ok) { api.setCoupon(code); toast({ kind: "ok", icon: "🏷️", title: `${code} ${T("lag gaya", "applied")}`, text: `${q.coupon.message} · −${inr(q.coupon.off)}`, timeout: 4000 }); done(null, q); }
-      else done({ text: (q.coupon && q.coupon.message) || T("Ye coupon nahi chalega.", "That coupon can't be used."), bad: true, code });
+      if (!q) { done({ text: "Couldn't check that right now. Please try again.", bad: true, code }); return; }
+      if (q.coupon && q.coupon.ok) { api.setCoupon(code); toast({ kind: "ok", icon: "🏷️", title: `${code} ${"applied"}`, text: `${q.coupon.message} · −${inr(q.coupon.off)}`, timeout: 4000 }); done(null, q); }
+      else done({ text: (q.coupon && q.coupon.message) || "That coupon can't be used.", bad: true, code });
     });
     root.addEventListener("click", (e) => {
       if (e.target.closest("[data-coupon-off]")) { api.setCoupon(""); done(null); return; }
@@ -285,53 +285,53 @@
       if ($("#cpName")) { name = $("#cpName").value; phone = $("#cpPhone").value; }
       box.setAttribute("aria-busy", "false");
       if (!items.length) {
-        box.innerHTML = `<div class="cempty"><p class="cempty__emoji" aria-hidden="true">🛒</p><h2 class="cempty__title hand">${T("Cart abhi khaali hai", "Your cart is empty")}</h2>
-          <p>${T("Shop se kuch pasand aaya? \"Add to cart\" dabao, woh yahan aa jayega.", "Found something you like in the Shop? Tap \"Add to cart\" and it shows up here.")}</p>
-          <div class="cempty__actions"><a href="shop.html" class="btn btn--accent">🛍️ ${T("Shop dekho", "Browse the shop")}</a>${api.wish().length ? `<a href="wishlist.html" class="btn btn--ghost">💛 ${T("Wishlist dekho", "See your wishlist")} (${api.wish().length})</a>` : ""}</div></div>`;
+        box.innerHTML = `<div class="cempty"><p class="cempty__emoji" aria-hidden="true">🛒</p><h2 class="cempty__title hand">${"Your cart is empty"}</h2>
+          <p>${"Found something you like in the Shop? Tap \"Add to cart\" and it shows up here."}</p>
+          <div class="cempty__actions"><a href="shop.html" class="btn btn--accent">🛍️ ${"Browse the shop"}</a>${api.wish().length ? `<a href="wishlist.html" class="btn btn--ghost">💛 ${"See your wishlist"} (${api.wish().length})</a>` : ""}</div></div>`;
         return;
       }
       const online = !!(quote && quote.online);
       box.innerHTML = `<div class="cpage">
         <div class="cpage__list">
-          <div class="cpage__listhead"><p class="mono">${n} ${n === 1 ? T("item", "item") : T("items", "items")}</p><button type="button" class="cline__remove" id="cpClear">${T("Cart khaali karo", "Empty cart")}</button></div>
+          <div class="cpage__listhead"><p class="mono">${n} ${n === 1 ? "item" : "items"}</p><button type="button" class="cline__remove" id="cpClear">${"Empty cart"}</button></div>
           <ul class="clines clines--big">${items.map((x) => line(x, true)).join("")}</ul>
-          <a href="shop.html" class="handlink cpage__more"><svg viewBox="0 0 28 18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M2 9h22m0 0-7-6m7 6-7 6"/></svg>${T("Aur shopping karo", "Keep shopping")}</a>
+          <a href="shop.html" class="handlink cpage__more"><svg viewBox="0 0 28 18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M2 9h22m0 0-7-6m7 6-7 6"/></svg>${"Keep shopping"}</a>
         </div>
-        <aside class="csum" aria-label="${T("Price details", "Price details")}">
+        <aside class="csum" aria-label="${"Price details"}">
           <div class="receipt">
           <p class="receipt__kicker mono"><span aria-hidden="true">🧾</span> ${T("MakeMeProto · aapki receipt", "MakeMeProto · your receipt")}</p>
-          <h2 class="csum__title">${T("Price details", "Price details")}</h2>
+          <h2 class="csum__title">${"Price details"}</h2>
           ${api.couponHtml(quote, couponMsg)}
           ${api.breakdownHtml(q)}
-          ${quote && quote.problems && quote.problems.length || items.some((x) => x.gone) ? `<p class="csum__warn">${T("Kuch items ab shop mein nahi hain; woh order mein nahi jayenge.", "Some items are no longer in the shop and won't be ordered.")}</p>` : ""}
-          ${online ? `<a href="checkout.html" class="btn btn--accent btn--block csum__go">${T("Order karo", "Place order")} →</a>
-            <p class="csum__secure">🔒 ${T("Razorpay se safe payment: UPI, card, netbanking", "Secure payment by Razorpay: UPI, cards, netbanking")}${quote.testMode ? ` · <b>${T("TEST mode", "TEST mode")}</b>` : ""}</p>`
-            : quote ? `<p class="csum__soon">💳 ${T("Online payment jaldi aa raha hai. Abhi WhatsApp pe order karo.", "Online payment is coming soon. For now, order on WhatsApp.")}</p>` : ""}
+          ${quote && quote.problems && quote.problems.length || items.some((x) => x.gone) ? `<p class="csum__warn">${"Some items are no longer in the shop and won't be ordered."}</p>` : ""}
+          ${online ? `<a href="checkout.html" class="btn btn--accent btn--block csum__go">${"Place order"} →</a>
+            <p class="csum__secure">🔒 ${"Secure payment by Razorpay: UPI, cards, netbanking"}${quote.testMode ? ` · <b>${"TEST mode"}</b>` : ""}</p>`
+            : quote ? `<p class="csum__soon">💳 ${"Online payment is coming soon. For now, order on WhatsApp."}</p>` : ""}
           </div>
           <details class="csum__wa" id="cpWaBox"${(waOpen === null ? !online : waOpen) ? " open" : ""}>
-            <summary>${online ? T("Ya WhatsApp pe order karo", "Or order on WhatsApp") : T("WhatsApp pe order karo: pehle baat, phir payment", "Order on WhatsApp: chat first, pay after we confirm")}</summary>
+            <summary>${online ? "Or order on WhatsApp" : "Order on WhatsApp: chat first, pay after we confirm"}</summary>
             <form id="cpWa" novalidate>
               <div class="hp" aria-hidden="true"><label>Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
-              <label class="field"><span>${T("Aapka naam", "Your name")}</span><input type="text" id="cpName" autocomplete="name" maxlength="80" required value="${esc(name)}"></label>
+              <label class="field"><span>${"Your name"}</span><input type="text" id="cpName" autocomplete="name" maxlength="80" required value="${esc(name)}"></label>
               <label class="field"><span>WhatsApp</span><input type="tel" id="cpPhone" autocomplete="tel" inputmode="tel" maxlength="16" placeholder="98765 43210" required value="${esc(phone)}"></label>
               <button type="submit" class="btn ${online ? "btn--ghost" : "btn--accent"} btn--block" id="cpWaBtn" ${live.length ? "" : "disabled"}>
                 <svg viewBox="0 0 24 24" aria-hidden="true" width="18" height="18"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Z"/></svg>
-                ${T("WhatsApp pe order bhejo", "Send order on WhatsApp")}
+                ${"Send order on WhatsApp"}
               </button>
               <p class="pdp__hint" id="cpHint" aria-live="polite"></p>
             </form>
           </details>
           <ul class="csum__trust">
-            <li><b>🖨️</b>${T("Order pe fresh print", "Printed fresh for you")}</li>
-            <li><b>📦</b>${T("~10 din mein delivery, poore India mein", "Delivered across India in about 10 days")}</li>
-            <li><b>🛟</b><a href="refund.html">${T("Damage ya fit issue? Free fix", "Damaged or doesn't fit? Fixed free")}</a></li>
+            <li><b>🖨️</b>${"Printed fresh for you"}</li>
+            <li><b>📦</b>${"Delivered across India in about 10 days"}</li>
+            <li><b>🛟</b><a href="refund.html">${"Damaged or doesn't fit? Fixed free"}</a></li>
           </ul>
         </aside>
       </div>`;
       $("#cpClear").addEventListener("click", () => {
         const before = api.items();
         api.clear();
-        toast({ icon: "🗑️", title: T("Cart khaali ho gaya", "Cart emptied"), timeout: 6000, actions: [{ label: T("Wapas lao", "Undo"), primary: true, onClick: () => save(CART, before) }] });
+        toast({ icon: "🗑️", title: "Cart emptied", timeout: 6000, actions: [{ label: "Undo", primary: true, onClick: () => save(CART, before) }] });
       });
       $("#cpWa").addEventListener("submit", orderOnWhatsApp);
       $("#cpWaBox").addEventListener("toggle", (e) => { waOpen = e.target.open; });
@@ -342,8 +342,8 @@
       const hint = $("#cpHint"), nm = $("#cpName").value.trim(), ph = $("#cpPhone").value.trim();
       const say = (m) => { hint.textContent = m; hint.classList.add("is-error"); };
       hint.classList.remove("is-error"); hint.textContent = "";
-      if (nm.length < 2) { say(T("Apna naam daalo.", "Please add your name.")); $("#cpName").focus(); return; }
-      if (!phoneOk(ph)) { say(T("10 digit ka WhatsApp number daalo.", "Please add a valid 10-digit WhatsApp number.")); $("#cpPhone").focus(); return; }
+      if (nm.length < 2) { say("Please add your name."); $("#cpName").focus(); return; }
+      if (!phoneOk(ph)) { say("Please add a valid 10-digit WhatsApp number."); $("#cpPhone").focus(); return; }
       try { localStorage.setItem("mmp-me", JSON.stringify({ name: nm, phone: ph })); } catch (err) { /* no storage */ }
       const items = api.items().filter((x) => !x.gone), q = quote || api.localQuote(), qty = items.reduce((a, x) => a + x.qty, 0);
       const lines = items.map((x, i) => `${i + 1}. ${x.title}${[x.option, x.size && "Head " + x.size, x.material, x.colour, x.text && `${x.textLabel || "Name"}: ${x.text}`].filter(Boolean).map((y) => " · " + y).join("")} × ${x.qty} = ${inr(x.price * x.qty)}${x.note ? "\n   ✏️ " + x.note : ""}`);
@@ -365,9 +365,9 @@
       const wa = waLink(message(ref));
       if (win && !win.closed) win.location.href = wa; else location.href = wa;
       if (ref) { api.clear(); api.setCoupon(""); }
-      toast({ kind: "ok", icon: "✅", title: ref ? `${T("Order mil gaya", "Order received")} · ${ref}` : T("WhatsApp khul raha hai", "Opening WhatsApp"),
-        text: T("WhatsApp pe message bhej do, hum jaldi confirm karenge.", "Send the message on WhatsApp and we'll confirm shortly."), timeout: 14000,
-        actions: [...(ref ? [{ label: T("Order track karo", "Track order"), href: "track.html?ref=" + encodeURIComponent(ref), newTab: false }] : []), { label: "WhatsApp", href: wa, primary: true }] });
+      toast({ kind: "ok", icon: "✅", title: ref ? `${"Order received"} · ${ref}` : "Opening WhatsApp",
+        text: "Send the message on WhatsApp and we'll confirm shortly.", timeout: 14000,
+        actions: [...(ref ? [{ label: "Track order", href: "track.html?ref=" + encodeURIComponent(ref), newTab: false }] : []), { label: "WhatsApp", href: wa, primary: true }] });
       window.mmpGuide?.cheer?.();
     }
 
@@ -394,15 +394,15 @@
       const hid = read(HIDE, null);
       if (hid && hid.id === id && Date.now() - hid.t < 3 * 864e5) return;
       const html = b
-        ? `<span class="promobar__title hand">${esc(b.title)}</span><span class="promobar__text">${esc(b.text)}${sale ? ` · ${T(`aur shop pe ${sale}% sale`, `plus ${sale}% off the shop`)}` : ""}</span>
-           ${b.code ? `<button type="button" class="promobar__code mono" data-promo-code="${esc(b.code)}" title="${T("Copy karo", "Copy the code")}">${esc(b.code)}<small>${T("tap karo", "tap to use")}</small></button>` : ""}`
-        : `<span class="promobar__title hand">${T("Sale chal rahi hai! 🏷️", "Sale is on! 🏷️")}</span><span class="promobar__text">${T(`Shop ki har cheez pe ${sale}% off`, `${sale}% off everything in the shop`)}</span>
-           ${page !== "shop" ? `<a class="promobar__go" href="shop.html">${T("Shop dekho", "Shop now")} →</a>` : ""}`;
+        ? `<span class="promobar__title hand">${esc(b.title)}</span><span class="promobar__text">${esc(b.text)}${sale ? ` · ${`plus ${sale}% off the shop`}` : ""}</span>
+           ${b.code ? `<button type="button" class="promobar__code mono" data-promo-code="${esc(b.code)}" title="${"Copy the code"}">${esc(b.code)}<small>${"tap to use"}</small></button>` : ""}`
+        : `<span class="promobar__title hand">${T("Sale chal rahi hai! 🏷️", "Sale is on! 🏷️")}</span><span class="promobar__text">${sale}% off everything in the shop</span>
+           ${page !== "shop" ? `<a class="promobar__go" href="shop.html">${"Shop now"} →</a>` : ""}`;
       if (!shown) {
         shown = document.createElement("div");
         shown.className = "promobar";
         shown.setAttribute("role", "region");
-        shown.setAttribute("aria-label", T("Offer", "Offer"));
+        shown.setAttribute("aria-label", "Offer");
         document.body.prepend(shown);
         shown.addEventListener("click", (e) => {
           const c = e.target.closest("[data-promo-code]");
@@ -410,14 +410,14 @@
             const code = c.dataset.promoCode;
             try { navigator.clipboard?.writeText(code); } catch (err) { /* no clipboard */ }
             api.setCoupon(code);
-            toast({ kind: "ok", icon: "🏷️", title: T(`${code} copy ho gaya`, `${code} copied`), text: T("Cart mein apne aap lag jayega.", "It's added to your cart automatically at checkout."), timeout: 4500,
-              actions: page === "shop" ? [] : [{ label: T("Shop dekho", "Shop now"), href: "shop.html", primary: true }] });
+            toast({ kind: "ok", icon: "🏷️", title: `${code} copied`, text: "It's added to your cart automatically at checkout.", timeout: 4500,
+              actions: page === "shop" ? [] : [{ label: "Shop now", href: "shop.html", primary: true }] });
             return;
           }
           if (e.target.closest("[data-promo-x]")) { save(HIDE, { id, t: Date.now() }); shown.remove(); shown = null; }
         });
       }
-      shown.innerHTML = `<div class="promobar__in">${html}</div><button type="button" class="promobar__x" data-promo-x aria-label="${T("Band karo", "Close")}">✕</button>`;
+      shown.innerHTML = `<div class="promobar__in">${html}</div><button type="button" class="promobar__x" data-promo-x aria-label="${"Close"}">✕</button>`;
     };
     const cached = read(SHOP, null);
     draw(cached && cached.d && cached.d.promo);

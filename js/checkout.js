@@ -13,11 +13,11 @@
   const STATES = ["Andaman and Nicobar Islands", "Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar", "Chandigarh", "Chhattisgarh", "Dadra and Nagar Haveli and Daman and Diu", "Delhi", "Goa", "Gujarat",
     "Haryana", "Himachal Pradesh", "Jammu and Kashmir", "Jharkhand", "Karnataka", "Kerala", "Ladakh", "Lakshadweep", "Madhya Pradesh", "Maharashtra", "Manipur", "Meghalaya", "Mizoram", "Nagaland", "Odisha",
     "Puducherry", "Punjab", "Rajasthan", "Sikkim", "Tamil Nadu", "Telangana", "Tripura", "Uttar Pradesh", "Uttarakhand", "West Bengal"];
-  const steps = (at) => `<ol class="costeps" aria-label="${T("Checkout steps", "Checkout steps")}">${[T("Cart", "Cart"), T("Address", "Address"), T("Payment", "Payment"), T("Ho gaya", "Done")]
+  const steps = (at) => `<ol class="costeps" aria-label="Checkout steps">${["Cart", "Address", "Payment", "Done"]
     .map((l, i) => `<li class="${i < at ? "is-done" : i === at ? "is-now" : ""}"${i === at ? ' aria-current="step"' : ""}><span aria-hidden="true">${i < at ? "✓" : i + 1}</span>${l}</li>`).join("")}</ol>`;
   const itemRow = (x) => `<li class="coitem">
       ${x.thumb ? `<img src="${esc(x.thumb)}" alt="" loading="lazy">` : `<span class="coitem__none" aria-hidden="true">🛍️</span>`}
-      <div><b>${esc(x.title)}</b><small>${[x.option, x.size ? `${T("Head", "Head")} ${x.size}` : "", x.material, x.colour, x.text ? `${x.textLabel || T("Naam", "Name")}: “${x.text}”` : ""].filter(Boolean).map(esc).join(" · ")}</small>${x.note ? `<small class="coitem__note">✏️ ${esc(x.note)}</small>` : ""}</div>
+      <div><b>${esc(x.title)}</b><small>${[x.option, x.size ? `Head ${x.size}` : "", x.material, x.colour, x.text ? `${x.textLabel || "Name"}: “${x.text}”` : ""].filter(Boolean).map(esc).join(" · ")}</small>${x.note ? `<small class="coitem__note">✏️ ${esc(x.note)}</small>` : ""}</div>
       <span class="coitem__q mono">× ${x.qty}</span><b class="coitem__p">${inr(x.total != null ? x.total : x.price * x.qty)}</b></li>`;
 
   /* =========================================================
@@ -49,10 +49,10 @@
       box.setAttribute("aria-busy", "false");
       const items = api.items().filter((x) => !x.gone);
       if (!items.length) {
-        box.innerHTML = `${steps(0)}<div class="cempty"><p class="cempty__emoji" aria-hidden="true">🛒</p><h2 class="cempty__title hand">${T("Cart khaali hai", "Your cart is empty")}</h2><div class="cempty__actions"><a href="shop.html" class="btn btn--accent">🛍️ ${T("Shop dekho", "Browse the shop")}</a></div></div>`;
+        box.innerHTML = `${steps(0)}<div class="cempty"><p class="cempty__emoji" aria-hidden="true">🛒</p><h2 class="cempty__title hand">Your cart is empty</h2><div class="cempty__actions"><a href="shop.html" class="btn btn--accent">🛍️ Browse the shop</a></div></div>`;
         return;
       }
-      if (!quote) { box.innerHTML = `${steps(1)}<div class="coload"><span class="spinner" aria-hidden="true"></span>${T("Price check kar rahe hain…", "Checking prices…")}</div>`; return; }
+      if (!quote) { box.innerHTML = `${steps(1)}<div class="coload"><span class="spinner" aria-hidden="true"></span>Checking prices…</div>`; return; }
       const q = quote.failed ? api.localQuote() : quote, online = !!quote.online;
       // test mode only: fill empty boxes with sample details so the whole flow can be tried quickly
       if (quote.testMode && !f._test) {
@@ -66,57 +66,57 @@
       box.innerHTML = `${steps(1)}
       <div class="cpage copage">
         <div class="copage__main">
-          ${quote.testMode ? `<div class="conotice conotice--test">🧪 <div><b>${T("Test mode: koi asli paisa nahi katega", "Test mode: no real money is taken")}</b><p>${T("Sample details bhar diye hain. Sasta test chahiye to coupon", "We filled in sample details. For a cheap test, use coupon")} <b class="mono">TESTBIG</b> (90% off). ${T("Razorpay mein <b>Netbanking</b> chuno, koi bhi bank, phir <b>Success</b> dabao.", "In Razorpay, choose <b>Netbanking</b>, pick any bank, then tap <b>Success</b>.")}</p></div></div>` : ""}
-          ${!online ? `<div class="conotice">💳 <div><b>${quote.failed ? T("Server se baat nahi ho payi", "We couldn't reach our server") : T("Online payment jaldi aa raha hai", "Online payment is coming soon")}</b><p>${T("Abhi apna cart WhatsApp pe order karo. Hum confirm karke payment link bhejenge.", "For now, please order your cart on WhatsApp. We'll confirm and send you a payment link.")}</p><a href="cart.html" class="btn btn--accent btn--sm">${T("Cart se WhatsApp order", "Order from cart on WhatsApp")} →</a></div></div>` : ""}
+          ${quote.testMode ? `<div class="conotice conotice--test">🧪 <div><b>Test mode: no real money is taken</b><p>We filled in sample details. For a cheap test, use coupon <b class="mono">TESTBIG</b> (90% off). In Razorpay, choose <b>Netbanking</b>, pick any bank, then tap <b>Success</b>.</p></div></div>` : ""}
+          ${!online ? `<div class="conotice">💳 <div><b>${quote.failed ? "We couldn't reach our server" : "Online payment is coming soon"}</b><p>For now, please order your cart on WhatsApp. We'll confirm and send you a payment link.</p><a href="cart.html" class="btn btn--accent btn--sm">Order from cart on WhatsApp →</a></div></div>` : ""}
           <form id="coForm" novalidate>
             <div class="hp" aria-hidden="true"><label>Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
             <section class="cocard">
-              <h2 class="cocard__h"><span class="cocard__n hand" aria-hidden="true">1</span>${T("Contact", "Contact details")}<span class="cocard__hint hand" aria-hidden="true">${T("taaki WhatsApp kar sakein 📱", "so we can WhatsApp you 📱")}</span></h2>
+              <h2 class="cocard__h"><span class="cocard__n hand" aria-hidden="true">1</span>Contact details<span class="cocard__hint hand" aria-hidden="true">${T("taaki WhatsApp kar sakein 📱", "so we can WhatsApp you 📱")}</span></h2>
               <div class="field-row">
-                <label class="field"><span>${T("Poora naam", "Full name")}</span><input type="text" data-f="name" autocomplete="name" maxlength="80" required value="${esc(f.name)}"></label>
-                <label class="field"><span>${T("Mobile (WhatsApp)", "Mobile (WhatsApp)")}</span><input type="tel" data-f="phone" autocomplete="tel" inputmode="tel" maxlength="16" placeholder="98765 43210" required value="${esc(f.phone)}"></label>
+                <label class="field"><span>Full name</span><input type="text" data-f="name" autocomplete="name" maxlength="80" required value="${esc(f.name)}"></label>
+                <label class="field"><span>Mobile (WhatsApp)</span><input type="tel" data-f="phone" autocomplete="tel" inputmode="tel" maxlength="16" placeholder="98765 43210" required value="${esc(f.phone)}"></label>
               </div>
-              <label class="field"><span>Email <em>${T("receipt ke liye, optional", "for your receipt, optional")}</em></span><input type="email" data-f="email" autocomplete="email" inputmode="email" maxlength="120" placeholder="you@example.com" value="${esc(f.email)}"></label>
+              <label class="field"><span>Email <em>for your receipt, optional</em></span><input type="email" data-f="email" autocomplete="email" inputmode="email" maxlength="120" placeholder="you@example.com" value="${esc(f.email)}"></label>
             </section>
             <section class="cocard">
-              <h2 class="cocard__h"><span class="cocard__n hand" aria-hidden="true">2</span>${T("Delivery address", "Delivery address")}<span class="cocard__hint hand" aria-hidden="true">${T("kahan bhejna hai? 📦", "where is it headed? 📦")}</span></h2>
+              <h2 class="cocard__h"><span class="cocard__n hand" aria-hidden="true">2</span>Delivery address<span class="cocard__hint hand" aria-hidden="true">${T("kahan bhejna hai? 📦", "where is it headed? 📦")}</span></h2>
               <div class="field-row">
                 <label class="field"><span>Pincode <em id="pinNote"></em></span><input type="text" data-f="pincode" id="coPin" autocomplete="postal-code" inputmode="numeric" maxlength="6" pattern="[1-9][0-9]{5}" required value="${esc(f.pincode)}" placeholder="380058"></label>
-                <label class="field"><span>${T("Shehar", "City")}</span><input type="text" data-f="city" id="coCity" autocomplete="address-level2" maxlength="60" required value="${esc(f.city)}"></label>
+                <label class="field"><span>City</span><input type="text" data-f="city" id="coCity" autocomplete="address-level2" maxlength="60" required value="${esc(f.city)}"></label>
               </div>
-              <label class="field"><span>${T("State", "State")}</span><select data-f="state" id="coState" autocomplete="address-level1" required><option value="">${T("State chuno", "Choose a state")}</option>${STATES.map((st) => `<option${st === f.state ? " selected" : ""}>${st}</option>`).join("")}</select></label>
-              <label class="field"><span>${T("Ghar / flat number, building", "House / flat no., building")}</span><input type="text" data-f="line1" autocomplete="address-line1" maxlength="120" required value="${esc(f.line1)}" placeholder="${T("Jaise: B-12, Sunrise Apartments", "e.g. B-12, Sunrise Apartments")}"></label>
-              <label class="field"><span>${T("Gali / area / colony", "Street, area, locality")}</span><input type="text" data-f="line2" autocomplete="address-line2" maxlength="120" required value="${esc(f.line2)}" placeholder="${T("Jaise: Bopal Road, Bopal", "e.g. Bopal Road, Bopal")}"></label>
-              <label class="field"><span>Landmark <em>optional</em></span><input type="text" data-f="landmark" maxlength="80" value="${esc(f.landmark)}" placeholder="${T("Jaise: Iscon mandir ke paas", "e.g. near Iscon temple")}"></label>
+              <label class="field"><span>State</span><select data-f="state" id="coState" autocomplete="address-level1" required><option value="">Choose a state</option>${STATES.map((st) => `<option${st === f.state ? " selected" : ""}>${st}</option>`).join("")}</select></label>
+              <label class="field"><span>House / flat no., building</span><input type="text" data-f="line1" autocomplete="address-line1" maxlength="120" required value="${esc(f.line1)}" placeholder="e.g. B-12, Sunrise Apartments"></label>
+              <label class="field"><span>Street, area, locality</span><input type="text" data-f="line2" autocomplete="address-line2" maxlength="120" required value="${esc(f.line2)}" placeholder="e.g. Bopal Road, Bopal"></label>
+              <label class="field"><span>Landmark <em>optional</em></span><input type="text" data-f="landmark" maxlength="80" value="${esc(f.landmark)}" placeholder="e.g. near Iscon temple"></label>
             </section>
             <section class="cocard">
-              <h2 class="cocard__h"><span class="cocard__n hand" aria-hidden="true">3</span>${T("Kitna abhi pay karna hai?", "How much to pay now?")}<span class="cocard__hint hand" aria-hidden="true">${T("aapki marzi 😉", "your call 😉")}</span></h2>
+              <h2 class="cocard__h"><span class="cocard__n hand" aria-hidden="true">3</span>How much to pay now?<span class="cocard__hint hand" aria-hidden="true">${T("aapki marzi 😉", "your call 😉")}</span></h2>
               <div class="copay" role="radiogroup">
-                <label class="copay__opt"><input type="radio" name="pay" value="full"${pay === "full" ? " checked" : ""}><span class="copay__box"><i class="copay__tick hand" aria-hidden="true">✓ ${T("chuna", "picked")}</i><b>${T("Poora payment", "Pay in full")} · ${inr(full)}</b><small>${T("Ek baar pay karo, tension khatam", "One payment and you're done")}</small></span></label>
-                <label class="copay__opt"><input type="radio" name="pay" value="advance"${pay === "advance" ? " checked" : ""}><span class="copay__box"><i class="copay__tick hand" aria-hidden="true">✓ ${T("chuna", "picked")}</i><b>${q.advancePct || 50}% ${T("advance", "advance")} · ${inr(adv)}</b><small>${T(`Baaki ${inr(rest)} dispatch se pehle`, `The other ${inr(rest)} before dispatch`)}</small></span></label>
+                <label class="copay__opt"><input type="radio" name="pay" value="full"${pay === "full" ? " checked" : ""}><span class="copay__box"><i class="copay__tick hand" aria-hidden="true">✓ picked</i><b>Pay in full · ${inr(full)}</b><small>One payment and you're done</small></span></label>
+                <label class="copay__opt"><input type="radio" name="pay" value="advance"${pay === "advance" ? " checked" : ""}><span class="copay__box"><i class="copay__tick hand" aria-hidden="true">✓ picked</i><b>${q.advancePct || 50}% advance · ${inr(adv)}</b><small>The other ${inr(rest)} before dispatch</small></span></label>
               </div>
-              <label class="coagree"><input type="checkbox" data-f="agree"${f.agree ? " checked" : ""}><span>${T("Mujhe pata hai har piece order pe banta hai, aur", "I understand every piece is made to order, and I accept the")} <a href="refund.html" target="_blank" rel="noopener">${T("refund & cancellation policy", "refund & cancellation policy")}</a>${T(" manzoor hai.", ".")}</span></label>
+              <label class="coagree"><input type="checkbox" data-f="agree"${f.agree ? " checked" : ""}><span>I understand every piece is made to order, and I accept the <a href="refund.html" target="_blank" rel="noopener">refund & cancellation policy</a>.</span></label>
               <p class="pdp__hint" id="coHint" aria-live="polite"></p>
-              <button type="submit" class="btn btn--accent btn--block copay__go" id="coPay"${online ? "" : " disabled"}>🔒 ${T("Pay karo", "Pay")} <span id="coAmt">${inr(pay === "advance" ? adv : full)}</span></button>
-              <p class="csum__secure">${T("Razorpay se safe payment: UPI, card, netbanking, wallets", "Secured by Razorpay: UPI, cards, netbanking, wallets")}${quote.testMode ? ` · <b>TEST MODE</b>` : ""}</p>
+              <button type="submit" class="btn btn--accent btn--block copay__go" id="coPay"${online ? "" : " disabled"}>🔒 Pay <span id="coAmt">${inr(pay === "advance" ? adv : full)}</span></button>
+              <p class="csum__secure">Secured by Razorpay: UPI, cards, netbanking, wallets${quote.testMode ? ` · <b>TEST MODE</b>` : ""}</p>
             </section>
           </form>
         </div>
-        <aside class="csum" aria-label="${T("Order summary", "Order summary")}">
+        <aside class="csum" aria-label="Order summary">
           <div class="receipt">
           <p class="receipt__kicker mono"><span aria-hidden="true">🧾</span> ${T("MakeMeProto · aapki receipt", "MakeMeProto · your receipt")}</p>
-          <div class="csum__head"><h2 class="csum__title">${T("Order summary", "Order summary")}</h2><a href="cart.html" class="cline__remove">${T("Badlo", "Edit cart")}</a></div>
+          <div class="csum__head"><h2 class="csum__title">Order summary</h2><a href="cart.html" class="cline__remove">Edit cart</a></div>
           <ul class="coitems">${lines.map(itemRow).join("")}</ul>
           ${api.couponHtml(quote.failed ? null : quote, couponMsg)}
           ${api.breakdownHtml(q)}
           </div>
           <ul class="csum__trust">
-            <li><b>📦</b>${T("~10 din mein delivery, poore India mein", "Delivered across India in about 10 days")}</li>
-            <li><b>🛟</b>${T("Damage ya fit issue? 48 ghante mein batao, free fix", "Damaged or doesn't fit? Tell us within 48 hours, fixed free")}</li>
+            <li><b>📦</b>Delivered across India in about 10 days</li>
+            <li><b>🛟</b>Damaged or doesn't fit? Tell us within 48 hours, fixed free</li>
           </ul>
         </aside>
       </div>
-      <div class="cobar" id="coBar"><div class="pdpbar__price"><span class="mono">${T("Abhi pay", "Pay now")}</span><b id="coBarAmt">${inr(pay === "advance" ? adv : full)}</b></div><button type="button" class="btn btn--accent pdpbar__go" id="coBarGo"${online ? "" : " disabled"}>🔒 ${T("Pay karo", "Pay")}</button></div>`;
+      <div class="cobar" id="coBar"><div class="pdpbar__price"><span class="mono">Pay now</span><b id="coBarAmt">${inr(pay === "advance" ? adv : full)}</b></div><button type="button" class="btn btn--accent pdpbar__go" id="coBarGo"${online ? "" : " disabled"}>🔒 Pay</button></div>`;
       document.body.classList.add("cobar-on");
       bind(full, adv);
     }
@@ -136,10 +136,10 @@
     function lookupPin(code) {
       if (pinAsked === code) return;
       pinAsked = code;
-      const note = $("#pinNote"); note.textContent = T("dhoondh rahe…", "looking up…");
+      const note = $("#pinNote"); note.textContent = "looking up…";
       fetch("https://api.postalpincode.in/pincode/" + code).then((r) => r.json()).then((d) => {
         const po = d && d[0] && d[0].Status === "Success" && d[0].PostOffice && d[0].PostOffice[0];
-        if (!po) { note.textContent = T("pincode check karo", "check the pincode"); note.classList.add("is-error"); return; }
+        if (!po) { note.textContent = "check the pincode"; note.classList.add("is-error"); return; }
         note.classList.remove("is-error"); note.textContent = "✓ " + po.District;
         const city = $("#coCity"), st = $("#coState");
         if (!city.value) city.value = po.District;
@@ -152,15 +152,15 @@
       grab();
       const hint = $("#coHint"), say = (m, sel) => { hint.textContent = m; hint.classList.add("is-error"); const el = sel && $(sel, box); if (el) { el.focus(); el.scrollIntoView({ behavior: "smooth", block: "center" }); } return false; };
       hint.classList.remove("is-error"); hint.textContent = "";
-      if (f.name.trim().length < 2) return say(T("Apna poora naam daalo.", "Please add your full name."), '[data-f="name"]');
-      if (!phoneOk(f.phone)) return say(T("10 digit ka mobile number daalo.", "Please add a valid 10-digit mobile number."), '[data-f="phone"]');
-      if (f.email && !/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(f.email.trim())) return say(T("Email sahi nahi lag raha.", "That email doesn't look right."), '[data-f="email"]');
-      if (!/^[1-9]\d{5}$/.test(f.pincode)) return say(T("6 digit ka pincode daalo.", "Please add a valid 6-digit pincode."), "#coPin");
-      if (!f.city.trim()) return say(T("Shehar ka naam daalo.", "Please add your city."), "#coCity");
-      if (!f.state) return say(T("State chuno.", "Please choose your state."), "#coState");
-      if (f.line1.trim().length < 3) return say(T("Ghar / flat number aur building daalo.", "Please add your house / flat number and building."), '[data-f="line1"]');
-      if (f.line2.trim().length < 3) return say(T("Gali / area daalo.", "Please add your street or area."), '[data-f="line2"]');
-      if (!f.agree) return say(T("Refund policy wala box tick karo.", "Please tick the box to accept the refund policy."), '[data-f="agree"]');
+      if (f.name.trim().length < 2) return say("Please add your full name.", '[data-f="name"]');
+      if (!phoneOk(f.phone)) return say("Please add a valid 10-digit mobile number.", '[data-f="phone"]');
+      if (f.email && !/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(f.email.trim())) return say("That email doesn't look right.", '[data-f="email"]');
+      if (!/^[1-9]\d{5}$/.test(f.pincode)) return say("Please add a valid 6-digit pincode.", "#coPin");
+      if (!f.city.trim()) return say("Please add your city.", "#coCity");
+      if (!f.state) return say("Please choose your state.", "#coState");
+      if (f.line1.trim().length < 3) return say("Please add your house / flat number and building.", '[data-f="line1"]');
+      if (f.line2.trim().length < 3) return say("Please add your street or area.", '[data-f="line2"]');
+      if (!f.agree) return say("Please tick the box to accept the refund policy.", '[data-f="agree"]');
       return true;
     }
 
@@ -179,15 +179,15 @@
       keep(ADDR, { ...customer, ...address }); keep("mmp-me", { name: customer.name, phone: customer.phone });
       // the same order can be retried after closing the payment window, as long as nothing changed
       const sig = JSON.stringify([api.lines(), api.coupon(), customer, address, pay]);
-      setBusy(true, T("Payment khol rahe hain…", "Opening payment…"));
+      setBusy(true, "Opening payment…");
       try {
         if (!pending || pending.sig !== sig) {
           const r = await postEntry({ form: "checkout", items: api.lines(), coupon: api.coupon(), customer, address, pay, agree: true, expectTotal: quote.total,
             website: $('#coForm input[name="website"]').value, source: location.hostname || "local file", base: api.base(), lang: LANG });
           if (!r || !r.ok) {
             setBusy(false);
-            if (r && r.error === "changed") { toast({ kind: "error", icon: "🔄", title: T("Cart badal gaya", "Your cart changed"), text: r.message, timeout: 8000 }); quote = null; render(); ask(); return; }
-            $("#coHint").textContent = (r && r.message) || T("Kuch gadbad hui. Dobara try karo.", "Something went wrong. Please try again."); $("#coHint").classList.add("is-error"); return;
+            if (r && r.error === "changed") { toast({ kind: "error", icon: "🔄", title: "Your cart changed", text: r.message, timeout: 8000 }); quote = null; render(); ask(); return; }
+            $("#coHint").textContent = (r && r.message) || "Something went wrong. Please try again."; $("#coHint").classList.add("is-error"); return;
           }
           pending = { sig, r };
         }
@@ -195,28 +195,28 @@
         openRzp(pending.r, customer);
       } catch (e) {
         setBusy(false);
-        $("#coHint").textContent = T("Payment page nahi khula. Internet check karke dobara try karo.", "The payment page didn't open. Check your connection and try again."); $("#coHint").classList.add("is-error");
+        $("#coHint").textContent = "The payment page didn't open. Check your connection and try again."; $("#coHint").classList.add("is-error");
       }
     }
 
     function openRzp(r, customer) {
       const rz = new window.Razorpay({
         key: r.keyId, amount: r.amount, currency: r.currency, order_id: r.order,
-        name: "MakeMeProto", description: `${T("Order", "Order")} ${r.ref}`, image: api.base() + "assets/og/thumb.png",
+        name: "MakeMeProto", description: `Order ${r.ref}`, image: api.base() + "assets/og/thumb.png",
         prefill: { name: customer.name, email: customer.email || undefined, contact: customer.phone.replace(/\D/g, "").slice(-10) },
         notes: { ref: r.ref }, theme: { color: getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#FF5A1F" },
-        modal: { ondismiss: () => { if (!busyPay) return; setBusy(false); toast({ icon: "💳", title: T("Payment poora nahi hua", "Payment not completed"), text: T("Koi paisa nahi kata. Jab chaho dobara Pay dabao.", "Nothing was charged. Tap Pay whenever you're ready."), timeout: 7000 }); } },
+        modal: { ondismiss: () => { if (!busyPay) return; setBusy(false); toast({ icon: "💳", title: "Payment not completed", text: "Nothing was charged. Tap Pay whenever you're ready.", timeout: 7000 }); } },
         handler: (resp) => verify(r, customer, resp),
       });
       rz.on("payment.failed", (e) => {
-        toast({ kind: "error", icon: "⚠️", title: T("Payment fail ho gaya", "Payment failed"), text: (e && e.error && e.error.description) || T("Dobara try karo ya doosra method chuno.", "Please try again or use another method."), timeout: 9000 });
+        toast({ kind: "error", icon: "⚠️", title: "Payment failed", text: (e && e.error && e.error.description) || "Please try again or use another method.", timeout: 9000 });
       });
-      setBusy(true, T("Payment chal raha hai…", "Waiting for payment…"));
+      setBusy(true, "Waiting for payment…");
       rz.open();
     }
 
     async function verify(r, customer, resp) {
-      setBusy(true, T("Payment confirm kar rahe hain…", "Confirming payment…"));
+      setBusy(true, "Confirming payment…");
       const last = { ref: r.ref, phone: customer.phone };
       keep(LAST, last);
       let ok = false, msg = "";
@@ -248,10 +248,10 @@
     function render() {
       box.setAttribute("aria-busy", "false");
       if (!r || !r.shop) {
-        box.innerHTML = `<div class="okhero">${u.get("check") ? `<p class="okhero__emoji" aria-hidden="true">⏳</p><h1>${T("Payment check ho raha hai", "We're confirming your payment")}</h1><p>${esc(u.get("m") || T("Kabhi kabhi isme ek-do minute lagte hain. Agar paisa kata hai, aapka order safe hai.", "This can take a minute or two. If money was taken, your order is safe."))}</p>`
-          : `<p class="okhero__emoji" aria-hidden="true">🎉</p><h1>${T("Order ho gaya!", "Order placed!")}</h1>`}
-          <p class="okhero__ref mono">${T("Order number", "Order number")} <b>${esc(ref)}</b></p>
-          <div class="cempty__actions"><a href="track.html?ref=${encodeURIComponent(ref)}" class="btn btn--accent">🔍 ${T("Order track karo", "Track order")}</a><a href="${waLink(waFormat("Order " + ref, [["Reference", ref]], "Hi! I just placed an order on the website."))}" class="btn btn--ghost" target="_blank" rel="noopener">💬 WhatsApp</a></div></div>`;
+        box.innerHTML = `<div class="okhero">${u.get("check") ? `<p class="okhero__emoji" aria-hidden="true">⏳</p><h1>We're confirming your payment</h1><p>${esc(u.get("m") || "This can take a minute or two. If money was taken, your order is safe.")}</p>`
+          : `<p class="okhero__emoji" aria-hidden="true">🎉</p><h1>Order placed!</h1>`}
+          <p class="okhero__ref mono">Order number <b>${esc(ref)}</b></p>
+          <div class="cempty__actions"><a href="track.html?ref=${encodeURIComponent(ref)}" class="btn btn--accent">🔍 Track order</a><a href="${waLink(waFormat("Order " + ref, [["Reference", ref]], "Hi! I just placed an order on the website."))}" class="btn btn--ghost" target="_blank" rel="noopener">💬 WhatsApp</a></div></div>`;
         return;
       }
       const s = r.shop, a = s.amounts || {}, first = r.firstName || "";
@@ -262,45 +262,45 @@
         ${paid ? `<div class="okconfetti" aria-hidden="true">${confetti}</div>` : ""}
         <div class="okhero__tick" aria-hidden="true"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24"/><path d="M15 27l7 7 15-16"/></svg></div>
         <p class="okhero__yay hand">${paid ? `Yay${first ? ", " + esc(first) : ""}! 🎉` : "⏳"}</p>
-        <h1 class="okhero__title">${paid ? T(`Aapka order <span class="squiggle">ho gaya</span>.`, `Your order is <span class="squiggle">placed</span>.`) : T(`Order mil gaya, <span class="squiggle">payment</span> check ho raha hai`, `Order received, <span class="squiggle">confirming</span> payment`)}</h1>
-        <p class="okhero__ref"><span class="mono">${T("Order number", "Order number")}</span><b class="mono">${esc(r.ref)}</b></p>
-        <p class="okhero__sub">${s.paid ? `${T("Paid", "Paid")} <b>${inr(s.paid)}</b>${s.method ? ` · ${esc(s.method.toUpperCase())}` : ""}` : ""}${s.due ? ` · ${T("Dispatch se pehle", "Before dispatch")} <b>${inr(s.due)}</b>` : ""}${r.expected ? ` · ${T("Pahunchega", "Expected by")} <b>${esc(r.expected)}</b>` : ""}</p>
+        <h1 class="okhero__title">${paid ? `Your order is <span class="squiggle">placed</span>.` : `Order received, <span class="squiggle">confirming</span> payment`}</h1>
+        <p class="okhero__ref"><span class="mono">Order number</span><b class="mono">${esc(r.ref)}</b></p>
+        <p class="okhero__sub">${s.paid ? `Paid <b>${inr(s.paid)}</b>${s.method ? ` · ${esc(s.method.toUpperCase())}` : ""}` : ""}${s.due ? ` · Before dispatch <b>${inr(s.due)}</b>` : ""}${r.expected ? ` · Expected by <b>${esc(r.expected)}</b>` : ""}</p>
       </div>
       <div class="cpage okpage">
         <div class="okpage__main">
         <div class="cpage__list">
-          <h2 class="okpage__h">${T("Aapka order", "Your order")}</h2>
+          <h2 class="okpage__h">Your order</h2>
           <ul class="coitems">${(s.items || []).map(itemRow).join("")}</ul>
           <p class="oksign hand">${T("Do makers ko support karne ke liye thank you 🧡", "Thanks for backing two makers 🧡")}</p>
         </div>
         <div class="oknext">
-          <h2 class="oknext__h">${T("Ab aage kya?", "What happens next")}<span class="cocard__hint hand" aria-hidden="true">${T("har step pe WhatsApp update 📲", "WhatsApp updates at every step 📲")}</span></h2>
+          <h2 class="oknext__h">What happens next<span class="cocard__hint hand" aria-hidden="true">${T("har step pe WhatsApp update 📲", "WhatsApp updates at every step 📲")}</span></h2>
           <ol class="oknotes">
-            <li class="oknote is-now" style="--n:#fff1a8;--tilt:-2deg"><i class="oknote__here hand" aria-hidden="true">${T("aap yahan ho!", "you're here!")}</i><span aria-hidden="true">✅</span><b class="hand">${T("Confirm", "Confirmed")}</b>${T("Payment mil gaya, order print queue mein.", "Payment received, your order joins the print queue.")}</li>
-            <li class="oknote" style="--n:#ffd9c7;--tilt:1.5deg"><span aria-hidden="true">🖨️</span><b class="hand">${T("Print", "Printing")}</b>${T("Fresh print aur hand finish. Hum WhatsApp pe photo bhejenge.", "Printed fresh and hand-finished. We send you photos on WhatsApp.")}</li>
-            <li class="oknote" style="--n:#d7f3e6;--tilt:-1deg"><span aria-hidden="true">🚚</span><b class="hand">${T("Dispatch", "Shipped")}</b>${T("Courier tracking number Track order pe dikhega.", "The courier tracking number shows on Track order.")}</li>
-            <li class="oknote" style="--n:#e3e9ff;--tilt:2deg"><span aria-hidden="true">🎉</span><b class="hand">${T("Delivery", "Delivered")}</b>${T("~10 din mein aapke ghar. Unboxing video bana lena!", "At your door in about 10 days. Record a quick unboxing video!")}</li>
+            <li class="oknote is-now" style="--n:#fff1a8;--tilt:-2deg"><i class="oknote__here hand" aria-hidden="true">${T("aap yahan ho!", "you're here!")}</i><span aria-hidden="true">✅</span><b class="hand">Confirmed</b>Payment received, your order joins the print queue.</li>
+            <li class="oknote" style="--n:#ffd9c7;--tilt:1.5deg"><span aria-hidden="true">🖨️</span><b class="hand">Printing</b>Printed fresh and hand-finished. We send you photos on WhatsApp.</li>
+            <li class="oknote" style="--n:#d7f3e6;--tilt:-1deg"><span aria-hidden="true">🚚</span><b class="hand">Shipped</b>The courier tracking number shows on Track order.</li>
+            <li class="oknote" style="--n:#e3e9ff;--tilt:2deg"><span aria-hidden="true">🎉</span><b class="hand">Delivered</b>${T("~10 din mein aapke ghar. Unboxing video bana lena!", "At your door in about 10 days. Record a quick unboxing video!")}</li>
           </ol>
         </div>
         </div>
         <aside class="csum">
           <div class="receipt">
-          <p class="receipt__kicker mono"><span aria-hidden="true">🧾</span> ${T("Payment receipt", "Payment receipt")}</p>
-          <h2 class="csum__title">${T("Payment", "Payment")}</h2>
+          <p class="receipt__kicker mono"><span aria-hidden="true">🧾</span> Payment receipt</p>
+          <h2 class="csum__title">Payment</h2>
           <div class="cbreak">
-            <p class="csum__row"><span>${T("Subtotal", "Subtotal")}</span><span>${inr(a.subtotal || 0)}</span></p>
-            ${a.coupon ? `<p class="csum__row csum__row--save"><span>${T("Coupon", "Coupon")} <b class="mono">${esc(a.coupon.code)}</b></span><span>−${inr(a.coupon.off)}</span></p>` : ""}
-            <p class="csum__row"><span>${T("Shipping", "Shipping")}</span><span>${a.shipping ? inr(a.shipping) : T("Free", "Free")}</span></p>
-            ${a.packaging ? `<p class="csum__row"><span>${T("Packaging", "Packaging")}</span><span>${inr(a.packaging)}</span></p>` : ""}
-            <p class="csum__row csum__row--total"><span>${T("Total", "Total")}</span><b>${inr(a.total || 0)}</b></p>
-            <p class="csum__row csum__row--save"><span>${T("Paid", "Paid")}</span><span>${inr(s.paid)}</span></p>
-            ${s.due ? `<p class="csum__row"><span><b>${T("Dispatch se pehle", "Due before dispatch")}</b></span><b>${inr(s.due)}</b></p>` : ""}
+            <p class="csum__row"><span>Subtotal</span><span>${inr(a.subtotal || 0)}</span></p>
+            ${a.coupon ? `<p class="csum__row csum__row--save"><span>Coupon <b class="mono">${esc(a.coupon.code)}</b></span><span>−${inr(a.coupon.off)}</span></p>` : ""}
+            <p class="csum__row"><span>Shipping</span><span>${a.shipping ? inr(a.shipping) : "Free"}</span></p>
+            ${a.packaging ? `<p class="csum__row"><span>Packaging</span><span>${inr(a.packaging)}</span></p>` : ""}
+            <p class="csum__row csum__row--total"><span>Total</span><b>${inr(a.total || 0)}</b></p>
+            <p class="csum__row csum__row--save"><span>Paid</span><span>${inr(s.paid)}</span></p>
+            ${s.due ? `<p class="csum__row"><span><b>Due before dispatch</b></span><b>${inr(s.due)}</b></p>` : ""}
           </div>
-          ${s.address ? `<div class="okaddr"><h3>${T("Delivery address", "Delivering to")}</h3><p>${esc(s.address).replace(/\n/g, "<br>")}</p></div>` : ""}
+          ${s.address ? `<div class="okaddr"><h3>Delivering to</h3><p>${esc(s.address).replace(/\n/g, "<br>")}</p></div>` : ""}
           </div>
-          <a href="track.html?ref=${encodeURIComponent(r.ref)}" class="btn btn--accent btn--block">🔍 ${T("Order track karo", "Track order")}</a>
-          <a href="shop.html" class="btn btn--ghost btn--block">${T("Aur shopping karo", "Continue shopping")}</a>
-          <p class="csum__secure">${T("Confirmation email bhi aa gaya hoga. Sawaal? WhatsApp", "A confirmation email is on its way. Questions? WhatsApp")} <a href="${waLink(waFormat("Order " + r.ref, [["Reference", r.ref]], "Hi! I have a question about my order."))}" target="_blank" rel="noopener">${CONFIG.phoneText}</a></p>
+          <a href="track.html?ref=${encodeURIComponent(r.ref)}" class="btn btn--accent btn--block">🔍 Track order</a>
+          <a href="shop.html" class="btn btn--ghost btn--block">Continue shopping</a>
+          <p class="csum__secure">A confirmation email is on its way. Questions? WhatsApp <a href="${waLink(waFormat("Order " + r.ref, [["Reference", r.ref]], "Hi! I have a question about my order."))}" target="_blank" rel="noopener">${CONFIG.phoneText}</a></p>
         </aside>
       </div>`;
       setTimeout(() => $(".okhero", box)?.classList.add("is-in"), 80);
