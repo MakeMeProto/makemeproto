@@ -42,12 +42,13 @@ const SETTINGS = {
 const TABS = {
   quote:   ["Received", "Reference", "Status", "Customer name", "WhatsApp number", "Material", "Infill density", "Colour", "Quantity", "Estimated weight", "Dimensions", "Website estimate", "Customer notes", "Attachments", "Submitted from",
             "Customer update", "Courier", "Tracking number", "Expected by", "Photos",   // update…expected and photos are shown to the customer on the Track order page
-            "Team note", "Changed by", "Changed at", "Last change"],   // for the two of us only: never shown to the customer
+            "Team note", "Changed by", "Changed at", "Last change",   // for the two of us only: never shown to the customer
+            "Order items", "Order amounts", "Delivery address", "Email", "Online payment"],   // shop checkout orders (JSON), filled by checkout_
   contact: ["Received", "Reference", "Status", "Customer name", "Phone number", "Service required", "Message", "Submitted from"],
   careers: ["Received", "Reference", "Status", "Position", "Applicant name", "Phone number", "Email address", "City", "Portfolio link", "Cover note", "Attachments", "Submitted from"],
   newsletter: ["Subscribed", "Reference", "Status", "Email address", "First name", "Interests", "Language", "Submitted from", "Unsubscribe key"],
 };
-const HEADER_VERSION = "12";
+const HEADER_VERSION = "14";
 
 /* Order stages the customer sees on the Track order page. Pick one from the Status dropdown in the Quotes tab. */
 const ORDER_STATUSES = ["New", "Quote sent", "Confirmed", "Printing", "Ready", "Shipped", "Delivered", "On hold", "Cancelled"];   // bump when the headers above change; the sheet is updated on the next entry
@@ -97,6 +98,9 @@ function doPost(e) {
     if (body && body.form === "pricing") return json_(pricing_());           // the website's price calculator and material cards
     if (body && body.form === "products") return json_(products_());         // the website's Shop
     if (body && body.form === "release") return json_(release_(body));       // a new app version from GitHub Actions
+    if (body && body.form === "cart") return json_(cartQuote_(body));         // the Shop cart: prices, coupon, shipping (never trusts the browser's prices)
+    if (body && body.form === "checkout") return json_(checkout_(body));     // places a Shop order and opens a Razorpay payment for it
+    if (body && body.form === "paid") return json_(paymentDone_(body));      // Razorpay says it's paid: check the signature, confirm the order
     const check = checkEntry(body, SETTINGS);
     if (check.silent) return json_({ ok: true, ref: makeRef(PREFIX[body.form] || "X") });   // a bot: pretend it worked, save nothing
     if (!check.ok) return json_(check);
@@ -455,9 +459,10 @@ const ADMIN_TABS = {
   printlog:  ["ID", "Date", "Printer", "Type", "Note", "Cost (₹)", "Added by", "Added at"],
   products:  ["ID", "Title", "Category", "Description", "Price (₹)", "Was (₹)", "Materials", "Colours", "Options", "Photos", "Featured", "On website",
               "Position", "Size", "Weight (g)", "Print time (h)", "Ships in", "Personalise label", "Tags", "Orders", "Added by", "Added at", "Updated"],
+  coupons:   ["Code", "Type (% or ₹)", "Value", "Min order (₹)", "Max discount (₹)", "Valid till", "Uses left", "Active", "Note", "Times used", "Products (IDs)", "Once per customer"],
 };
 const ADMIN_TAB_TITLES = { expenses: "Expenses", stock: "Filament stock", payments: "Payments", documents: "Quotes & invoices",
-  tasks: "Tasks", jobs: "Print queue", media: "Media posts", supplies: "Supplies", printlog: "Printer log", products: "Products" };
+  tasks: "Tasks", jobs: "Print queue", media: "Media posts", supplies: "Supplies", printlog: "Printer log", products: "Products", coupons: "Coupons" };
 const SERVICE_TYPES = ["Nozzle change", "Bed levelling", "Cleaning", "Lubrication", "Belt tension", "Repair", "Other"];
 const ORDER_CHANNELS = ["WhatsApp", "Instagram", "Phone call", "Walk-in", "Email", "Other"];
 const EXPENSE_CATEGORIES = ["Filament", "Printer & parts", "Packaging", "Courier", "Marketing", "Software & domains", "Tools", "Other"];
@@ -532,7 +537,7 @@ function admin_(b) {
 
 /* ---- team: owners (ADMIN_EMAILS) see everything; team members, added by an owner in the app, see no money ---- */
 const OWNER_ONLY = ["expenses", "addExpense", "updateExpense", "deleteExpense", "payments", "addPayment", "deletePayment",
-  "documents", "issueDocument", "saveSettings", "team", "saveTeam"];
+  "documents", "issueDocument", "saveSettings", "team", "saveTeam", "deleteOrder", "saveCoupon", "deleteCoupon", "saveShop"];
 function ownerEmails_() { return String(PropertiesService.getScriptProperties().getProperty("ADMIN_EMAILS") || "").toLowerCase().split(/[,\s]+/).filter(Boolean); }
 function teamList_() {
   try { const t = JSON.parse(PropertiesService.getScriptProperties().getProperty("TEAM") || "[]"); return Array.isArray(t) ? t : []; } catch (e) { return []; }
@@ -603,6 +608,7 @@ function adminAction_(ss, action, d, who) {
     case "summary": return adminSummary_(ss);
     case "orders": { const orders = rows_(ss, TAB_TITLES.quote, TABS.quote.length, 400).map(orderOut_); return { ok: true, orders: orders, money: orderMoney_(ss, orders) }; }
     case "updateOrder": return adminUpdateOrder_(ss, d, who);
+    case "deleteOrder": return adminDeleteOrder_(ss, d);
     case "inbox": return { ok: true, messages: rows_(ss, TAB_TITLES.contact, TABS.contact.length, 300).map(messageOut_),
       applications: rows_(ss, TAB_TITLES.careers, TABS.careers.length, 300).map(applicationOut_) };
     case "setInboxStatus": return adminInboxStatus_(ss, d);
@@ -648,6 +654,11 @@ function adminAction_(ss, action, d, who) {
     case "deleteProduct": return adminDeleteProduct_(ss, d);
     case "moveProduct": return adminMoveProduct_(ss, d);
     case "appVersion": return { ok: true, release: appRelease_() };
+    case "coupons": return adminCoupons_(ss);
+    case "saveCoupon": return adminSaveCoupon_(ss, d);
+    case "deleteCoupon": return adminDeleteCoupon_(ss, d);
+    case "shop": return { ok: true, settings: shopSettings_() };
+    case "saveShop": return adminSaveShop_(d);
   }
   return { ok: false, error: "action", message: "Unknown action." };
 }
@@ -741,7 +752,20 @@ function orderOut_(r) {
     material: txt_(v[5]), infill: pct_(v[6]), colour: txt_(v[7]), quantity: txt_(v[8]), weight: txt_(v[9]), size: txt_(v[10]),
     estimate: txt_(v[11]), notes: txt_(v[12]), files: links_(v[13]), filesNote: /⚠️/.test(String(v[13])) ? String(v[13]).split("\n").filter((x) => /⚠️/.test(x)).join(" ") : "",
     source: txt_(v[14]), update: txt_(v[15]), courier: txt_(v[16]), tracking: txt_(v[17]), expected: txt_(v[18]), photos: photoIds(v[19]),
-    teamNote: txt_(v[20]), changedBy: whoName(v[21]), changedByEmail: whoEmail(v[21]), changedAt: txt_(v[22]), lastChange: txt_(v[23]) };
+    teamNote: txt_(v[20]), changedBy: whoName(v[21]), changedByEmail: whoEmail(v[21]), changedAt: txt_(v[22]), lastChange: txt_(v[23]),
+    email: txt_(v[27]), shop: shopOrderOut(v) };
+}
+// pure: a website shop order (cart + checkout) for the app: every item with its size and note, the money and the address
+function shopOrderOut(v) {
+  const t = shopTrack(v);
+  if (!t) return null;
+  const a = t.amounts || {};
+  return { items: t.items.map((l) => ({ title: String(l.title || ""), thumb: String(l.thumb || ""), option: String(l.option || ""), size: String(l.size || ""),
+      material: String(l.material || ""), colour: String(l.colour || ""), text: String(l.text || ""), textLabel: String(l.textLabel || ""), note: String(l.note || ""),
+      qty: Number(l.qty) || 1, total: Number(l.total) || 0 })),
+    mrp: Number(a.mrp) || 0, subtotal: Number(a.subtotal) || 0, coupon: a.coupon ? String(a.coupon.code || "") : "", couponOff: a.coupon ? Number(a.coupon.off) || 0 : 0,
+    shipping: Number(a.shipping) || 0, packaging: Number(a.packaging) || 0, total: Number(a.total) || 0, chose: a.pay === "advance" ? "advance" : "full",
+    paid: t.paid, due: t.due, payment: t.payment, method: t.method, paymentId: t.paymentId, paidAt: t.paidAt, address: t.address };
 }
 function messageOut_(r) {
   const v = r.v;
@@ -829,11 +853,11 @@ function orderMoney(orders, docs, pays) {
     if (!o.ref) return;
     const mine = docs.filter((d) => d.ref === o.ref);   // newest first
     const inv = mine.filter((d) => d.type === "Invoice")[0], quote = mine.filter((d) => d.type === "Quote")[0];
-    const total = inv ? inv.total : quote ? quote.total : amountOf(o.estimate);
+    const total = inv ? inv.total : quote ? quote.total : o.shop ? o.shop.total : amountOf(o.estimate);
     const paid = pays.filter((p) => p.ref === o.ref).reduce((n, p) => n + p.amount, 0);
     const stage = orderStage(o.status);
     const balance = Math.round((total - paid) * 100) / 100;
-    out[o.ref] = { total: total, paid: paid, balance: balance, source: inv ? "invoice" : quote ? "quote" : "estimate",
+    out[o.ref] = { total: total, paid: paid, balance: balance, source: inv ? "invoice" : quote ? "quote" : o.shop ? "shop" : "estimate",
       owed: (stage.state === "active" || stage.state === "delivered") && stage.stage >= 1 && balance > 0 && total > 0 };
   });
   return out;
@@ -1413,6 +1437,33 @@ function orderPhotoFolder_() {
   props.setProperty("ORDER_PHOTO_FOLDER_ID", f.getId());
   return f;
 }
+/* Owner only. Removes an order row with its print jobs and tasks; its photos and the customer's files go to the Drive trash (30 days to undo).
+   An order with payments recorded is kept, so the money reports stay right: delete those payments first. */
+function adminDeleteOrder_(ss, d) {
+  const ref = String(d.ref || "").trim();
+  const sh = ss.getSheetByName(TAB_TITLES.quote), row = ref ? findRow_(sh, 2, ref) : 0;
+  if (!row) return { ok: false, error: "notfound", message: "Order " + ref + " wasn't found. It may already be deleted." };
+  const pay = ss.getSheetByName(ADMIN_TAB_TITLES.payments);
+  if (pay && rowsWithRef_(pay, 4, ref).length) return { ok: false, error: "haspayments", message: "Order " + ref + " has payments recorded. Delete those payments first, then the order." };
+  [[ADMIN_TAB_TITLES.jobs, 3], [ADMIN_TAB_TITLES.tasks, 6]].forEach(([title, col]) => {
+    const t = ss.getSheetByName(title);
+    if (t) rowsWithRef_(t, col, ref).sort((a, b) => b - a).forEach((r) => t.deleteRow(r));
+  });
+  const v = sh.getRange(row, 1, 1, TABS.quote.length).getValues()[0];
+  const fileIds = photoIds(v[19]).concat(links_(v[13]).map(driveId).filter(Boolean));
+  fileIds.forEach((id) => { try { DriveApp.getFileById(id).setTrashed(true); } catch (e) { /* already gone */ } });
+  sh.deleteRow(row);
+  return { ok: true };
+}
+function rowsWithRef_(sh, col, ref) {
+  const last = sh.getLastRow(), out = [];
+  if (last < 2) return out;
+  sh.getRange(2, col, last - 1, 1).getValues().forEach((x, i) => { if (String(x[0]).trim().toUpperCase() === ref.toUpperCase()) out.push(i + 2); });
+  return out;
+}
+// pure: the Drive file ID in a ".../file/d/<id>/view" or "...?id=<id>" link
+function driveId(url) { const m = String(url || "").match(/\/d\/([\w-]{10,})|[?&]id=([\w-]{10,})/); return m ? (m[1] || m[2]) : ""; }
+
 function adminOrderPhoto_(ss, d, add) {
   const sh = ss.getSheetByName(TAB_TITLES.quote), row = findRow_(sh, 2, d.ref || "");
   if (!row) return { ok: false, error: "notfound", message: "Order " + d.ref + " wasn't found." };
@@ -1712,6 +1763,7 @@ function track_(b) {
     estimate: fmt(row[11]),
     update: fmt(row[15]), courier: fmt(row[16]), tracking: fmt(row[17]), expected: fmt(row[18]),
     photos: photoIds(row[19]).map((id) => ({ thumb: "https://drive.google.com/thumbnail?id=" + id + "&sz=w600", full: "https://lh3.googleusercontent.com/d/" + id + "=w1600" })),
+    shop: shopTrack(row),
   };
 }
 
@@ -1902,7 +1954,9 @@ function products_() {
   const cache = CacheService.getScriptCache(), hit = cache.get("products");
   if (hit) return JSON.parse(hit);
   const ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty("SHEET_ID"));
-  const out = { ok: true, categories: SHOP_CATEGORIES, products: publicProducts(rows_(ss, ADMIN_TAB_TITLES.products, ADMIN_TABS.products.length, 1000).map(productOut_)) };
+  const set = shopSettings_();
+  const out = { ok: true, categories: SHOP_CATEGORIES, products: applySale(publicProducts(rows_(ss, ADMIN_TAB_TITLES.products, ADMIN_TABS.products.length, 1000).map(productOut_)), set.salePct),
+    promo: publicPromo(set) };
   try { cache.put("products", JSON.stringify(out), 300); } catch (e) { /* too big to cache */ }
   return out;
 }
@@ -1990,3 +2044,415 @@ function countProductOrder_(id) {
   } catch (e) { console.error("product count", e); }
 }
 
+
+
+/* =========================================================
+   Shop checkout: cart → prices from our own product list → Razorpay → confirmed order
+   The browser only says what and how many; every price, discount and total is worked out here.
+   Razorpay keys live in Script properties (Project settings → Script properties):
+     RZP_KEY_ID      rzp_test_… or rzp_live_…   (the public key id)
+     RZP_KEY_SECRET  the secret that goes with it (never in this file, never in the website)
+   A test key is refused on the live site, so test payments can only happen on the test sites.
+   ========================================================= */
+// Defaults. The owners change shipping, packaging, the sale and the welcome banner from the app (More → Shop settings).
+const SHOP = {
+  shipping: 299,      // flat delivery charge per order, all India (₹)
+  packaging: 99,      // packaging charge per order (₹)
+  freeShipAbove: 0,   // orders at or above this (after coupon) ship free; 0 = never
+  // shipping by region, never more than SHOP.shipping. PLACEHOLDER amounts: edit these, states not listed pay SHOP.shipping
+  shipBands: [
+    { name: "Gujarat", states: ["Gujarat"], amount: 99 },
+    { name: "Nearby states", states: ["Rajasthan", "Maharashtra", "Madhya Pradesh", "Chhattisgarh", "Goa", "Delhi", "Haryana", "Daman and Diu", "Dadra and Nagar Haveli and Daman and Diu"], amount: 199 }
+  ],
+  advancePct: 50,     // a customer may pay this share now and the rest before dispatch
+  salePct: 0,         // store-wide sale: % off every product that has no discount of its own
+  banner: { on: false, title: "Welcome offer 🎉", text: "10% off your first order", code: "" },
+  couponBox: true,    // show the coupon box on the website; the ops app turns it off when there are no coupons
+  maxQty: 99,         // per line
+  maxLines: 20,
+  deliveryDays: 10,   // "Expected by" for a paid order
+};
+function shopSettings_() {
+  let saved = {};
+  try { saved = JSON.parse(PropertiesService.getScriptProperties().getProperty("SHOP_SETTINGS") || "{}"); } catch (e) { saved = {}; }
+  return Object.assign({}, SHOP, saved, { banner: Object.assign({}, SHOP.banner, saved.banner || {}) });
+}
+// pure: tidy what the app sends for the shop settings
+function checkShopSettings(d) {
+  d = d || {};
+  const money = (x, max) => Math.max(0, Math.min(max, Math.round(Number(x) || 0)));
+  const b = d.banner || {}, code = String(b.code || "").trim().toUpperCase();
+  if (code && !/^[A-Z0-9]{3,20}$/.test(code)) return { ok: false, error: "code", message: "The banner coupon code can only have letters and numbers (3 to 20)." };
+  const adv = Math.round(Number(d.advancePct));
+  if (!(adv >= 10 && adv <= 100)) return { ok: false, error: "advance", message: "Advance must be between 10% and 100%." };
+  const sale = Number(d.salePct) || 0;
+  if (sale < 0 || sale > 90) return { ok: false, error: "sale", message: "The store-wide sale must be between 0% and 90%." };
+  // shipping bands by state, from the app; a band is never more than the shipping cap
+  const shipCap = money(d.shipping, 5000);
+  const bands = Array.isArray(d.shipBands) ? d.shipBands.slice(0, 10).map((x) => ({ name: clean(x && x.name, 40) || "Band",
+    states: (Array.isArray(x && x.states) ? x.states : []).map((st) => clean(st, 60)).filter(Boolean).slice(0, 40), amount: money(x && x.amount, shipCap) }))
+    .filter((x) => x.states.length) : undefined;
+  return { ok: true, settings: { shipping: shipCap, packaging: money(d.packaging, 5000), freeShipAbove: money(d.freeShipAbove, 1000000),
+    advancePct: adv, salePct: Math.round(sale), couponBox: d.couponBox !== false, shipBands: bands, banner: { on: !!b.on, title: clean(b.title, 40) || SHOP.banner.title, text: clean(b.text, 90) || SHOP.banner.text, code: code } } };
+}
+function adminSaveShop_(d) {
+  const c = checkShopSettings(d);
+  if (!c.ok) return c;
+  PropertiesService.getScriptProperties().setProperty("SHOP_SETTINGS", JSON.stringify(c.settings));
+  CacheService.getScriptCache().remove("products");   // the website shows new sale prices and the banner straight away
+  return { ok: true, settings: shopSettings_() };
+}
+// pure: a store-wide sale. Products with their own discount (was > price) keep it; the rest get pct% off, with the old price shown struck out.
+function applySale(list, pct) {
+  pct = Math.max(0, Math.min(90, Number(pct) || 0));
+  if (!pct) return list;
+  return list.map((p) => p.was > p.price ? p : Object.assign({}, p, { was: p.price, price: Math.max(1, Math.round(p.price * (100 - pct) / 100)), sale: pct }));
+}
+// pure: what the website may know about offers
+function publicPromo(set) {
+  return { salePct: set.salePct || 0, shipping: set.shipping, packaging: set.packaging, freeShipAbove: set.freeShipAbove || 0,
+    banner: set.banner && set.banner.on ? { title: set.banner.title, text: set.banner.text, code: set.banner.code } : null };
+}
+
+// pure: one coupon row → object
+function couponOut(v) {
+  const type = /%/.test(String(v[1])) || /percent/i.test(String(v[1])) ? "%" : "₹";
+  const till = v[5] instanceof Date ? v[5] : (String(v[5] || "").trim() ? new Date(v[5]) : null);
+  return { code: String(v[0] || "").trim().toUpperCase(), type: type, value: Number(v[2]) || 0, min: Number(v[3]) || 0, max: Number(v[4]) || 0,
+    till: till && !isNaN(till) ? till : null, uses: String(v[6] == null ? "" : v[6]).trim() === "" ? null : Number(v[6]) || 0, active: !/^(no|false|0|off)$/i.test(String(v[7] == null ? "" : v[7]).trim()),
+    note: String(v[8] || ""), used: Number(v[9]) || 0, products: String(v[10] || "").split(/[\s,]+/).map((x) => x.trim()).filter(Boolean),
+    once: /^(yes|true|1|on)$/i.test(String(v[11] == null ? "" : v[11]).trim()) };
+}
+// pure: what a coupon takes off a subtotal (₹), or why it can't be used
+function applyCoupon(c, subtotal, today, cartTotal) {
+  if (!c) return { ok: false, off: 0, message: "That coupon code isn't valid." };
+  if (!c.active || !(c.value > 0)) return { ok: false, off: 0, message: "That coupon isn't active any more." };
+  if (c.till) { const end = new Date(c.till); end.setHours(23, 59, 59, 999); if (today > end) return { ok: false, off: 0, message: "That coupon has expired." }; }
+  if (c.uses !== null && c.uses <= 0) return { ok: false, off: 0, message: "That coupon has been used up." };
+  const base = cartTotal == null ? subtotal : cartTotal;
+  if (base < c.min) return { ok: false, off: 0, message: "Add items worth ₹" + Math.round(c.min - base) + " more to use this coupon (min order ₹" + Math.round(c.min) + ")." };
+  let off = c.type === "%" ? Math.round(subtotal * Math.min(c.value, 100) / 100) : Math.round(c.value);
+  if (c.type === "%" && c.max > 0) off = Math.min(off, Math.round(c.max));
+  off = Math.min(off, subtotal);
+  return { ok: true, off: off, message: c.type === "%" ? c.value + "% off" + (c.max > 0 ? " (up to ₹" + Math.round(c.max) + ")" : "") : "₹" + Math.round(c.value) + " off" };
+}
+// pure: the cart, priced from our product list. items: [{ id, option, size, material, colour, text, note, qty }]
+function priceCart(items, products, coupon, shop, today) {
+  const lines = [], problems = [];
+  (Array.isArray(items) ? items : []).slice(0, shop.maxLines).forEach((x) => {
+    const p = products.find((y) => y.id === String(x && x.id || ""));
+    const qty = Math.max(1, Math.min(shop.maxQty, Math.round(Number(x && x.qty) || 1)));
+    if (!p) { problems.push({ id: String(x && x.id || ""), message: "No longer in the shop" }); return; }
+    const opt = (p.options || []).find((o) => o.name === String(x.option || "")) || null;
+    if (x.option && !opt) { problems.push({ id: p.id, message: "That size isn't available any more" }); return; }
+    const add = opt ? opt.add || 0 : 0, unit = p.price + add, mrp = (p.was > p.price ? p.was : p.price) + add;
+    const colour = (p.colours || []).find((c) => c.name === String(x.colour || ""));
+    lines.push({ id: p.id, title: p.title, slug: p.slug, thumb: (p.thumbs || [])[0] || "", option: opt ? opt.name : "",
+      material: (p.materials || []).indexOf(String(x.material || "")) >= 0 ? String(x.material) : "", colour: colour ? colour.name : "",
+      size: clean(x.size, 40), text: p.personalise ? clean(x.text, 40) : "", textLabel: p.personalise || "", note: clean(x.note, 300),
+      qty: qty, unit: unit, mrp: mrp, total: unit * qty });
+  });
+  const subtotal = lines.reduce((a, l) => a + l.total, 0), mrpTotal = lines.reduce((a, l) => a + l.mrp * l.qty, 0);
+  // a coupon for some products only takes off their share of the cart
+  const only = coupon && coupon.c && coupon.c.products && coupon.c.products.length ? coupon.c.products : null;
+  const eligible = only ? lines.filter((l) => only.indexOf(l.id) >= 0).reduce((a, l) => a + l.total, 0) : subtotal;
+  let cp = null;
+  if (coupon && only && coupon.c && !eligible && lines.length) {
+    const names = only.map((id) => (products.find((y) => y.id === id) || {}).title).filter(Boolean).slice(0, 3);
+    cp = { ok: false, off: 0, message: "This coupon works only on " + (names.length ? names.join(", ") : "selected products") + "." };
+  } else if (coupon) cp = applyCoupon(coupon.c, eligible, today, subtotal);
+  if (cp && cp.ok && only) cp.message += " on selected products";
+  const couponOff = cp && cp.ok ? cp.off : 0;
+  const freeShip = shop.freeShipAbove > 0 && subtotal - couponOff >= shop.freeShipAbove;
+  const shipping = lines.length && !freeShip ? shop.shipping : 0, packaging = lines.length ? shop.packaging : 0;
+  const total = Math.max(0, subtotal - couponOff + shipping + packaging);
+  return { lines: lines, problems: problems, count: lines.reduce((a, l) => a + l.qty, 0), mrp: mrpTotal, subtotal: subtotal, saved: mrpTotal - subtotal,
+    coupon: coupon ? { code: coupon.code, ok: !!(cp && cp.ok), off: couponOff, message: cp ? cp.message : "" } : null,
+    shipping: shipping, packaging: packaging, freeShipAbove: shop.freeShipAbove || 0, total: total, advance: Math.ceil(total * shop.advancePct / 100), advancePct: shop.advancePct };
+}
+// pure: the customer and address at checkout
+function checkCheckout(b) {
+  const c = b.customer || {}, a = b.address || {}, bad = (error, message) => ({ ok: false, error: error, message: message });
+  const name = clean(c.name, 80), phone = digits(c.phone), email = String(c.email || "").trim();
+  if (!name || name.length < 2) return bad("name", "Please add your full name.");
+  if (!validPhone(phone)) return bad("phone", "Please add a valid 10-digit mobile number.");
+  if (email && !validEmail(email)) return bad("email", "That email doesn't look right.");
+  const addr = { line1: clean(a.line1, 120), line2: clean(a.line2, 120), landmark: clean(a.landmark, 80), city: clean(a.city, 60), state: clean(a.state, 40), pincode: digits(a.pincode) };
+  if (addr.line1.length < 3) return bad("line1", "Please add your house / flat number and building.");
+  if (addr.line2.length < 3) return bad("line2", "Please add your street or area.");
+  if (!addr.city) return bad("city", "Please add your city.");
+  if (!addr.state) return bad("state", "Please pick your state.");
+  if (!/^[1-9]\d{5}$/.test(addr.pincode)) return bad("pincode", "Please add a valid 6-digit pincode.");
+  if (["full", "advance"].indexOf(String(b.pay)) < 0) return bad("pay", "Choose how much to pay now.");
+  if (!b.agree) return bad("agree", "Please accept the refund & cancellation policy.");
+  return { ok: true, customer: { name: name, phone: phone, email: email }, address: addr, pay: String(b.pay) };
+}
+function addressText(a, name, phone) {
+  return [name, a.line1, a.line2, a.landmark ? "Near " + a.landmark : "", a.city + ", " + a.state + " " + a.pincode, phone ? "Phone " + phone : ""].filter(Boolean).join("\n");
+}
+// pure: the shop part of a Quotes row, for Track order (nothing for orders that didn't come from the checkout)
+function shopTrack(row) {
+  const parse = (v) => { try { return JSON.parse(String(v || "")); } catch (e) { return null; } };
+  const items = parse(row[24]), amounts = parse(row[25]), pay = parse(row[28]) || {};
+  if (!Array.isArray(items)) return null;
+  const paid = Number(pay.paid) || 0, total = Number(amounts && amounts.total) || 0;
+  return { items: items.map((l) => ({ title: l.title, thumb: l.thumb, option: l.option, size: l.size, material: l.material, colour: l.colour, text: l.text, textLabel: l.textLabel, note: l.note, qty: l.qty, total: l.total })),
+    amounts: amounts, address: String(row[26] || ""), paid: paid, due: Math.max(0, total - paid), payment: pay.status || "pending", method: pay.method || "", paymentId: String(pay.id || ""), paidAt: String(pay.at || "") };
+}
+
+function rzpKeys_() {
+  const p = PropertiesService.getScriptProperties();
+  return { id: String(p.getProperty("RZP_KEY_ID") || "").trim(), secret: String(p.getProperty("RZP_KEY_SECRET") || "").trim() };
+}
+// online payment works when both keys are set; a test key only on the test sites
+function onlinePay_(b) {
+  const k = rzpKeys_();
+  if (!k.id || !k.secret) return { on: false };
+  const test = /^rzp_test_/.test(k.id), live = /^https:\/\/(www\.)?makemeproto\.(com|in)\//.test(String(b.base || ""));
+  if (test && live) return { on: false };
+  return { on: true, keyId: k.id, test: test };
+}
+function rzp_(method, path, payload) {
+  const k = rzpKeys_(), opts = { method: method, muteHttpExceptions: true, headers: { Authorization: "Basic " + Utilities.base64Encode(k.id + ":" + k.secret) } };
+  if (payload) { opts.contentType = "application/json"; opts.payload = JSON.stringify(payload); }
+  const res = UrlFetchApp.fetch("https://api.razorpay.com/v1" + path, opts), code = res.getResponseCode();
+  let body = {}; try { body = JSON.parse(res.getContentText()); } catch (e) { /* not JSON */ }
+  return { ok: code >= 200 && code < 300, code: code, body: body };
+}
+// Test coupons: work only while Razorpay test keys are set, so they can never reach a real order
+const TEST_COUPONS = [
+  ["TEST10", "%", 10, 500, 300, "", "", "yes", "Test: 10% off, up to ₹300, on ₹500+"],
+  ["TEST200", "₹", 200, 999, 0, "", "", "yes", "Test: ₹200 off on ₹999+"],
+  ["TESTBIG", "%", 90, 0, 0, "", "", "yes", "Test: 90% off, for a cheap test payment"],
+];
+// While testing, show a sample shipping and packaging charge until the real ones are set in SHOP
+function shopCfg_(test) { const s = shopSettings_(); return test && !s.shipping && !s.packaging ? Object.assign({}, s, { shipping: 99, packaging: 49 }) : s; }
+function couponFor_(ss, code) {
+  code = String(code || "").trim().toUpperCase().slice(0, 30);
+  if (!code) return null;
+  if (/^rzp_test_/.test(rzpKeys_().id)) { const t = TEST_COUPONS.find((v) => v[0] === code); if (t) return { code: code, c: couponOut(t), row: 0 }; }
+  const sh = ss.getSheetByName(ADMIN_TAB_TITLES.coupons), last = sh ? sh.getLastRow() : 0;
+  if (last < 2) return { code: code, c: null, row: 0 };
+  const vals = sh.getRange(2, 1, last - 1, ADMIN_TABS.coupons.length).getValues();
+  const i = vals.findIndex((v) => String(v[0]).trim().toUpperCase() === code);
+  return { code: code, c: i >= 0 ? couponOut(vals[i]) : null, row: i >= 0 ? i + 2 : 0 };
+}
+function shopProducts_() { const r = products_(); return (r && r.products) || []; }
+// has this phone number already paid for an order with this coupon?
+function usedCoupon_(ss, code, phone) {
+  const sh = ss.getSheetByName(TAB_TITLES.quote), last = sh ? sh.getLastRow() : 0;
+  if (last < 2) return false;
+  const v = sh.getRange(2, 1, last - 1, TABS.quote.length).getValues();
+  return v.some((r) => {
+    if (digits(r[4]).slice(-10) !== String(phone).slice(-10)) return false;
+    try { const pay = JSON.parse(String(r[28] || "")); return pay && pay.status === "paid" && String(pay.coupon || "").toUpperCase() === code; } catch (e) { return false; }
+  });
+}
+
+/* ---- coupons, managed from the app ---- */
+function couponJson_(c, row) {
+  const d = c.till ? Utilities.formatDate(c.till, "Asia/Kolkata", "yyyy-MM-dd") : "";
+  return { code: c.code, type: c.type, value: c.value, min: c.min, max: c.max, till: d, uses: c.uses, active: c.active, note: c.note, used: c.used, products: c.products, once: c.once };
+}
+function adminCoupons_(ss) {
+  ensureHeaders_(ss);
+  const sh = ss.getSheetByName(ADMIN_TAB_TITLES.coupons), last = sh.getLastRow();
+  const list = last < 2 ? [] : sh.getRange(2, 1, last - 1, ADMIN_TABS.coupons.length).getValues().filter((v) => String(v[0]).trim()).map((v) => couponJson_(couponOut(v)));
+  return { ok: true, coupons: list };
+}
+// pure: tidy what the app sends for one coupon
+function checkCoupon(d) {
+  d = d || {};
+  const code = String(d.code || "").trim().toUpperCase(), bad = (error, message) => ({ ok: false, error: error, message: message });
+  if (!/^[A-Z0-9]{3,20}$/.test(code)) return bad("code", "Use 3 to 20 letters or numbers for the code, like WELCOME10.");
+  const type = d.type === "%" ? "%" : "₹", value = Math.round(Number(d.value) || 0);
+  if (!(value > 0)) return bad("value", "Add how much the coupon takes off.");
+  if (type === "%" && value > 90) return bad("value", "A % coupon can take off at most 90%.");
+  const till = String(d.till || "").trim();
+  if (till && !/^\d{4}-\d{2}-\d{2}$/.test(till)) return bad("till", "Pick a valid end date.");
+  const uses = d.uses === null || d.uses === "" || d.uses === undefined ? "" : Math.max(0, Math.round(Number(d.uses) || 0));
+  const products = (Array.isArray(d.products) ? d.products : []).map((x) => String(x || "").trim()).filter((x) => /^[\w-]{1,20}$/.test(x)).slice(0, 50);
+  return { ok: true, row: [code, type === "%" ? "%" : "₹", value, Math.max(0, Math.round(Number(d.min) || 0)) || "", type === "%" ? Math.max(0, Math.round(Number(d.max) || 0)) || "" : "",
+    till, uses, d.active === false ? "No" : "Yes", clean(d.note, 120), null, products.join(", "), d.once ? "Yes" : ""] };
+}
+function adminSaveCoupon_(ss, d) {
+  const c = checkCoupon(d);
+  if (!c.ok) return c;
+  ensureHeaders_(ss);
+  const sh = ss.getSheetByName(ADMIN_TAB_TITLES.coupons), code = c.row[0], original = String(d.original || "").trim().toUpperCase();
+  const rowOf = (x) => { const last = sh.getLastRow(); if (last < 2 || !x) return 0;
+    const i = sh.getRange(2, 1, last - 1, 1).getValues().findIndex((v) => String(v[0]).trim().toUpperCase() === x); return i < 0 ? 0 : i + 2; };
+  if (TEST_COUPONS.some((t) => t[0] === code)) return { ok: false, error: "code", message: code + " is kept for testing. Pick another code." };
+  const at = rowOf(original || code), clash = rowOf(code);
+  if (clash && clash !== at) return { ok: false, error: "code", message: code + " already exists." };
+  if (!original && at) return { ok: false, error: "code", message: code + " already exists." };
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    if (at) { c.row[9] = sh.getRange(at, 10).getValue() || 0; sh.getRange(at, 1, 1, c.row.length).setValues([c.row.map(cell)]); }
+    else { c.row[9] = 0; sh.appendRow(c.row.map(cell)); }
+  } finally { lock.releaseLock(); }
+  const r = rowOf(code);
+  return { ok: true, coupon: couponJson_(couponOut(sh.getRange(r, 1, 1, ADMIN_TABS.coupons.length).getValues()[0])) };
+}
+function adminDeleteCoupon_(ss, d) {
+  const sh = ss.getSheetByName(ADMIN_TAB_TITLES.coupons), code = String(d && d.code || "").trim().toUpperCase(), last = sh ? sh.getLastRow() : 0;
+  if (last < 2 || !code) return { ok: false, error: "notfound", message: "That coupon wasn't found." };
+  const i = sh.getRange(2, 1, last - 1, 1).getValues().findIndex((v) => String(v[0]).trim().toUpperCase() === code);
+  if (i < 0) return { ok: false, error: "notfound", message: "That coupon wasn't found." };
+  sh.deleteRow(i + 2);
+  return { ok: true };
+}
+
+// Show the coupon box only when the owner allows it and a coupon is live (test mode always shows it, with the test coupons)
+function couponBoxOn_(ss, set, test) {
+  if (set.couponBox === false) return false;
+  if (test) return true;
+  const sh = ss.getSheetByName(ADMIN_TAB_TITLES.coupons), last = sh ? sh.getLastRow() : 0;
+  if (last < 2) return false;
+  return sh.getRange(2, 1, last - 1, ADMIN_TABS.coupons.length).getValues().some((v) => {
+    const c = couponOut(v);
+    return !!c.code && c.active && (!c.till || c.till.getTime() >= Date.now() - 86400000);
+  });
+}
+// the delivery charge for one state: its band if it has one, never more than the cap (SHOP.shipping)
+function shipFor_(cfg, state) {
+  const band = (cfg.shipBands || []).find((x) => (x.states || []).indexOf(String(state || "")) >= 0);
+  const amt = band ? Math.min(Number(band.amount) || 0, Number(cfg.shipping) || 0) : Number(cfg.shipping) || 0;
+  return Object.assign({}, cfg, { shipping: amt });
+}
+function cartQuote_(b) {
+  try {
+    const ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty("SHEET_ID"));
+    ensureHeaders_(ss);
+    const pay = onlinePay_(b);
+    const priced = priceCart(b.items, shopProducts_(), couponFor_(ss, b.coupon), shipFor_(shopCfg_(pay.test), b.state), new Date());
+    return Object.assign({ ok: true, online: pay.on, testMode: !!pay.test, couponBox: couponBoxOn_(ss, shopSettings_(), pay.test) }, priced);
+  } catch (e) { console.error(e); return { ok: false, error: "server", message: "Couldn't load prices. Please try again." }; }
+}
+
+function checkout_(b) {
+  if (b.website) return { ok: false, error: "spam", message: "Please try again." };
+  const c = checkCheckout(b);
+  if (!c.ok) return c;
+  const pay = onlinePay_(b);
+  if (!pay.on) return { ok: false, error: "offline", message: "Online payment isn't available right now. Please order on WhatsApp." };
+  const cache = CacheService.getScriptCache(), key = "co" + c.customer.phone.slice(-10), n = Number(cache.get(key) || 0);
+  if (n >= 8) return { ok: false, error: "slow-down", message: "Too many tries. Please wait a while or order on WhatsApp." };
+  cache.put(key, String(n + 1), 3600);
+
+  const ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty("SHEET_ID"));
+  ensureHeaders_(ss);
+  const cp = couponFor_(ss, b.coupon);
+  const priced = priceCart(b.items, shopProducts_(), cp, shipFor_(shopCfg_(pay.test), (c.address || {}).state), new Date());
+  if (!priced.lines.length) return { ok: false, error: "empty", message: "Your cart is empty or its items are no longer in the shop." };
+  if (priced.problems.length) return { ok: false, error: "changed", message: "Some items in your cart changed. Please check your cart again.", problems: priced.problems };
+  if (b.coupon && !(priced.coupon && priced.coupon.ok)) return { ok: false, error: "coupon", message: (priced.coupon && priced.coupon.message) || "That coupon can't be used." };
+  if (cp && cp.c && cp.c.once && priced.coupon && priced.coupon.ok && usedCoupon_(ss, cp.code, c.customer.phone))
+    return { ok: false, error: "coupon", message: cp.code + " can be used once per customer, and this number has used it already." };
+  if (Number(b.expectTotal) && Math.round(Number(b.expectTotal)) !== Math.round(priced.total)) return { ok: false, error: "changed", message: "Prices changed since you opened checkout. Please check the new total." };
+  const amount = c.pay === "advance" ? priced.advance : priced.total;
+  if (!(amount >= 1)) return { ok: false, error: "amount", message: "This order total can't be paid online." };
+
+  const ref = makeRef("Q");
+  const order = rzp_("post", "/orders", { amount: Math.round(amount * 100), currency: "INR", receipt: ref, notes: { ref: ref, phone: c.customer.phone.slice(-10), pay: c.pay } });
+  if (!order.ok || !order.body.id) { logProblem_("Razorpay order failed for " + ref, JSON.stringify(order.body).slice(0, 400)); return { ok: false, error: "gateway", message: "The payment page couldn't open. Please try again in a minute." }; }
+
+  const when = Utilities.formatDate(new Date(), "Asia/Kolkata", "dd MMM yyyy, HH:mm");
+  const L = priced.lines, uniq = (k) => [...new Set(L.map((l) => l[k]).filter(Boolean))].join(", ");
+  const notes = ["🛒 Website checkout, " + L.length + (L.length === 1 ? " item:" : " items:")].concat(L.map((l, i) => (i + 1) + ". " + l.title +
+    [l.option, l.size && "Head " + l.size, l.material, l.colour, l.text && (l.textLabel || "Name") + ": " + l.text].filter(Boolean).map((x) => " · " + x).join("") +
+    " × " + l.qty + " = ₹" + l.total + (l.note ? "\n   ✏️ " + l.note : ""))).join("\n");
+  const amounts = { mrp: priced.mrp, subtotal: priced.subtotal, saved: priced.saved, coupon: priced.coupon && priced.coupon.ok ? { code: priced.coupon.code, off: priced.coupon.off } : null,
+    shipping: priced.shipping, packaging: priced.packaging, total: priced.total, payNow: amount, pay: c.pay };
+  const sh = ss.getSheetByName(TAB_TITLES.quote);
+  const row = [when, ref, "New", cell(c.customer.name), cell(c.customer.phone), cell(uniq("material")), "", cell(uniq("colour")), String(priced.count), "", cell(uniq("size")),
+    "₹" + priced.total, cell(notes), "", cell(clean(b.source, 80) + " · checkout"), "Waiting for your online payment.", "", "", "", "",
+    "", "Website", when, "Checkout started (₹" + amount + " to pay)",
+    JSON.stringify(L), JSON.stringify(amounts), cell(addressText(c.address, c.customer.name, c.customer.phone)), cell(c.customer.email),
+    JSON.stringify({ status: "pending", order: order.body.id, amount: amount, coupon: amounts.coupon ? amounts.coupon.code : "" })];
+  sh.appendRow(row);
+  return { ok: true, ref: ref, keyId: pay.keyId, order: order.body.id, amount: Math.round(amount * 100), currency: "INR", testMode: !!pay.test };
+}
+
+function paymentDone_(b) {
+  const ref = String(b.ref || "").trim().toUpperCase(), phone = digits(b.phone).slice(-10);
+  const oid = String(b.razorpay_order_id || ""), pid = String(b.razorpay_payment_id || ""), sig = String(b.razorpay_signature || "");
+  if (!/^Q-\d{4}-[A-Z0-9]{3}$/.test(ref) || !oid || !pid || !sig) return { ok: false, error: "bad", message: "Payment details are missing." };
+  const k = rzpKeys_();
+  if (!k.secret) return { ok: false, error: "offline", message: "Payments aren't set up." };
+  const expect = Utilities.computeHmacSha256Signature(oid + "|" + pid, k.secret).map((x) => ("0" + ((x + 256) % 256).toString(16)).slice(-2)).join("");
+  if (expect !== sig) { logProblem_("Bad payment signature for " + ref, pid); return { ok: false, error: "signature", message: "We couldn't verify this payment. If money was taken, WhatsApp us your order number." }; }
+
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty("SHEET_ID"));
+    const sh = ss.getSheetByName(TAB_TITLES.quote), rowN = findRow_(sh, 2, ref);
+    if (!rowN) return { ok: false, error: "notfound", message: "Order not found." };
+    const v = sh.getRange(rowN, 1, 1, TABS.quote.length).getValues()[0];
+    if (digits(v[4]).slice(-10) !== phone) return { ok: false, error: "notfound", message: "Order not found." };
+    let pay = {}; try { pay = JSON.parse(String(v[28] || "{}")); } catch (e) { pay = {}; }
+    if (pay.order !== oid) return { ok: false, error: "order", message: "This payment doesn't belong to this order." };
+    if (pay.status === "paid") return { ok: true, ref: ref, already: true };
+
+    let p = rzp_("get", "/payments/" + encodeURIComponent(pid));
+    if (p.ok && p.body.status === "authorized") p = rzp_("post", "/payments/" + encodeURIComponent(pid) + "/capture", { amount: p.body.amount, currency: "INR" });
+    if (p.ok && Math.round(Number(p.body.amount)) !== Math.round(Number(pay.amount) * 100)) { logProblem_("Payment amount mismatch for " + ref, p.body.amount + " vs " + pay.amount); return { ok: false, error: "amount", message: "The amount paid doesn't match this order. WhatsApp us your order number and we'll sort it out." }; }
+    if (!p.ok || p.body.status !== "captured" || p.body.order_id !== oid) { logProblem_("Payment not captured for " + ref, JSON.stringify(p.body).slice(0, 400)); return { ok: false, error: "capture", message: "Your payment is still processing. We'll confirm it on WhatsApp shortly." }; }
+
+    const paid = Math.round(p.body.amount) / 100, method = String(p.body.method || "online");
+    let amounts = {}; try { amounts = JSON.parse(String(v[25] || "{}")); } catch (e) { amounts = {}; }
+    const due = Math.max(0, (Number(amounts.total) || paid) - paid);
+    const now = new Date(), when = Utilities.formatDate(now, "Asia/Kolkata", "dd MMM yyyy, HH:mm");
+    const by = new Date(now.getTime() + SHOP.deliveryDays * 86400000);
+    sh.getRange(rowN, 3).setValue("Confirmed");
+    sh.getRange(rowN, 16).setValue("Payment of ₹" + paid + " received" + (due ? " (₹" + due + " to pay before dispatch)" : "") + ". Thank you! We'll start printing your order soon.");
+    sh.getRange(rowN, 19).setValue(Utilities.formatDate(by, "Asia/Kolkata", "d MMM yyyy"));
+    sh.getRange(rowN, 22, 1, 3).setValues([["Website", when, "Paid online ₹" + paid + " (" + method + ")"]]);
+    sh.getRange(rowN, 29).setValue(JSON.stringify(Object.assign(pay, { status: "paid", paid: paid, id: pid, method: method, at: when })));
+
+    const ps = ss.getSheetByName(ADMIN_TAB_TITLES.payments);
+    ps.appendRow([shortId_("P"), Utilities.formatDate(now, "Asia/Kolkata", "yyyy-MM-dd"), paid, ref, cell(String(v[3])), digits(v[4]).slice(-10),
+      due ? "Advance" : "Full payment", "Razorpay · " + method, "Online checkout · " + pid, "website", stamp_(), ""]);
+    ps.getRange(ps.getLastRow(), 2).setNumberFormat("dd MMM yyyy");
+
+    if (pay.coupon) { const cp = couponFor_(ss, pay.coupon); if (cp && cp.row) { const cs = ss.getSheetByName(ADMIN_TAB_TITLES.coupons);
+      if (cp.c && cp.c.uses !== null) cs.getRange(cp.row, 7).setValue(Math.max(0, cp.c.uses - 1));
+      cs.getRange(cp.row, 10).setValue((Number(cs.getRange(cp.row, 10).getValue()) || 0) + 1); } }
+    let items = []; try { items = JSON.parse(String(v[24] || "[]")); } catch (e) { items = []; }
+    items.forEach((l) => countProductOrder_(String(l.id)));
+    shopOrderEmails_(ss, { ref: ref, name: String(v[3]), phone: String(v[4]), email: String(v[27] || ""), items: items, amounts: amounts, paid: paid, due: due,
+      method: method, address: String(v[26] || ""), expected: Utilities.formatDate(by, "Asia/Kolkata", "EEE d MMM yyyy"), base: siteBase_(b) });
+    return { ok: true, ref: ref, paid: paid, due: due };
+  } finally { lock.releaseLock(); }
+}
+
+// one email to us, one to the customer (if they gave an email)
+function shopOrderEmails_(ss, o) {
+  const rupee = (n) => "₹" + Math.round(n).toLocaleString("en-IN");
+  const lines = o.items.map((l) => "• " + l.title + [l.option, l.size && "Head " + l.size, l.colour, l.text && (l.textLabel || "Name") + ": " + l.text].filter(Boolean).map((x) => " · " + x).join("") +
+    " × " + l.qty + " = " + rupee(l.total) + (l.note ? "\n  Note: " + l.note : "")).join("\n");
+  const a = o.amounts || {}, money = ["Subtotal: " + rupee(a.subtotal || 0), a.coupon ? "Coupon " + a.coupon.code + ": −" + rupee(a.coupon.off) : "", a.shipping ? "Shipping: " + rupee(a.shipping) : "",
+    a.packaging ? "Packaging: " + rupee(a.packaging) : "", "Total: " + rupee(a.total || o.paid), "Paid now: " + rupee(o.paid) + " (" + o.method + ")", o.due ? "To pay before dispatch: " + rupee(o.due) : ""].filter(Boolean).join("\n");
+  try {
+    if (SETTINGS.notifyEmail) MailApp.sendEmail(SETTINGS.notifyEmail, "🛒 New paid order " + o.ref + " · " + rupee(o.paid),
+      "New website order, paid online.\n\nOrder: " + o.ref + "\nCustomer: " + o.name + " · " + o.phone + (o.email ? " · " + o.email : "") + "\n\n" + lines + "\n\n" + money + "\n\nDeliver to:\n" + o.address + "\n\nExpected by: " + o.expected + "\nSheet: " + ss.getUrl());
+  } catch (e) { logProblem_("Order email to us failed for " + o.ref, e); }
+  if (!o.email) return;
+  try {
+    const track = o.base + "track.html?ref=" + encodeURIComponent(o.ref);
+    const esc = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
+    const first = esc(o.name.split(/\s+/)[0] || "there");
+    const rows = o.items.map((l) => `<tr><td style="padding:10px 0;border-bottom:1px dashed #d9d3c6"><b>${esc(l.title)}</b><br><span style="color:#6d6a63;font-size:13px">${esc([l.option, l.size && "Head " + l.size, l.colour, l.text && (l.textLabel || "Name") + ": " + l.text].filter(Boolean).join(" · "))}${l.note ? "<br>Note: " + esc(l.note) : ""}</span></td><td style="padding:10px 0;border-bottom:1px dashed #d9d3c6;text-align:right;white-space:nowrap">× ${l.qty}<br><b>${rupee(l.total)}</b></td></tr>`).join("");
+    const html = `<div style="background:#F4F1EA;padding:24px 12px;font:15px/1.5 Arial,sans-serif;color:#141414"><div style="max-width:560px;margin:0 auto;background:#fffdf8;border:1px solid #d9d3c6;border-radius:18px;padding:28px">
+      <p style="margin:0 0 4px;font:700 13px monospace;color:#c73f0c;letter-spacing:.1em">ORDER ${esc(o.ref)}</p>
+      <h1 style="margin:0 0 8px;font-size:26px">Thank you, ${first}! 🎉</h1>
+      <p style="margin:0 0 18px;color:#3a3a38">We've received your payment of <b>${rupee(o.paid)}</b>. Your order is confirmed and will be printed fresh for you in Ahmedabad. Expected by <b>${esc(o.expected)}</b>.</p>
+      <table style="width:100%;border-collapse:collapse">${rows}</table>
+      <p style="margin:16px 0 0;white-space:pre-line;color:#3a3a38">${esc(money)}</p>
+      <p style="margin:16px 0 0;white-space:pre-line;color:#3a3a38"><b>Delivering to</b>\n${esc(o.address)}</p>
+      <p style="margin:24px 0 0"><a href="${track}" style="display:inline-block;background:#FF5A1F;color:#fffdf8;text-decoration:none;font-weight:700;padding:14px 22px;border-radius:999px">Track your order</a></p>
+      <p style="margin:20px 0 0;font-size:13px;color:#6d6a63">Questions? WhatsApp us on +91 84870 72210 or reply to contact@makemeproto.com.<br>Damaged or doesn't fit? Tell us within 48 hours and we fix it free.</p>
+    </div></div>`;
+    MailApp.sendEmail({ to: o.email, subject: "Your MakeMeProto order " + o.ref + " is confirmed 🎉", body: "Thank you, " + o.name + "! Your order " + o.ref + " is confirmed.\n\n" + lines + "\n\n" + money + "\n\nTrack it: " + track, htmlBody: html });
+  } catch (e) { logProblem_("Order email to customer failed for " + o.ref, e); }
+}
