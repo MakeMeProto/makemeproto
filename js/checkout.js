@@ -63,7 +63,7 @@
           <form id="coForm" novalidate>
             <div class="hp" aria-hidden="true"><label>Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
             <section class="cocard">
-              <h2 class="cocard__h"><span class="cocard__n mono">1</span>${T("Contact", "Contact details")}</h2>
+              <h2 class="cocard__h"><span class="cocard__n hand" aria-hidden="true">1</span>${T("Contact", "Contact details")}<span class="cocard__hint hand" aria-hidden="true">${T("taaki WhatsApp kar sakein 📱", "so we can WhatsApp you 📱")}</span></h2>
               <div class="field-row">
                 <label class="field"><span>${T("Poora naam", "Full name")}</span><input type="text" data-f="name" autocomplete="name" maxlength="80" required value="${esc(f.name)}"></label>
                 <label class="field"><span>${T("Mobile (WhatsApp)", "Mobile (WhatsApp)")}</span><input type="tel" data-f="phone" autocomplete="tel" inputmode="tel" maxlength="16" placeholder="98765 43210" required value="${esc(f.phone)}"></label>
@@ -71,7 +71,7 @@
               <label class="field"><span>Email <em>${T("receipt ke liye, optional", "for your receipt, optional")}</em></span><input type="email" data-f="email" autocomplete="email" inputmode="email" maxlength="120" placeholder="you@example.com" value="${esc(f.email)}"></label>
             </section>
             <section class="cocard">
-              <h2 class="cocard__h"><span class="cocard__n mono">2</span>${T("Delivery address", "Delivery address")}</h2>
+              <h2 class="cocard__h"><span class="cocard__n hand" aria-hidden="true">2</span>${T("Delivery address", "Delivery address")}<span class="cocard__hint hand" aria-hidden="true">${T("kahan bhejna hai? 📦", "where is it headed? 📦")}</span></h2>
               <div class="field-row">
                 <label class="field"><span>Pincode <em id="pinNote"></em></span><input type="text" data-f="pincode" id="coPin" autocomplete="postal-code" inputmode="numeric" maxlength="6" pattern="[1-9][0-9]{5}" required value="${esc(f.pincode)}" placeholder="380058"></label>
                 <label class="field"><span>${T("Shehar", "City")}</span><input type="text" data-f="city" id="coCity" autocomplete="address-level2" maxlength="60" required value="${esc(f.city)}"></label>
@@ -82,10 +82,10 @@
               <label class="field"><span>Landmark <em>optional</em></span><input type="text" data-f="landmark" maxlength="80" value="${esc(f.landmark)}" placeholder="${T("Jaise: Iscon mandir ke paas", "e.g. near Iscon temple")}"></label>
             </section>
             <section class="cocard">
-              <h2 class="cocard__h"><span class="cocard__n mono">3</span>${T("Kitna abhi pay karna hai?", "How much to pay now?")}</h2>
+              <h2 class="cocard__h"><span class="cocard__n hand" aria-hidden="true">3</span>${T("Kitna abhi pay karna hai?", "How much to pay now?")}<span class="cocard__hint hand" aria-hidden="true">${T("aapki marzi 😉", "your call 😉")}</span></h2>
               <div class="copay" role="radiogroup">
-                <label class="copay__opt"><input type="radio" name="pay" value="full"${pay === "full" ? " checked" : ""}><span class="copay__box"><b>${T("Poora payment", "Pay in full")} · ${inr(full)}</b><small>${T("Ek baar pay karo, tension khatam", "One payment and you're done")}</small></span></label>
-                <label class="copay__opt"><input type="radio" name="pay" value="advance"${pay === "advance" ? " checked" : ""}><span class="copay__box"><b>${q.advancePct || 50}% ${T("advance", "advance")} · ${inr(adv)}</b><small>${T(`Baaki ${inr(rest)} dispatch se pehle`, `The other ${inr(rest)} before dispatch`)}</small></span></label>
+                <label class="copay__opt"><input type="radio" name="pay" value="full"${pay === "full" ? " checked" : ""}><span class="copay__box"><i class="copay__tick hand" aria-hidden="true">✓ ${T("chuna", "picked")}</i><b>${T("Poora payment", "Pay in full")} · ${inr(full)}</b><small>${T("Ek baar pay karo, tension khatam", "One payment and you're done")}</small></span></label>
+                <label class="copay__opt"><input type="radio" name="pay" value="advance"${pay === "advance" ? " checked" : ""}><span class="copay__box"><i class="copay__tick hand" aria-hidden="true">✓ ${T("chuna", "picked")}</i><b>${q.advancePct || 50}% ${T("advance", "advance")} · ${inr(adv)}</b><small>${T(`Baaki ${inr(rest)} dispatch se pehle`, `The other ${inr(rest)} before dispatch`)}</small></span></label>
               </div>
               <label class="coagree"><input type="checkbox" data-f="agree"${f.agree ? " checked" : ""}><span>${T("Mujhe pata hai har piece order pe banta hai, aur", "I understand every piece is made to order, and I accept the")} <a href="refund.html" target="_blank" rel="noopener">${T("refund & cancellation policy", "refund & cancellation policy")}</a>${T(" manzoor hai.", ".")}</span></label>
               <p class="pdp__hint" id="coHint" aria-live="polite"></p>
@@ -95,10 +95,13 @@
           </form>
         </div>
         <aside class="csum" aria-label="${T("Order summary", "Order summary")}">
+          <div class="receipt">
+          <p class="receipt__kicker mono"><span aria-hidden="true">🧾</span> ${T("MakeMeProto · aapki receipt", "MakeMeProto · your receipt")}</p>
           <div class="csum__head"><h2 class="csum__title">${T("Order summary", "Order summary")}</h2><a href="cart.html" class="cline__remove">${T("Badlo", "Edit cart")}</a></div>
           <ul class="coitems">${lines.map(itemRow).join("")}</ul>
           ${api.couponHtml(quote.failed ? null : quote, couponMsg)}
           ${api.breakdownHtml(q)}
+          </div>
           <ul class="csum__trust">
             <li><b>📦</b>${T("~10 din mein delivery, poore India mein", "Delivered across India in about 10 days")}</li>
             <li><b>🛟</b>${T("Damage ya fit issue? 48 ghante mein batao, free fix", "Damaged or doesn't fit? Tell us within 48 hours, fixed free")}</li>
@@ -244,26 +247,37 @@
         return;
       }
       const s = r.shop, a = s.amounts || {}, first = r.firstName || "";
+      const paid = s.payment === "paid";
+      const confetti = Array.from({ length: 22 }, (_, i) => `<i style="--x:${(i * 47 + 3) % 100}%;--d:${(i % 7) * .14}s;--c:${["var(--accent)", "#1FBF8F", "#ffd84d", "#5b8cff", "var(--ink)"][i % 5]};--r:${(i * 61) % 360}deg"></i>`).join("");
       box.innerHTML = `${steps(4)}
       <div class="okhero">
+        ${paid ? `<div class="okconfetti" aria-hidden="true">${confetti}</div>` : ""}
         <div class="okhero__tick" aria-hidden="true"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24"/><path d="M15 27l7 7 15-16"/></svg></div>
-        <h1>${s.payment === "paid" ? T(`${first ? first + ", aapka" : "Aapka"} order ho gaya!`, `${first ? "Thank you, " + first + "! " : ""}Your order is placed.`) : T("Order mil gaya, payment check ho raha hai", "Order received, confirming payment")}</h1>
-        <p class="okhero__ref mono">${T("Order number", "Order number")} <b>${esc(r.ref)}</b></p>
+        <p class="okhero__yay hand">${paid ? `Yay${first ? ", " + esc(first) : ""}! 🎉` : "⏳"}</p>
+        <h1 class="okhero__title">${paid ? T(`Aapka order <span class="squiggle">ho gaya</span>.`, `Your order is <span class="squiggle">placed</span>.`) : T(`Order mil gaya, <span class="squiggle">payment</span> check ho raha hai`, `Order received, <span class="squiggle">confirming</span> payment`)}</h1>
+        <p class="okhero__ref"><span class="mono">${T("Order number", "Order number")}</span><b class="mono">${esc(r.ref)}</b></p>
         <p class="okhero__sub">${s.paid ? `${T("Paid", "Paid")} <b>${inr(s.paid)}</b>${s.method ? ` · ${esc(s.method.toUpperCase())}` : ""}` : ""}${s.due ? ` · ${T("Dispatch se pehle", "Before dispatch")} <b>${inr(s.due)}</b>` : ""}${r.expected ? ` · ${T("Pahunchega", "Expected by")} <b>${esc(r.expected)}</b>` : ""}</p>
       </div>
       <div class="cpage okpage">
+        <div class="okpage__main">
         <div class="cpage__list">
           <h2 class="okpage__h">${T("Aapka order", "Your order")}</h2>
           <ul class="coitems">${(s.items || []).map(itemRow).join("")}</ul>
-          <div class="oknext">
-            <h3>${T("Ab aage kya?", "What happens next")}</h3>
-            <ol><li><b>✅ ${T("Confirm", "Confirmed")}</b>${T("Payment mil gaya, order print queue mein.", "Payment received, your order joins the print queue.")}</li>
-              <li><b>🖨️ ${T("Print", "Printing")}</b>${T("Fresh print aur hand finish. Hum WhatsApp pe photo bhejenge.", "Printed fresh and hand-finished. We send you photos on WhatsApp.")}</li>
-              <li><b>🚚 ${T("Dispatch", "Shipped")}</b>${T("Courier tracking number Track order pe dikhega.", "The courier tracking number shows on Track order.")}</li>
-              <li><b>🎉 ${T("Delivery", "Delivered")}</b>${T("~10 din mein aapke ghar. Unboxing video bana lena!", "At your door in about 10 days. Record a quick unboxing video!")}</li></ol>
-          </div>
+          <p class="oksign hand">${T("Do makers ko support karne ke liye thank you 🧡", "Thanks for backing two makers 🧡")}</p>
+        </div>
+        <div class="oknext">
+          <h2 class="oknext__h">${T("Ab aage kya?", "What happens next")}<span class="cocard__hint hand" aria-hidden="true">${T("har step pe WhatsApp update 📲", "WhatsApp updates at every step 📲")}</span></h2>
+          <ol class="oknotes">
+            <li class="oknote is-now" style="--n:#fff1a8;--tilt:-2deg"><i class="oknote__here hand" aria-hidden="true">${T("aap yahan ho!", "you're here!")}</i><span aria-hidden="true">✅</span><b class="hand">${T("Confirm", "Confirmed")}</b>${T("Payment mil gaya, order print queue mein.", "Payment received, your order joins the print queue.")}</li>
+            <li class="oknote" style="--n:#ffd9c7;--tilt:1.5deg"><span aria-hidden="true">🖨️</span><b class="hand">${T("Print", "Printing")}</b>${T("Fresh print aur hand finish. Hum WhatsApp pe photo bhejenge.", "Printed fresh and hand-finished. We send you photos on WhatsApp.")}</li>
+            <li class="oknote" style="--n:#d7f3e6;--tilt:-1deg"><span aria-hidden="true">🚚</span><b class="hand">${T("Dispatch", "Shipped")}</b>${T("Courier tracking number Track order pe dikhega.", "The courier tracking number shows on Track order.")}</li>
+            <li class="oknote" style="--n:#e3e9ff;--tilt:2deg"><span aria-hidden="true">🎉</span><b class="hand">${T("Delivery", "Delivered")}</b>${T("~10 din mein aapke ghar. Unboxing video bana lena!", "At your door in about 10 days. Record a quick unboxing video!")}</li>
+          </ol>
+        </div>
         </div>
         <aside class="csum">
+          <div class="receipt">
+          <p class="receipt__kicker mono"><span aria-hidden="true">🧾</span> ${T("Payment receipt", "Payment receipt")}</p>
           <h2 class="csum__title">${T("Payment", "Payment")}</h2>
           <div class="cbreak">
             <p class="csum__row"><span>${T("Subtotal", "Subtotal")}</span><span>${inr(a.subtotal || 0)}</span></p>
@@ -275,11 +289,13 @@
             ${s.due ? `<p class="csum__row"><span><b>${T("Dispatch se pehle", "Due before dispatch")}</b></span><b>${inr(s.due)}</b></p>` : ""}
           </div>
           ${s.address ? `<div class="okaddr"><h3>${T("Delivery address", "Delivering to")}</h3><p>${esc(s.address).replace(/\n/g, "<br>")}</p></div>` : ""}
+          </div>
           <a href="track.html?ref=${encodeURIComponent(r.ref)}" class="btn btn--accent btn--block">🔍 ${T("Order track karo", "Track order")}</a>
           <a href="shop.html" class="btn btn--ghost btn--block">${T("Aur shopping karo", "Continue shopping")}</a>
           <p class="csum__secure">${T("Confirmation email bhi aa gaya hoga. Sawaal? WhatsApp", "A confirmation email is on its way. Questions? WhatsApp")} <a href="${waLink(waFormat("Order " + r.ref, [["Reference", r.ref]], "Hi! I have a question about my order."))}" target="_blank" rel="noopener">${CONFIG.phoneText}</a></p>
         </aside>
       </div>`;
+      setTimeout(() => $(".okhero", box)?.classList.add("is-in"), 80);
       if (s.payment === "paid") setTimeout(() => window.mmpGuide?.cheer?.(), 600);
     }
     if (!/^Q-\d{4}-[A-Z0-9]{3}$/.test(ref)) { location.replace("shop.html"); return; }

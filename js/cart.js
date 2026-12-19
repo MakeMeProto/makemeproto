@@ -103,12 +103,12 @@
 
   function line(x, big) {
     const price = x.gone ? `<span class="cline__gone">${T("Ab shop mein nahi", "No longer in the shop")}</span>` : `<b class="cline__price">${inr(x.price * x.qty)}</b>${x.qty > 1 ? `<small class="cline__each mono">${inr(x.price)} ${T("har ek", "each")}</small>` : ""}`;
-    return `<li class="cline${big ? " cline--big" : ""}${x.gone ? " is-gone" : ""}">
+    return `<li style="--tilt:${[-3, 2, -1.5, 3][Math.abs(api.items().findIndex((y) => y.key === x.key)) % 4]}deg" class="cline${big ? " cline--big" : ""}${x.gone ? " is-gone" : ""}">
       <a class="cline__media" href="${productUrl(x)}" tabindex="-1" aria-hidden="true">${thumb(x, "cline__img")}</a>
       <div class="cline__info">
         <a class="cline__title" href="${productUrl(x)}">${esc(x.title)}</a>
         ${details(x) ? `<p class="cline__opts">${details(x)}</p>` : ""}
-        ${x.note ? `<p class="cline__note">✏️ ${esc(x.note)}</p>` : ""}
+        ${x.note ? `<p class="cline__note"><span class="cline__notehead mono">${T("Aapki note", "Your note")}</span>${esc(x.note)}</p>` : ""}
         ${x.was && !x.gone && x.was !== x.price ? `<p class="cline__changed">${T("Price update hua", "Price updated")}: <s>${inr(x.was)}</s> → ${inr(x.price)}</p>` : ""}
         <div class="cline__row">${x.gone ? "" : qtyBox(x)}${removeBtn(x, big)}</div>
       </div>
@@ -290,9 +290,11 @@
         <div class="cpage__list">
           <div class="cpage__listhead"><p class="mono">${n} ${n === 1 ? T("item", "item") : T("items", "items")}</p><button type="button" class="cline__remove" id="cpClear">${T("Cart khaali karo", "Empty cart")}</button></div>
           <ul class="clines clines--big">${items.map((x) => line(x, true)).join("")}</ul>
-          <a href="shop.html" class="handlink cpage__more">← ${T("Aur shopping karo", "Keep shopping")}</a>
+          <a href="shop.html" class="handlink cpage__more"><svg viewBox="0 0 28 18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M2 9h22m0 0-7-6m7 6-7 6"/></svg>${T("Aur shopping karo", "Keep shopping")}</a>
         </div>
         <aside class="csum" aria-label="${T("Price details", "Price details")}">
+          <div class="receipt">
+          <p class="receipt__kicker mono"><span aria-hidden="true">🧾</span> ${T("MakeMeProto · aapki receipt", "MakeMeProto · your receipt")}</p>
           <h2 class="csum__title">${T("Price details", "Price details")}</h2>
           ${api.couponHtml(quote, couponMsg)}
           ${api.breakdownHtml(q)}
@@ -300,6 +302,7 @@
           ${online ? `<a href="checkout.html" class="btn btn--accent btn--block csum__go">${T("Order karo", "Place order")} →</a>
             <p class="csum__secure">🔒 ${T("Razorpay se safe payment: UPI, card, netbanking", "Secure payment by Razorpay: UPI, cards, netbanking")}${quote.testMode ? ` · <b>${T("TEST mode", "TEST mode")}</b>` : ""}</p>`
             : quote ? `<p class="csum__soon">💳 ${T("Online payment jaldi aa raha hai. Abhi WhatsApp pe order karo.", "Online payment is coming soon. For now, order on WhatsApp.")}</p>` : ""}
+          </div>
           <details class="csum__wa" id="cpWaBox"${(waOpen === null ? !online : waOpen) ? " open" : ""}>
             <summary>${online ? T("Ya WhatsApp pe order karo", "Or order on WhatsApp") : T("WhatsApp pe order karo: pehle baat, phir payment", "Order on WhatsApp: chat first, pay after we confirm")}</summary>
             <form id="cpWa" novalidate>
