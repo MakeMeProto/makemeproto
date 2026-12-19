@@ -229,10 +229,30 @@
     let p = null, sel = {}, img = 0, shown = false, barIo = null;
 
     function choose() {
-      sel = { option: (p.options || [])[0] || null, material: (p.materials || [])[0] || "", colour: (p.colours || [])[0] || null, qty: 1, text: "" };
+      sel = { option: (p.options || [])[0] || null, material: (p.materials || [])[0] || "", colour: (p.colours || [])[0] || null, qty: 1, text: "", head: "", headCm: "", note: "" };
     }
     const unit = () => p.price + (sel.option ? sel.option.add || 0 : 0);
     const total = () => unit() * sel.qty;
+
+    // masks, helmets and other things worn on the head need a head size
+    const wearable = (x) => /\b(mask|helmet|cowl|headgear|crown)\b/i.test([x.title, x.category, ...(x.tags || [])].join(" "));
+    const SIZES = CONFIG.headSizes || [];
+    function headPicker() {
+      const custom = sel.head === "custom";
+      return `<div class="ogroup headsize" id="pdpHead">
+        <div class="headsize__top"><p class="ogroup__label">${T("Head size chuno", "Choose your head size")}${sel.head && !custom ? `: <b>${esc(SIZES.find((h) => h.k === sel.head)?.cm || "")}</b>` : ""}</p>
+          <button type="button" class="headsize__how" id="pdpHow" aria-expanded="false" aria-controls="pdpHowBox">📏 ${T("Kaise naapein?", "How to measure")}</button></div>
+        <div class="ogroup__chips" role="radiogroup" aria-label="${T("Head size", "Head size")}">${SIZES.map((h) => `<button type="button" class="ochip headsize__chip${sel.head === h.k ? " is-on" : ""}" data-head="${esc(h.k)}" role="radio" aria-checked="${sel.head === h.k}"><b>${esc(h.k)}</b><small>${esc(h.cm)}</small></button>`).join("")}
+          <button type="button" class="ochip headsize__chip${custom ? " is-on" : ""}" data-head="custom" role="radio" aria-checked="${custom}"><b>${T("Apna size", "Custom")}</b><small>${T("cm mein", "in cm")}</small></button></div>
+        ${custom ? `<label class="field headsize__cm"><span>${T("Head ka gher (cm)", "Head circumference (cm)")}</span><input type="number" id="pdpHeadCm" inputmode="decimal" min="40" max="75" step="0.5" value="${esc(sel.headCm)}" placeholder="57"></label>` : ""}
+        <div class="headsize__box" id="pdpHowBox" hidden>
+          <svg viewBox="0 0 120 90" aria-hidden="true"><ellipse cx="60" cy="50" rx="34" ry="36" class="hs-head"/><path d="M24 44c10 8 62 8 72 0" class="hs-tape"/><path d="M96 44l8-4M96 44l8 4" class="hs-tape"/><text x="60" y="84" class="hs-txt">cm</text></svg>
+          <ol><li>${T("Soft measuring tape (darzi wala) lo.", "Take a soft measuring tape (the tailor kind).")}</li><li>${T("Bhauon (eyebrows) ke thoda upar aur kaan ke upar se, sir ke chaaron taraf lapeto.", "Wrap it around your head, just above the eyebrows and ears, at the widest part.")}</li><li>${T("Tape tight nahi, bas araam se. Jo cm aaye woh chuno.", "Snug, not tight. Pick the size that matches the cm.")}</li></ol>
+          <p>${T("Do size ke beech ho? Bada wala lo. Print se pehle hum WhatsApp pe fit confirm karenge.", "Between two sizes? Pick the bigger one. We confirm the fit with you on WhatsApp before printing.")}</p>
+        </div>
+      </div>`;
+    }
+    const headLabel = () => sel.head === "custom" ? (sel.headCm ? `${sel.headCm} cm` : "") : (() => { const h = SIZES.find((x) => x.k === sel.head); return h ? `${h.k} (${h.cm})` : ""; })();
 
     function seo() {
       document.title = `${p.title} | MakeMeProto Shop`;
@@ -271,6 +291,7 @@
             ${imgs.length ? `<img id="pdpImg" src="${esc(imgs[img] || imgs[0])}" alt="${esc(p.title)}">` : `<span class="pmedia pmedia--none pdp__none"><span class="pmedia__emoji" aria-hidden="true">${icon(p.category)}</span></span>`}
             ${imgs.length > 1 ? `<button type="button" class="pdp__nav pdp__nav--prev" data-step="-1" aria-label="${T("Pichli photo", "Previous photo")}">‹</button><button type="button" class="pdp__nav pdp__nav--next" data-step="1" aria-label="${T("Agli photo", "Next photo")}">›</button>` : ""}
             ${p.featured ? `<span class="pcard__sticker pcard__sticker--big hand">${T("Sabka favourite ⭐", "Crowd favourite ⭐")}</span>` : ""}
+            ${heart(p, "wish--photo")}
           </div>
           ${imgs.length > 1 ? `<div class="pdp__thumbs" role="group" aria-label="${T("Photos", "Photos")}">${(p.thumbs || imgs).map((t, i) => `<button type="button" class="pdp__thumb${i === img ? " is-on" : ""}" data-img="${i}" aria-label="${T("Photo", "Photo")} ${i + 1}"><img src="${esc(t)}" alt="" loading="lazy"></button>`).join("")}</div>` : ""}
         </div>
@@ -288,6 +309,11 @@
             ${(p.materials || []).length > 1 ? `<div class="ogroup"><p class="ogroup__label">${T("Material chuno", "Choose a material")}</p><div class="ogroup__chips">${chips(p.materials, sel.material, "mat")}</div></div>` : ""}
             ${(p.colours || []).length ? `<div class="ogroup"><p class="ogroup__label">${T("Rang", "Colour")}: <b>${esc(sel.colour ? sel.colour.name : "")}</b></p><div class="ogroup__swatches">${p.colours.map((c, i) => `<button type="button" class="oswatch${sel.colour === c ? " is-on" : ""}" data-col="${i}" aria-pressed="${sel.colour === c}" title="${esc(c.name)}"><i class="cdot" style="--c:${esc(c.hex || "#8E8E8E")}"></i><span class="sr-only">${esc(c.name)}</span></button>`).join("")}</div></div>` : ""}
             ${p.personalise ? `<label class="field ogroup"><span>✏️ ${esc(p.personalise)}</span><input type="text" id="pdpText" maxlength="40" value="${esc(sel.text)}" placeholder="${T("Jaise: Aarav", "e.g. Aarav")}"></label>` : ""}
+            ${wearable(p) ? headPicker() : ""}
+            <details class="pdp__note"${sel.note ? " open" : ""}>
+              <summary>✏️ ${T("Custom request? Note likho", "Custom request? Add a note")} <small>${T("optional", "optional")}</small></summary>
+              <label class="field"><span class="sr-only">${T("Humare liye note", "Note for us")}</span><textarea id="pdpNote" maxlength="300" rows="3" placeholder="${T("Jaise: thoda matte finish, strap patli, eyes pe black mesh…", "e.g. matte finish, thinner straps, black mesh on the eyes…")}">${esc(sel.note)}</textarea><small class="pdp__count mono"><span id="pdpNoteN">${sel.note.length}</span>/300</small></label>
+            </details>
             <div class="ogroup ogroup--row">
               <p class="ogroup__label">${T("Kitne chahiye?", "Quantity")}</p>
               <div class="qty"><button type="button" data-qty="-1" aria-label="${T("Kam", "Less")}">−</button><output id="pdpQty">${sel.qty}</output><button type="button" data-qty="1" aria-label="${T("Zyada", "More")}">+</button></div>
@@ -299,7 +325,6 @@
                   <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 8h14l-1.2 11.1a2 2 0 0 1-2 1.9H8.2a2 2 0 0 1-2-1.9L5 8Z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/></svg>
                   ${T("Cart mein daalo", "Add to cart")}
                 </button>
-                ${heart(p, "wish--pdp")}
               </div>
               <button type="button" class="btn btn--ink btn--block pdp__now" id="pdpNow">${T("Abhi kharido", "Buy now")} →</button>
               <p class="pdp__hint" id="pdpHint" aria-live="polite"></p>
@@ -373,6 +398,10 @@
       f.querySelectorAll("[data-col]").forEach((b) => b.addEventListener("click", () => { sel.colour = p.colours[+b.dataset.col]; rerender(); }));
       f.querySelectorAll("[data-qty]").forEach((b) => b.addEventListener("click", () => { sel.qty = Math.min(99, Math.max(1, sel.qty + +b.dataset.qty)); refreshTotals(); }));
       $("#pdpText")?.addEventListener("input", (e) => { sel.text = e.target.value; });
+      f.querySelectorAll("[data-head]").forEach((b) => b.addEventListener("click", () => { sel.head = b.dataset.head; rerender(); if (sel.head === "custom") $("#pdpHeadCm")?.focus(); }));
+      $("#pdpHeadCm")?.addEventListener("input", (e) => { sel.headCm = e.target.value; });
+      $("#pdpHow")?.addEventListener("click", (e) => { const box = $("#pdpHowBox"), open = box.hidden; box.hidden = !open; e.currentTarget.setAttribute("aria-expanded", open); });
+      $("#pdpNote")?.addEventListener("input", (e) => { sel.note = e.target.value; $("#pdpNoteN").textContent = e.target.value.length; });
       // swipe between photos on phones
       const main = $(".pdp__main", box);
       let x0 = null;
@@ -396,13 +425,20 @@
         hint.textContent = T(`Pehle "${p.personalise}" likho.`, `Please fill in "${p.personalise}" first.`); hint.classList.add("is-error");
         $("#pdpText").scrollIntoView({ behavior: "smooth", block: "center" }); $("#pdpText").focus({ preventScroll: true }); return;
       }
+      if (wearable(p) && SIZES.length) {
+        const cm = Number(sel.headCm);
+        if (!sel.head || (sel.head === "custom" && !(cm >= 40 && cm <= 75))) {
+          hint.textContent = sel.head === "custom" ? T("Head size cm mein daalo (40 se 75).", "Please enter your head size in cm (40 to 75).") : T("Pehle head size chuno.", "Please choose your head size first.");
+          hint.classList.add("is-error"); $("#pdpHead").scrollIntoView({ behavior: "smooth", block: "center" }); $("#pdpHead").classList.remove("shake"); void $("#pdpHead").offsetWidth; $("#pdpHead").classList.add("shake"); return;
+        }
+      }
       if (!window.mmpCart) return;
       mmpCart.add({ id: p.id, slug: p.slug || "", title: p.title, category: p.category, thumb: (p.thumbs || p.images || [])[0] || "", price: unit(),
         option: sel.option ? sel.option.name : "", material: (p.materials || []).length > 1 ? sel.material : "", colour: sel.colour ? sel.colour.name : "", hex: sel.colour ? sel.colour.hex || "" : "",
-        text, textLabel: p.personalise || "", qty: sel.qty });
-      if (buyNow) { location.href = "cart.html"; return; }
+        text, textLabel: p.personalise || "", size: wearable(p) ? headLabel() : "", note: (sel.note || "").trim().slice(0, 300), qty: sel.qty });
+      if (buyNow) { location.href = "checkout.html"; return; }
       mmpCart.openDrawer();
-      sel.qty = 1; refreshTotals();
+      sel.qty = 1; sel.note = ""; refreshTotals(); rerender();
     }
 
     async function order(e) {
@@ -417,7 +453,7 @@
 
       const link = location.href.split("#")[0];
       const rows = [["Product", p.title], ["Code", p.id], ["Option", sel.option ? sel.option.name : null], ["Material", sel.material || null], ["Colour", sel.colour ? sel.colour.name : null],
-        [p.personalise || "Personalise", text || null], ["Quantity", sel.qty], ["Price", `${inr(unit())} × ${sel.qty} = ${inr(total())}`], ["Name", name]];
+        [p.personalise || "Personalise", text || null], ["Head size", wearable(p) ? headLabel() || null : null], ["Note", (sel.note || "").trim() || null], ["Quantity", sel.qty], ["Price", `${inr(unit())} × ${sel.qty} = ${inr(total())}`], ["Name", name]];
       const message = (ref) => waFormat("Shop order 🛍️", ref ? [["Ref", ref], ...rows] : rows, link);
       // open the WhatsApp tab now (inside the click, so it isn't blocked), fill it in once the order is saved
       const win = window.open("", "_blank");

@@ -13,7 +13,7 @@
   const esc = (v) => escHtml(v);
   const read = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? d : v; } catch (e) { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private mode: lives for this page only */ } dispatchEvent(new Event("mmp:cart")); };
-  const keyOf = (x) => [x.id, x.option || "", x.material || "", x.colour || "", x.text || ""].join("|").toLowerCase();
+  const keyOf = (x) => [x.id, x.option || "", x.material || "", x.colour || "", x.text || "", x.size || "", x.note || ""].join("|").toLowerCase();
   const MAX_QTY = 99;
 
   const api = {
@@ -95,7 +95,7 @@
 
   /* ---------- shared bits ---------- */
   const productUrl = (x) => `product.html?id=${encodeURIComponent(x.id)}&n=${encodeURIComponent(x.slug || "")}`;
-  const details = (x) => [x.option, x.material, x.colour, x.text ? `${x.textLabel || T("Naam", "Name")}: “${x.text}”` : ""].filter(Boolean).map(esc).join(" · ");
+  const details = (x) => [x.option, x.size ? `${T("Head", "Head")} ${x.size}` : "", x.material, x.colour, x.text ? `${x.textLabel || T("Naam", "Name")}: “${x.text}”` : ""].filter(Boolean).map(esc).join(" · ");
   const thumb = (x, cls) => x.thumb ? `<img class="${cls}" src="${esc(x.thumb)}" alt="" loading="lazy" decoding="async">` : `<span class="${cls} ${cls}--none" aria-hidden="true">🛍️</span>`;
   const qtyBox = (x) => `<div class="qty qty--sm"><button type="button" data-q="-1" data-key="${esc(x.key)}" aria-label="${T("Kam", "Less")}"${x.qty <= 1 ? " disabled" : ""}>−</button><output>${x.qty}</output><button type="button" data-q="1" data-key="${esc(x.key)}" aria-label="${T("Zyada", "More")}"${x.qty >= MAX_QTY ? " disabled" : ""}>+</button></div>`;
   const removeBtn = (x, label) => `<button type="button" class="cline__remove" data-remove="${esc(x.key)}">${label ? T("Hatao", "Remove") : `<span aria-hidden="true">✕</span><span class="sr-only">${T("Hatao", "Remove")} ${esc(x.title)}</span>`}</button>`;
@@ -108,6 +108,7 @@
       <div class="cline__info">
         <a class="cline__title" href="${productUrl(x)}">${esc(x.title)}</a>
         ${details(x) ? `<p class="cline__opts">${details(x)}</p>` : ""}
+        ${x.note ? `<p class="cline__note">✏️ ${esc(x.note)}</p>` : ""}
         ${x.was && !x.gone && x.was !== x.price ? `<p class="cline__changed">${T("Price update hua", "Price updated")}: <s>${inr(x.was)}</s> → ${inr(x.price)}</p>` : ""}
         <div class="cline__row">${x.gone ? "" : qtyBox(x)}${removeBtn(x, big)}</div>
       </div>
@@ -159,8 +160,8 @@
       <div class="cdrawer__foot">
         <p class="csum__row"><span>${T("Subtotal", "Subtotal")}</span><b>${inr(api.subtotal())}</b></p>
         <p class="csum__row csum__row--muted"><span>${T("Shipping", "Shipping")}</span><span>${shipNote()}</span></p>
-        <a href="cart.html" class="btn btn--accent btn--block">${T("Cart dekho aur order karo", "View cart & order")} →</a>
-        <button type="button" class="btn btn--ghost btn--block" data-close>${T("Aur shopping karo", "Keep shopping")}</button>
+        <a href="${CONFIG.checkout ? "checkout.html" : "cart.html"}" class="btn btn--accent btn--block">${CONFIG.checkout ? T("Checkout karo", "Checkout") : T("Cart dekho aur order karo", "View cart & order")} →</a>
+        ${CONFIG.checkout ? `<a href="cart.html" class="btn btn--ghost btn--block">${T("Cart dekho", "View cart")}</a>` : `<button type="button" class="btn btn--ghost btn--block" data-close>${T("Aur shopping karo", "Keep shopping")}</button>`}
       </div>` : `<div class="cempty cempty--small"><p class="cempty__emoji" aria-hidden="true">🛒</p><p class="cempty__title hand">${T("Cart khaali hai", "Your cart is empty")}</p><a href="shop.html" class="btn btn--accent">🛍️ ${T("Shop dekho", "Browse the shop")}</a></div>`}
     </div>`;
   }
@@ -202,18 +203,80 @@
       timeout: 3500, actions: on ? [{ label: T("Wishlist dekho", "View wishlist"), href: "wishlist.html", newTab: false }] : [] });
   });
 
+  /* ---------- prices from our server: discounts, coupon, shipping, packaging, total ---------- */
+  const COUPON = "mmp-coupon";
+  api.coupon = () => String(read(COUPON, "") || "");
+  api.setCoupon = (code) => save(COUPON, String(code || "").trim().toUpperCase());
+  const lineFor = (x) => ({ id: x.id, option: x.option || "", size: x.size || "", material: x.material || "", colour: x.colour || "", text: x.text || "", note: x.note || "", qty: x.qty });
+  api.lines = () => api.items().filter((x) => !x.gone).map(lineFor);
+  api.base = () => location.href.split(/[?#]/)[0].replace(/[^/]*$/, "");
+  api.quote = (coupon) => (CONFIG.forms && CONFIG.forms.endpoint)
+    ? postEntry({ form: "cart", items: api.lines(), coupon: coupon == null ? api.coupon() : coupon, base: api.base() }).then((q) => (q && q.ok ? q : null)).catch(() => null)
+    : Promise.resolve(null);
+  // the same numbers worked out here, for when the server can't be reached
+  api.localQuote = () => {
+    const live = api.items().filter((x) => !x.gone), subtotal = live.reduce((a, x) => a + x.price * x.qty, 0);
+    return { local: true, count: live.reduce((a, x) => a + x.qty, 0), mrp: subtotal, subtotal, saved: 0, coupon: null, shipping: null, packaging: null, total: subtotal, online: false };
+  };
+  const money = (n) => (n ? inr(n) : T("Free", "Free"));
+  api.breakdownHtml = (q) => `<div class="cbreak">
+      <p class="csum__row"><span>${T("Price", "Price")} (${q.count} ${q.count === 1 ? T("item", "item") : T("items", "items")})</span><span>${inr(q.mrp)}</span></p>
+      ${q.saved > 0 ? `<p class="csum__row csum__row--save"><span>${T("MRP pe discount", "Discount on MRP")}</span><span>−${inr(q.saved)}</span></p>` : ""}
+      ${q.coupon && q.coupon.ok ? `<p class="csum__row csum__row--save"><span>${T("Coupon", "Coupon")} <b class="mono">${esc(q.coupon.code)}</b></span><span>−${inr(q.coupon.off)}</span></p>` : ""}
+      <p class="csum__row"><span>${T("Shipping", "Shipping")}</span><span>${q.shipping == null ? T("Checkout pe", "At checkout") : money(q.shipping)}</span></p>
+      ${q.packaging ? `<p class="csum__row"><span>${T("Packaging", "Packaging")}</span><span>${inr(q.packaging)}</span></p>` : ""}
+      <p class="csum__row csum__row--total"><span>${T("Total", "Total amount")}</span><b>${inr(q.total)}</b></p>
+      ${q.saved + (q.coupon && q.coupon.ok ? q.coupon.off : 0) > 0 ? `<p class="csave">🎉 ${T("Is order pe aap bacha rahe ho", "You save")} <b>${inr(q.saved + (q.coupon && q.coupon.ok ? q.coupon.off : 0))}</b>${T("", " on this order")}</p>` : ""}
+    </div>`;
+  api.couponHtml = (q, msg) => {
+    const code = api.coupon(), on = q && q.coupon && q.coupon.ok;
+    return `<div class="ccoupon">
+      ${on ? `<div class="ccoupon__on"><span aria-hidden="true">🏷️</span><div><b class="mono">${esc(code)}</b><small>${esc(q.coupon.message)} · −${inr(q.coupon.off)}</small></div><button type="button" class="cline__remove" data-coupon-off>${T("Hatao", "Remove")}</button></div>`
+        : `<form class="ccoupon__form" data-coupon-form novalidate><label class="sr-only" for="couponIn">${T("Coupon code", "Coupon code")}</label>
+            <input id="couponIn" class="mono" type="text" maxlength="30" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="${T("Coupon code", "Coupon code")}" value="${esc(msg && msg.code || "")}">
+            <button type="submit" class="btn btn--ghost btn--sm">${T("Lagao", "Apply")}</button></form>`}
+      ${msg && msg.text ? `<p class="ccoupon__msg${msg.bad ? " is-error" : ""}">${esc(msg.text)}</p>` : ""}
+    </div>`;
+  };
+  // coupon apply / remove inside a box; done(msg) re-draws with the result
+  api.bindCoupon = (root, done) => {
+    root.addEventListener("submit", async (e) => {
+      const f = e.target.closest("[data-coupon-form]"); if (!f) return;
+      e.preventDefault();
+      const code = $("input", f).value.trim().toUpperCase();
+      if (!code) { done({ text: T("Coupon code daalo.", "Enter a coupon code."), bad: true }); return; }
+      const btn = $("button", f); btn.disabled = true; btn.textContent = "…";
+      const q = await api.quote(code);
+      if (!q) { done({ text: T("Abhi check nahi ho paya, dobara try karo.", "Couldn't check that right now. Please try again."), bad: true, code }); return; }
+      if (q.coupon && q.coupon.ok) { api.setCoupon(code); toast({ kind: "ok", icon: "🏷️", title: `${code} ${T("lag gaya", "applied")}`, text: `${q.coupon.message} · −${inr(q.coupon.off)}`, timeout: 4000 }); done(null, q); }
+      else done({ text: (q.coupon && q.coupon.message) || T("Ye coupon nahi chalega.", "That coupon can't be used."), bad: true, code });
+    });
+    root.addEventListener("click", (e) => { if (e.target.closest("[data-coupon-off]")) { api.setCoupon(""); done(null); } });
+  };
+
   /* =========================================================
      cart.html
      ========================================================= */
   function initCartPage() {
     const box = $("#cartPage");
     if (!box) return;
-    let name = "", phone = "";
+    let name = "", phone = "", quote = null, couponMsg = null, asked = 0, waOpen = null;   // null: the person hasn't opened or closed the WhatsApp box
     try { const me = read("mmp-me", null); if (me) { name = me.name || ""; phone = me.phone || ""; } } catch (e) { /* none */ }
 
+    function ask() {
+      const n = ++asked;
+      api.quote().then((q) => {
+        if (n !== asked) return;
+        quote = q;
+        // a coupon that stopped working (expired, cart too small) is dropped with a note
+        if (q && api.coupon() && !(q.coupon && q.coupon.ok)) { couponMsg = { text: q.coupon ? q.coupon.message : "", bad: true, code: api.coupon() }; api.setCoupon(""); return; }
+        render();
+      });
+    }
+
     function render() {
-      const items = api.items(), n = api.count(), live = items.filter((x) => !x.gone), sub = api.subtotal();
-      const ship = CONFIG.shipping != null && live.length ? CONFIG.shipping : null;
+      const items = api.items(), n = api.count(), live = items.filter((x) => !x.gone);
+      const q = quote || api.localQuote();
       if ($("#cpName")) { name = $("#cpName").value; phone = $("#cpPhone").value; }
       box.setAttribute("aria-busy", "false");
       if (!items.length) {
@@ -222,30 +285,34 @@
           <div class="cempty__actions"><a href="shop.html" class="btn btn--accent">🛍️ ${T("Shop dekho", "Browse the shop")}</a>${api.wish().length ? `<a href="wishlist.html" class="btn btn--ghost">💛 ${T("Wishlist dekho", "See your wishlist")} (${api.wish().length})</a>` : ""}</div></div>`;
         return;
       }
+      const online = !!(quote && quote.online);
       box.innerHTML = `<div class="cpage">
         <div class="cpage__list">
           <div class="cpage__listhead"><p class="mono">${n} ${n === 1 ? T("item", "item") : T("items", "items")}</p><button type="button" class="cline__remove" id="cpClear">${T("Cart khaali karo", "Empty cart")}</button></div>
           <ul class="clines clines--big">${items.map((x) => line(x, true)).join("")}</ul>
           <a href="shop.html" class="handlink cpage__more">← ${T("Aur shopping karo", "Keep shopping")}</a>
         </div>
-        <aside class="csum" aria-label="${T("Order summary", "Order summary")}">
-          <h2 class="csum__title">${T("Order summary", "Order summary")}</h2>
-          <p class="csum__row"><span>${T("Subtotal", "Subtotal")} (${live.reduce((a, x) => a + x.qty, 0)})</span><b>${inr(sub)}</b></p>
-          <p class="csum__row csum__row--muted"><span>${T("Shipping", "Shipping")}</span><span>${shipNote()}</span></p>
-          <p class="csum__row csum__row--total"><span>${T("Total", "Total")}</span><b>${inr(sub + (ship || 0))}</b></p>
-          ${items.some((x) => x.gone) ? `<p class="csum__warn">${T("Kuch items ab shop mein nahi hain; woh order mein nahi jayenge.", "Some items are no longer in the shop and won't be ordered.")}</p>` : ""}
-          ${CONFIG.checkout ? `<a href="checkout.html" class="btn btn--accent btn--block csum__go">🔒 ${T("Checkout karo", "Checkout securely")} →</a><p class="csum__or mono">${T("ya", "or")}</p>` : ""}
-          <form class="csum__wa" id="cpWa" novalidate>
-            <div class="hp" aria-hidden="true"><label>Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
-            <p class="csum__walabel">${CONFIG.checkout ? T("WhatsApp pe order karo", "Order on WhatsApp instead") : T("WhatsApp pe order karo: pehle baat, phir payment", "Order on WhatsApp: chat first, pay after we confirm")}</p>
-            <label class="field"><span>${T("Aapka naam", "Your name")}</span><input type="text" id="cpName" autocomplete="name" maxlength="80" required value="${esc(name)}"></label>
-            <label class="field"><span>WhatsApp</span><input type="tel" id="cpPhone" autocomplete="tel" inputmode="tel" maxlength="16" placeholder="98765 43210" required value="${esc(phone)}"></label>
-            <button type="submit" class="btn ${CONFIG.checkout ? "btn--ghost" : "btn--accent"} btn--block" id="cpWaBtn" ${live.length ? "" : "disabled"}>
-              <svg viewBox="0 0 24 24" aria-hidden="true" width="18" height="18"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Z"/></svg>
-              ${T("WhatsApp pe order bhejo", "Send order on WhatsApp")}
-            </button>
-            <p class="pdp__hint" id="cpHint" aria-live="polite"></p>
-          </form>
+        <aside class="csum" aria-label="${T("Price details", "Price details")}">
+          <h2 class="csum__title">${T("Price details", "Price details")}</h2>
+          ${api.couponHtml(quote, couponMsg)}
+          ${api.breakdownHtml(q)}
+          ${quote && quote.problems && quote.problems.length || items.some((x) => x.gone) ? `<p class="csum__warn">${T("Kuch items ab shop mein nahi hain; woh order mein nahi jayenge.", "Some items are no longer in the shop and won't be ordered.")}</p>` : ""}
+          ${online ? `<a href="checkout.html" class="btn btn--accent btn--block csum__go">${T("Order karo", "Place order")} →</a>
+            <p class="csum__secure">🔒 ${T("Razorpay se safe payment: UPI, card, netbanking", "Secure payment by Razorpay: UPI, cards, netbanking")}${quote.testMode ? ` · <b>${T("TEST mode", "TEST mode")}</b>` : ""}</p>`
+            : quote ? `<p class="csum__soon">💳 ${T("Online payment jaldi aa raha hai. Abhi WhatsApp pe order karo.", "Online payment is coming soon. For now, order on WhatsApp.")}</p>` : ""}
+          <details class="csum__wa" id="cpWaBox"${(waOpen === null ? !online : waOpen) ? " open" : ""}>
+            <summary>${online ? T("Ya WhatsApp pe order karo", "Or order on WhatsApp") : T("WhatsApp pe order karo: pehle baat, phir payment", "Order on WhatsApp: chat first, pay after we confirm")}</summary>
+            <form id="cpWa" novalidate>
+              <div class="hp" aria-hidden="true"><label>Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+              <label class="field"><span>${T("Aapka naam", "Your name")}</span><input type="text" id="cpName" autocomplete="name" maxlength="80" required value="${esc(name)}"></label>
+              <label class="field"><span>WhatsApp</span><input type="tel" id="cpPhone" autocomplete="tel" inputmode="tel" maxlength="16" placeholder="98765 43210" required value="${esc(phone)}"></label>
+              <button type="submit" class="btn ${online ? "btn--ghost" : "btn--accent"} btn--block" id="cpWaBtn" ${live.length ? "" : "disabled"}>
+                <svg viewBox="0 0 24 24" aria-hidden="true" width="18" height="18"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Z"/></svg>
+                ${T("WhatsApp pe order bhejo", "Send order on WhatsApp")}
+              </button>
+              <p class="pdp__hint" id="cpHint" aria-live="polite"></p>
+            </form>
+          </details>
           <ul class="csum__trust">
             <li><b>🖨️</b>${T("Order pe fresh print", "Printed fresh for you")}</li>
             <li><b>📦</b>${T("~10 din mein delivery, poore India mein", "Delivered across India in about 10 days")}</li>
@@ -259,6 +326,7 @@
         toast({ icon: "🗑️", title: T("Cart khaali ho gaya", "Cart emptied"), timeout: 6000, actions: [{ label: T("Wapas lao", "Undo"), primary: true, onClick: () => save(CART, before) }] });
       });
       $("#cpWa").addEventListener("submit", orderOnWhatsApp);
+      $("#cpWaBox").addEventListener("toggle", (e) => { waOpen = e.target.open; });
     }
 
     async function orderOnWhatsApp(e) {
@@ -269,25 +337,26 @@
       if (nm.length < 2) { say(T("Apna naam daalo.", "Please add your name.")); $("#cpName").focus(); return; }
       if (!phoneOk(ph)) { say(T("10 digit ka WhatsApp number daalo.", "Please add a valid 10-digit WhatsApp number.")); $("#cpPhone").focus(); return; }
       try { localStorage.setItem("mmp-me", JSON.stringify({ name: nm, phone: ph })); } catch (err) { /* no storage */ }
-      const items = api.items().filter((x) => !x.gone), sub = api.subtotal(), qty = items.reduce((a, x) => a + x.qty, 0);
-      const lines = items.map((x, i) => `${i + 1}. ${x.title}${details(x) ? " (" + [x.option, x.material, x.colour, x.text ? `${x.textLabel || "Name"}: ${x.text}` : ""].filter(Boolean).join(", ") + ")" : ""} × ${x.qty} = ${inr(x.price * x.qty)}`);
+      const items = api.items().filter((x) => !x.gone), q = quote || api.localQuote(), qty = items.reduce((a, x) => a + x.qty, 0);
+      const lines = items.map((x, i) => `${i + 1}. ${x.title}${[x.option, x.size && "Head " + x.size, x.material, x.colour, x.text && `${x.textLabel || "Name"}: ${x.text}`].filter(Boolean).map((y) => " · " + y).join("")} × ${x.qty} = ${inr(x.price * x.qty)}${x.note ? "\n   ✏️ " + x.note : ""}`);
       const ids = [...new Set(items.map((x) => x.id))];
-      const message = (ref) => waFormat("Shop order 🛍️", [...(ref ? [["Ref", ref]] : []), ["Items", "\n" + lines.join("\n")], ["Total", inr(sub) + (CONFIG.shipping ? ` + ${inr(CONFIG.shipping)} shipping` : "")], ["Name", nm]], location.origin + location.pathname.replace(/[^/]*$/, "") + "cart.html");
+      const totalLine = inr(q.total) + (q.coupon && q.coupon.ok ? ` (coupon ${q.coupon.code} −${inr(q.coupon.off)})` : "");
+      const message = (ref) => waFormat("Shop order 🛍️", [...(ref ? [["Ref", ref]] : []), ["Items", "\n" + lines.join("\n")], ["Total", totalLine], ["Name", nm]], api.base() + "cart.html");
       const win = window.open("", "_blank");
       const btn = $("#cpWaBtn"); btn.classList.add("is-disabled");
       let ref = "";
       try {
         const res = await postEntry({ form: "quote", website: $('#cpWa input[name="website"]').value, elapsed: Date.now() - PAGE_START, source: location.hostname || "local file",
-          base: location.href.split(/[?#]/)[0].replace(/[^/]*$/, ""), lang: LANG, files: [],
+          base: api.base(), lang: LANG, files: [],
           fields: { name: nm, phone: ph, product: ids.length === 1 ? ids[0] : "", material: [...new Set(items.map((x) => x.material).filter(Boolean))].join(", "),
-            colour: [...new Set(items.map((x) => x.colour).filter(Boolean))].join(", "), quantity: String(qty), estimate: inr(sub),
-            notes: [`🛒 Cart order, ${items.length} ${items.length === 1 ? "item" : "items"}:`, ...lines, `Subtotal shown: ${inr(sub)}`].join("\n") } });
+            colour: [...new Set(items.map((x) => x.colour).filter(Boolean))].join(", "), quantity: String(qty), estimate: inr(q.total), size: [...new Set(items.map((x) => x.size).filter(Boolean))].join(", "),
+            notes: [`🛒 Cart order on WhatsApp, ${items.length} ${items.length === 1 ? "item" : "items"}:`, ...lines, `Total shown: ${totalLine}`].join("\n") } });
         if (res && res.ok) ref = res.ref || "";
       } catch (err) { /* WhatsApp still works without the saved copy */ }
       btn.classList.remove("is-disabled");
       const wa = waLink(message(ref));
       if (win && !win.closed) win.location.href = wa; else location.href = wa;
-      if (ref) api.clear();
+      if (ref) { api.clear(); api.setCoupon(""); }
       toast({ kind: "ok", icon: "✅", title: ref ? `${T("Order mil gaya", "Order received")} · ${ref}` : T("WhatsApp khul raha hai", "Opening WhatsApp"),
         text: T("WhatsApp pe message bhej do, hum jaldi confirm karenge.", "Send the message on WhatsApp and we'll confirm shortly."), timeout: 14000,
         actions: [...(ref ? [{ label: T("Order track karo", "Track order"), href: "track.html?ref=" + encodeURIComponent(ref), newTab: false }] : []), { label: "WhatsApp", href: wa, primary: true }] });
@@ -295,10 +364,12 @@
     }
 
     bindLines(box);
-    addEventListener("mmp:cart", render);
+    api.bindCoupon(box, (msg, q) => { couponMsg = msg; if (q) { quote = q; render(); } else if (msg) render(); else ask(); });
+    let t;
+    addEventListener("mmp:cart", () => { render(); clearTimeout(t); t = setTimeout(ask, 350); });
     addEventListener("mmp:lang", render);
     render();
-    refresh();
+    refresh().then(ask);
   }
 
   document.addEventListener("DOMContentLoaded", () => {
@@ -309,5 +380,6 @@
     addEventListener("storage", (e) => { if (e.key === CART || e.key === WISH) dispatchEvent(new Event("mmp:cart")); });
     badges();
     if (document.body.dataset.page === "cart") initCartPage();
+    if (document.body.dataset.page === "checkout" || document.body.dataset.page === "ordered") window.mmpCheckout?.();
   });
 })();

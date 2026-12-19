@@ -21,7 +21,14 @@ const CONFIG = {
   // Shop cart: flat shipping per order across India in ₹ (null = "added at checkout", 0 = free),
   // and whether the cart offers online checkout (Razorpay) or only "Order on WhatsApp".
   shipping: null,
-  checkout: false,
+  checkout: true,
+  // Head sizes for masks and helmets (head circumference). Shown on products with "mask", "helmet" or "cowl" in the name, category or tags.
+  headSizes: [
+    { k: "S", cm: "54–55 cm" },
+    { k: "M", cm: "56–57 cm" },
+    { k: "L", cm: "58–59 cm" },
+    { k: "XL", cm: "60–62 cm" },
+  ],
 
   // Visitor stats: Cloudflare Web Analytics (free, no cookies). Paste the token from
   // Cloudflare → Analytics & Logs → Web Analytics → makemeproto.com → "Manage site" (the token in the JS snippet).
@@ -1488,6 +1495,7 @@ const TRACK_STEPS = [
 ];
 function trackHeadline(r) {
   const n = r.firstName ? r.firstName + ", " : "";
+  if (r.shop && r.shop.payment !== "paid" && r.stage === 0 && r.state !== "cancelled") return T(`${n}aapka order payment ka intezaar kar raha hai 💳`, `${n}your order is waiting for payment 💳`);
   if (r.state === "cancelled") return T(`${n}ye order cancel ho gaya hai`, `${n}this order was cancelled`);
   if (r.state === "hold") return T(`${n}aapka order abhi hold pe hai ⏸️`, `${n}your order is on hold ⏸️`);
   if (r.state === "quoted") return T(`${n}aapka quote ready hai 💬`, `${n}your quote is ready 💬`);
@@ -1501,6 +1509,7 @@ function trackHeadline(r) {
   ][Math.max(0, Math.min(5, r.stage))];
 }
 function trackNext(r) {
+  if (r.shop && r.shop.payment !== "paid" && r.stage === 0 && r.state !== "cancelled") return T("Payment poora nahi hua tha. WhatsApp karo, hum payment link bhej denge.", "The online payment wasn't completed. WhatsApp us and we'll send you a payment link.");
   if (r.state === "cancelled") return T("Koi sawaal ho toh WhatsApp pe poochho.", "If you have any questions, message us on WhatsApp.");
   if (r.state === "hold") return T("Hum aapse WhatsApp pe baat karke aage badhenge.", "We'll message you on WhatsApp to sort out the next step.");
   if (r.state === "quoted") return T("WhatsApp pe price confirm karo aur advance bhejo, phir printing shuru.", "Confirm the price on WhatsApp and pay the advance, and we'll start printing.");
@@ -1529,12 +1538,11 @@ function initTrack() {
     const steps = TRACK_STEPS.map((st, i) => `<li class="tstep${i < at || (i === at && r.stage === 5) ? " is-done" : ""}${i === at && r.stage !== 5 ? " is-now" : ""}">
         <span class="tstep__dot" aria-hidden="true">${i < at || r.stage === 5 ? "✓" : st.icon}</span><span class="tstep__label">${T(st.hi, st.en)}</span></li>`).join("");
     const item = [r.item.quantity && r.item.quantity + " ×", r.item.material, r.item.colour && r.item.colour !== "Not sure" ? r.item.colour : "", r.item.infill && r.item.infill + " infill"].filter(Boolean).join(" · ");
+    const sh = r.shop;
     const rows = [
       [T("Request mili", "Received"), r.received],
       [T("Kab tak", "Expected by"), r.expected],
-      [T("Order", "Item"), item],
-      [T("Size", "Size"), r.item.size],
-      [T("Website estimate", "Website estimate"), r.estimate],
+      ...(sh ? [] : [[T("Order", "Item"), item], [T("Size", "Size"), r.item.size], [T("Website estimate", "Website estimate"), r.estimate]]),
       [T("Courier", "Courier"), r.courier],
       [T("Tracking number", "Tracking number"), r.tracking],
     ].filter(([, v]) => v);
@@ -1552,6 +1560,15 @@ function initTrack() {
         : `<div class="tsteps-bar" style="--frac:${(pct / 100).toFixed(2)}"><ol class="tstepper" aria-label="${T("Order ki progress", "Order progress")}">${steps}</ol></div>`}
       ${r.update ? `<div class="trackres__update"><span aria-hidden="true">💬</span><div><b>${T("Humari taraf se update", "Update from us")}</b><p>${escHtml(r.update)}</p></div></div>` : ""}
       ${(r.photos || []).length ? `<div class="trackres__photos"><b>${T("Aapke print ki photos", "Photos of your print")}</b><div>${r.photos.map((ph) => `<a href="${escHtml(ph.full)}" target="_blank" rel="noopener"><img src="${escHtml(ph.thumb)}" alt="${T("Order ki photo", "Order photo")}" loading="lazy"></a>`).join("")}</div></div>` : ""}
+      ${sh ? `<div class="trackres__shop">
+        <ul class="coitems">${(sh.items || []).map((x) => `<li class="coitem">${x.thumb ? `<img src="${escHtml(x.thumb)}" alt="" loading="lazy">` : `<span class="coitem__none" aria-hidden="true">🛍️</span>`}<div><b>${escHtml(x.title)}</b><small>${[x.option, x.size ? "Head " + x.size : "", x.material, x.colour, x.text ? `${x.textLabel || "Name"}: “${x.text}”` : ""].filter(Boolean).map(escHtml).join(" · ")}</small>${x.note ? `<small class="coitem__note">✏️ ${escHtml(x.note)}</small>` : ""}</div><span class="coitem__q mono">× ${x.qty}</span><b class="coitem__p">${inr(x.total)}</b></li>`).join("")}</ul>
+        <div class="trackres__pay">
+          <p class="csum__row"><span>${T("Total", "Order total")}</span><b>${inr((sh.amounts || {}).total || 0)}</b></p>
+          <p class="csum__row csum__row--save"><span>${sh.payment === "paid" ? T("Paid online", "Paid online") : T("Payment", "Payment")}</span><span>${sh.payment === "paid" ? inr(sh.paid) + (sh.method ? " · " + escHtml(sh.method.toUpperCase()) : "") : T("Abhi baaki", "Not paid yet")}</span></p>
+          ${sh.due && sh.payment === "paid" ? `<p class="csum__row"><span>${T("Dispatch se pehle", "Due before dispatch")}</span><b>${inr(sh.due)}</b></p>` : ""}
+          ${sh.address ? `<p class="trackres__addr"><span class="mono">${T("Delivery", "Delivering to")}</span>${escHtml(sh.address).replace(/\n/g, "<br>")}</p>` : ""}
+        </div>
+      </div>` : ""}
       ${rows.length ? `<dl class="trackres__info">${rows.map(([k, v]) => `<div><dt class="mono">${escHtml(k)}</dt><dd>${escHtml(v)}</dd></div>`).join("")}</dl>` : ""}
       <div class="trackres__actions">
         <a class="btn btn--ink" href="${waLink(waFormat("Order status 🔍", [["Reference", r.ref], ["Status shown", r.status]], "Hi! I have a question about my order."))}" target="_blank" rel="noopener">💬 ${T("Is order ke baare mein WhatsApp karo", "Ask about this order on WhatsApp")}</a>
