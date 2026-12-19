@@ -210,9 +210,15 @@
   const lineFor = (x) => ({ id: x.id, option: x.option || "", size: x.size || "", material: x.material || "", colour: x.colour || "", text: x.text || "", note: x.note || "", qty: x.qty });
   api.lines = () => api.items().filter((x) => !x.gone).map(lineFor);
   api.base = () => location.href.split(/[?#]/)[0].replace(/[^/]*$/, "");
-  api.quote = (coupon, state) => (CONFIG.forms && CONFIG.forms.endpoint)
-    ? postEntry({ form: "cart", items: api.lines(), coupon: coupon == null ? api.coupon() : coupon, state: state || "", base: api.base() }).then((q) => (q && q.ok ? q : null)).catch(() => null)
-    : Promise.resolve(null);
+  // the state for shipping: the one passed in (checkout), else the one this browser saved last time
+  const savedState = () => { try { return (JSON.parse(localStorage.getItem("mmp-address") || "{}").state || ""); } catch (e) { return ""; } };
+  api.quote = (coupon, state) => {
+    const st = state || savedState();
+    return (CONFIG.forms && CONFIG.forms.endpoint)
+      ? postEntry({ form: "cart", items: api.lines(), coupon: coupon == null ? api.coupon() : coupon, state: st, base: api.base() })
+          .then((q) => (q && q.ok ? Object.assign(q, { stateKnown: !!st }) : null)).catch(() => null)
+      : Promise.resolve(null);
+  };
   // the same numbers worked out here, for when the server can't be reached
   api.localQuote = () => {
     const live = api.items().filter((x) => !x.gone), subtotal = live.reduce((a, x) => a + x.price * x.qty, 0);
@@ -223,7 +229,7 @@
       <p class="csum__row"><span>${"Price"} (${q.count} ${q.count === 1 ? "item" : "items"})</span><span>${inr(q.mrp)}</span></p>
       ${q.saved > 0 ? `<p class="csum__row csum__row--save"><span>${"Discount on MRP"}</span><span>−${inr(q.saved)}</span></p>` : ""}
       ${q.coupon && q.coupon.ok ? `<p class="csum__row csum__row--save"><span>${"Coupon"} <b class="mono">${esc(q.coupon.code)}</b></span><span>−${inr(q.coupon.off)}</span></p>` : ""}
-      <p class="csum__row"><span>${"Shipping"}</span><span>${q.shipping == null ? "At checkout" : money(q.shipping)}</span></p>
+      <p class="csum__row"><span>${"Shipping"}</span><span>${q.shipping == null ? "At checkout" : q.stateKnown === false && q.shipping ? `up to ${inr(q.shipping)} · exact at checkout` : money(q.shipping)}</span></p>
       ${q.freeShipAbove > 0 && q.shipping ? `<p class="csum__row csum__row--muted"><span>🚚 Orders above ${inr(q.freeShipAbove)} ship free</span></p>` : ""}
       ${q.packaging ? `<p class="csum__row"><span>${"Packaging"}</span><span>${inr(q.packaging)}</span></p>` : ""}
       <p class="csum__row csum__row--total"><span>${"Total amount"}</span><b>${inr(q.total)}</b></p>
