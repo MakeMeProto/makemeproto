@@ -380,6 +380,54 @@
     refresh().then(ask);
   }
 
+  /* ---------- welcome offer / sale strip at the top of every page (set in the app: Offers & charges) ---------- */
+  function initPromo() {
+    const page = document.body.dataset.page;
+    if (page === "checkout" || page === "ordered") return;
+    const HIDE = "mmp-promo-x";
+    let shown = null;
+    const draw = (promo) => {
+      if (!promo) return;
+      const b = promo.banner, sale = promo.salePct || 0;
+      if (!b && !sale) { shown?.remove(); shown = null; return; }
+      const id = b ? `b:${b.code}:${b.text}` : `s:${sale}`;
+      const hid = read(HIDE, null);
+      if (hid && hid.id === id && Date.now() - hid.t < 3 * 864e5) return;
+      const html = b
+        ? `<span class="promobar__title hand">${esc(b.title)}</span><span class="promobar__text">${esc(b.text)}${sale ? ` · ${T(`aur shop pe ${sale}% sale`, `plus ${sale}% off the shop`)}` : ""}</span>
+           ${b.code ? `<button type="button" class="promobar__code mono" data-promo-code="${esc(b.code)}" title="${T("Copy karo", "Copy the code")}">${esc(b.code)}<small>${T("tap karo", "tap to use")}</small></button>` : ""}`
+        : `<span class="promobar__title hand">${T("Sale chal rahi hai! 🏷️", "Sale is on! 🏷️")}</span><span class="promobar__text">${T(`Shop ki har cheez pe ${sale}% off`, `${sale}% off everything in the shop`)}</span>
+           ${page !== "shop" ? `<a class="promobar__go" href="shop.html">${T("Shop dekho", "Shop now")} →</a>` : ""}`;
+      if (!shown) {
+        shown = document.createElement("div");
+        shown.className = "promobar";
+        shown.setAttribute("role", "region");
+        shown.setAttribute("aria-label", T("Offer", "Offer"));
+        document.body.prepend(shown);
+        shown.addEventListener("click", (e) => {
+          const c = e.target.closest("[data-promo-code]");
+          if (c) {
+            const code = c.dataset.promoCode;
+            try { navigator.clipboard?.writeText(code); } catch (err) { /* no clipboard */ }
+            api.setCoupon(code);
+            toast({ kind: "ok", icon: "🏷️", title: T(`${code} copy ho gaya`, `${code} copied`), text: T("Cart mein apne aap lag jayega.", "It's added to your cart automatically at checkout."), timeout: 4500,
+              actions: page === "shop" ? [] : [{ label: T("Shop dekho", "Shop now"), href: "shop.html", primary: true }] });
+            return;
+          }
+          if (e.target.closest("[data-promo-x]")) { save(HIDE, { id, t: Date.now() }); shown.remove(); shown = null; }
+        });
+      }
+      shown.innerHTML = `<div class="promobar__in">${html}</div><button type="button" class="promobar__x" data-promo-x aria-label="${T("Band karo", "Close")}">✕</button>`;
+    };
+    const cached = read(SHOP, null);
+    draw(cached && cached.d && cached.d.promo);
+    // home and shop fetch the list themselves; everywhere else, check for a fresh one
+    const fresh = cached && Date.now() - (cached.t || 0) < 10 * 60 * 1000;
+    if (!fresh && page !== "index" && page !== "shop" && page !== "product") products().then(() => { const c = read(SHOP, null); draw(c && c.d && c.d.promo); });
+    else setTimeout(() => { const c = read(SHOP, null); draw(c && c.d && c.d.promo); }, 4000);
+    addEventListener("mmp:lang", () => { const c = read(SHOP, null); draw(c && c.d && c.d.promo); });
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
     $("#navCart")?.addEventListener("click", (e) => { if (document.body.dataset.page === "cart") return; e.preventDefault(); openDrawer(); });
     addEventListener("mmp:cart", () => { badges(); renderDrawer(); });
@@ -387,6 +435,7 @@
     // another tab changed the cart
     addEventListener("storage", (e) => { if (e.key === CART || e.key === WISH) dispatchEvent(new Event("mmp:cart")); });
     badges();
+    initPromo();
     if (document.body.dataset.page === "cart") initCartPage();
     if (document.body.dataset.page === "checkout" || document.body.dataset.page === "ordered") window.mmpCheckout?.();
   });

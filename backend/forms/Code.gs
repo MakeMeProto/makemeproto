@@ -48,7 +48,7 @@ const TABS = {
   careers: ["Received", "Reference", "Status", "Position", "Applicant name", "Phone number", "Email address", "City", "Portfolio link", "Cover note", "Attachments", "Submitted from"],
   newsletter: ["Subscribed", "Reference", "Status", "Email address", "First name", "Interests", "Language", "Submitted from", "Unsubscribe key"],
 };
-const HEADER_VERSION = "13";
+const HEADER_VERSION = "14";
 
 /* Order stages the customer sees on the Track order page. Pick one from the Status dropdown in the Quotes tab. */
 const ORDER_STATUSES = ["New", "Quote sent", "Confirmed", "Printing", "Ready", "Shipped", "Delivered", "On hold", "Cancelled"];   // bump when the headers above change; the sheet is updated on the next entry
@@ -459,7 +459,7 @@ const ADMIN_TABS = {
   printlog:  ["ID", "Date", "Printer", "Type", "Note", "Cost (₹)", "Added by", "Added at"],
   products:  ["ID", "Title", "Category", "Description", "Price (₹)", "Was (₹)", "Materials", "Colours", "Options", "Photos", "Featured", "On website",
               "Position", "Size", "Weight (g)", "Print time (h)", "Ships in", "Personalise label", "Tags", "Orders", "Added by", "Added at", "Updated"],
-  coupons:   ["Code", "Type (% or ₹)", "Value", "Min order (₹)", "Max discount (₹)", "Valid till", "Uses left", "Active", "Note", "Times used"],
+  coupons:   ["Code", "Type (% or ₹)", "Value", "Min order (₹)", "Max discount (₹)", "Valid till", "Uses left", "Active", "Note", "Times used", "Products (IDs)", "Once per customer"],
 };
 const ADMIN_TAB_TITLES = { expenses: "Expenses", stock: "Filament stock", payments: "Payments", documents: "Quotes & invoices",
   tasks: "Tasks", jobs: "Print queue", media: "Media posts", supplies: "Supplies", printlog: "Printer log", products: "Products", coupons: "Coupons" };
@@ -537,7 +537,7 @@ function admin_(b) {
 
 /* ---- team: owners (ADMIN_EMAILS) see everything; team members, added by an owner in the app, see no money ---- */
 const OWNER_ONLY = ["expenses", "addExpense", "updateExpense", "deleteExpense", "payments", "addPayment", "deletePayment",
-  "documents", "issueDocument", "saveSettings", "team", "saveTeam", "deleteOrder"];
+  "documents", "issueDocument", "saveSettings", "team", "saveTeam", "deleteOrder", "saveCoupon", "deleteCoupon", "saveShop"];
 function ownerEmails_() { return String(PropertiesService.getScriptProperties().getProperty("ADMIN_EMAILS") || "").toLowerCase().split(/[,\s]+/).filter(Boolean); }
 function teamList_() {
   try { const t = JSON.parse(PropertiesService.getScriptProperties().getProperty("TEAM") || "[]"); return Array.isArray(t) ? t : []; } catch (e) { return []; }
@@ -654,6 +654,11 @@ function adminAction_(ss, action, d, who) {
     case "deleteProduct": return adminDeleteProduct_(ss, d);
     case "moveProduct": return adminMoveProduct_(ss, d);
     case "appVersion": return { ok: true, release: appRelease_() };
+    case "coupons": return adminCoupons_(ss);
+    case "saveCoupon": return adminSaveCoupon_(ss, d);
+    case "deleteCoupon": return adminDeleteCoupon_(ss, d);
+    case "shop": return { ok: true, settings: shopSettings_() };
+    case "saveShop": return adminSaveShop_(d);
   }
   return { ok: false, error: "action", message: "Unknown action." };
 }
@@ -1936,7 +1941,9 @@ function products_() {
   const cache = CacheService.getScriptCache(), hit = cache.get("products");
   if (hit) return JSON.parse(hit);
   const ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty("SHEET_ID"));
-  const out = { ok: true, categories: SHOP_CATEGORIES, products: publicProducts(rows_(ss, ADMIN_TAB_TITLES.products, ADMIN_TABS.products.length, 1000).map(productOut_)) };
+  const set = shopSettings_();
+  const out = { ok: true, categories: SHOP_CATEGORIES, products: applySale(publicProducts(rows_(ss, ADMIN_TAB_TITLES.products, ADMIN_TABS.products.length, 1000).map(productOut_)), set.salePct),
+    promo: publicPromo(set) };
   try { cache.put("products", JSON.stringify(out), 300); } catch (e) { /* too big to cache */ }
   return out;
 }
@@ -2034,29 +2041,72 @@ function countProductOrder_(id) {
      RZP_KEY_SECRET  the secret that goes with it (never in this file, never in the website)
    A test key is refused on the live site, so test payments can only happen on the test sites.
    ========================================================= */
+// Defaults. The owners change shipping, packaging, the sale and the welcome banner from the app (More → Shop settings).
 const SHOP = {
   shipping: 0,        // flat delivery charge per order, all India (₹)
   packaging: 0,       // packaging charge per order (₹)
+  freeShipAbove: 0,   // orders at or above this (after coupon) ship free; 0 = never
   advancePct: 50,     // a customer may pay this share now and the rest before dispatch
+  salePct: 0,         // store-wide sale: % off every product that has no discount of its own
+  banner: { on: false, title: "Welcome offer 🎉", text: "10% off your first order", code: "WELCOME10" },
   maxQty: 99,         // per line
   maxLines: 20,
   deliveryDays: 10,   // "Expected by" for a paid order
 };
+function shopSettings_() {
+  let saved = {};
+  try { saved = JSON.parse(PropertiesService.getScriptProperties().getProperty("SHOP_SETTINGS") || "{}"); } catch (e) { saved = {}; }
+  return Object.assign({}, SHOP, saved, { banner: Object.assign({}, SHOP.banner, saved.banner || {}) });
+}
+// pure: tidy what the app sends for the shop settings
+function checkShopSettings(d) {
+  d = d || {};
+  const money = (x, max) => Math.max(0, Math.min(max, Math.round(Number(x) || 0)));
+  const b = d.banner || {}, code = String(b.code || "").trim().toUpperCase();
+  if (code && !/^[A-Z0-9]{3,20}$/.test(code)) return { ok: false, error: "code", message: "The banner coupon code can only have letters and numbers (3 to 20)." };
+  const adv = Math.round(Number(d.advancePct));
+  if (!(adv >= 10 && adv <= 100)) return { ok: false, error: "advance", message: "Advance must be between 10% and 100%." };
+  const sale = Number(d.salePct) || 0;
+  if (sale < 0 || sale > 90) return { ok: false, error: "sale", message: "The store-wide sale must be between 0% and 90%." };
+  return { ok: true, settings: { shipping: money(d.shipping, 5000), packaging: money(d.packaging, 5000), freeShipAbove: money(d.freeShipAbove, 1000000),
+    advancePct: adv, salePct: Math.round(sale), banner: { on: !!b.on, title: clean(b.title, 40) || SHOP.banner.title, text: clean(b.text, 90) || SHOP.banner.text, code: code } } };
+}
+function adminSaveShop_(d) {
+  const c = checkShopSettings(d);
+  if (!c.ok) return c;
+  PropertiesService.getScriptProperties().setProperty("SHOP_SETTINGS", JSON.stringify(c.settings));
+  CacheService.getScriptCache().remove("products");   // the website shows new sale prices and the banner straight away
+  return { ok: true, settings: shopSettings_() };
+}
+// pure: a store-wide sale. Products with their own discount (was > price) keep it; the rest get pct% off, with the old price shown struck out.
+function applySale(list, pct) {
+  pct = Math.max(0, Math.min(90, Number(pct) || 0));
+  if (!pct) return list;
+  return list.map((p) => p.was > p.price ? p : Object.assign({}, p, { was: p.price, price: Math.max(1, Math.round(p.price * (100 - pct) / 100)), sale: pct }));
+}
+// pure: what the website may know about offers
+function publicPromo(set) {
+  return { salePct: set.salePct || 0, shipping: set.shipping, packaging: set.packaging, freeShipAbove: set.freeShipAbove || 0,
+    banner: set.banner && set.banner.on ? { title: set.banner.title, text: set.banner.text, code: set.banner.code } : null };
+}
 
 // pure: one coupon row → object
 function couponOut(v) {
   const type = /%/.test(String(v[1])) || /percent/i.test(String(v[1])) ? "%" : "₹";
   const till = v[5] instanceof Date ? v[5] : (String(v[5] || "").trim() ? new Date(v[5]) : null);
   return { code: String(v[0] || "").trim().toUpperCase(), type: type, value: Number(v[2]) || 0, min: Number(v[3]) || 0, max: Number(v[4]) || 0,
-    till: till && !isNaN(till) ? till : null, uses: String(v[6]).trim() === "" ? null : Number(v[6]) || 0, active: !/^(no|false|0|off)$/i.test(String(v[7]).trim()) };
+    till: till && !isNaN(till) ? till : null, uses: String(v[6] == null ? "" : v[6]).trim() === "" ? null : Number(v[6]) || 0, active: !/^(no|false|0|off)$/i.test(String(v[7] == null ? "" : v[7]).trim()),
+    note: String(v[8] || ""), used: Number(v[9]) || 0, products: String(v[10] || "").split(/[\s,]+/).map((x) => x.trim()).filter(Boolean),
+    once: /^(yes|true|1|on)$/i.test(String(v[11] == null ? "" : v[11]).trim()) };
 }
 // pure: what a coupon takes off a subtotal (₹), or why it can't be used
-function applyCoupon(c, subtotal, today) {
+function applyCoupon(c, subtotal, today, cartTotal) {
   if (!c) return { ok: false, off: 0, message: "That coupon code isn't valid." };
   if (!c.active || !(c.value > 0)) return { ok: false, off: 0, message: "That coupon isn't active any more." };
   if (c.till) { const end = new Date(c.till); end.setHours(23, 59, 59, 999); if (today > end) return { ok: false, off: 0, message: "That coupon has expired." }; }
   if (c.uses !== null && c.uses <= 0) return { ok: false, off: 0, message: "That coupon has been used up." };
-  if (subtotal < c.min) return { ok: false, off: 0, message: "Add items worth ₹" + Math.round(c.min - subtotal) + " more to use this coupon (min order ₹" + Math.round(c.min) + ")." };
+  const base = cartTotal == null ? subtotal : cartTotal;
+  if (base < c.min) return { ok: false, off: 0, message: "Add items worth ₹" + Math.round(c.min - base) + " more to use this coupon (min order ₹" + Math.round(c.min) + ")." };
   let off = c.type === "%" ? Math.round(subtotal * Math.min(c.value, 100) / 100) : Math.round(c.value);
   if (c.type === "%" && c.max > 0) off = Math.min(off, Math.round(c.max));
   off = Math.min(off, subtotal);
@@ -2079,13 +2129,22 @@ function priceCart(items, products, coupon, shop, today) {
       qty: qty, unit: unit, mrp: mrp, total: unit * qty });
   });
   const subtotal = lines.reduce((a, l) => a + l.total, 0), mrpTotal = lines.reduce((a, l) => a + l.mrp * l.qty, 0);
-  const cp = coupon ? applyCoupon(coupon.c, subtotal, today) : null;
+  // a coupon for some products only takes off their share of the cart
+  const only = coupon && coupon.c && coupon.c.products && coupon.c.products.length ? coupon.c.products : null;
+  const eligible = only ? lines.filter((l) => only.indexOf(l.id) >= 0).reduce((a, l) => a + l.total, 0) : subtotal;
+  let cp = null;
+  if (coupon && only && coupon.c && !eligible && lines.length) {
+    const names = only.map((id) => (products.find((y) => y.id === id) || {}).title).filter(Boolean).slice(0, 3);
+    cp = { ok: false, off: 0, message: "This coupon works only on " + (names.length ? names.join(", ") : "selected products") + "." };
+  } else if (coupon) cp = applyCoupon(coupon.c, eligible, today, subtotal);
+  if (cp && cp.ok && only) cp.message += " on selected products";
   const couponOff = cp && cp.ok ? cp.off : 0;
-  const shipping = lines.length ? shop.shipping : 0, packaging = lines.length ? shop.packaging : 0;
+  const freeShip = shop.freeShipAbove > 0 && subtotal - couponOff >= shop.freeShipAbove;
+  const shipping = lines.length && !freeShip ? shop.shipping : 0, packaging = lines.length ? shop.packaging : 0;
   const total = Math.max(0, subtotal - couponOff + shipping + packaging);
   return { lines: lines, problems: problems, count: lines.reduce((a, l) => a + l.qty, 0), mrp: mrpTotal, subtotal: subtotal, saved: mrpTotal - subtotal,
     coupon: coupon ? { code: coupon.code, ok: !!(cp && cp.ok), off: couponOff, message: cp ? cp.message : "" } : null,
-    shipping: shipping, packaging: packaging, total: total, advance: Math.ceil(total * shop.advancePct / 100), advancePct: shop.advancePct };
+    shipping: shipping, packaging: packaging, freeShipAbove: shop.freeShipAbove || 0, total: total, advance: Math.ceil(total * shop.advancePct / 100), advancePct: shop.advancePct };
 }
 // pure: the customer and address at checkout
 function checkCheckout(b) {
@@ -2143,7 +2202,7 @@ const TEST_COUPONS = [
   ["TESTBIG", "%", 90, 0, 0, "", "", "yes", "Test: 90% off, for a cheap test payment"],
 ];
 // While testing, show a sample shipping and packaging charge until the real ones are set in SHOP
-function shopCfg_(test) { return test && !SHOP.shipping && !SHOP.packaging ? Object.assign({}, SHOP, { shipping: 99, packaging: 49 }) : SHOP; }
+function shopCfg_(test) { const s = shopSettings_(); return test && !s.shipping && !s.packaging ? Object.assign({}, s, { shipping: 99, packaging: 49 }) : s; }
 function couponFor_(ss, code) {
   code = String(code || "").trim().toUpperCase().slice(0, 30);
   if (!code) return null;
@@ -2155,6 +2214,70 @@ function couponFor_(ss, code) {
   return { code: code, c: i >= 0 ? couponOut(vals[i]) : null, row: i >= 0 ? i + 2 : 0 };
 }
 function shopProducts_() { const r = products_(); return (r && r.products) || []; }
+// has this phone number already paid for an order with this coupon?
+function usedCoupon_(ss, code, phone) {
+  const sh = ss.getSheetByName(TAB_TITLES.quote), last = sh ? sh.getLastRow() : 0;
+  if (last < 2) return false;
+  const v = sh.getRange(2, 1, last - 1, TABS.quote.length).getValues();
+  return v.some((r) => {
+    if (digits(r[4]).slice(-10) !== String(phone).slice(-10)) return false;
+    try { const pay = JSON.parse(String(r[28] || "")); return pay && pay.status === "paid" && String(pay.coupon || "").toUpperCase() === code; } catch (e) { return false; }
+  });
+}
+
+/* ---- coupons, managed from the app ---- */
+function couponJson_(c, row) {
+  const d = c.till ? Utilities.formatDate(c.till, "Asia/Kolkata", "yyyy-MM-dd") : "";
+  return { code: c.code, type: c.type, value: c.value, min: c.min, max: c.max, till: d, uses: c.uses, active: c.active, note: c.note, used: c.used, products: c.products, once: c.once };
+}
+function adminCoupons_(ss) {
+  ensureHeaders_(ss);
+  const sh = ss.getSheetByName(ADMIN_TAB_TITLES.coupons), last = sh.getLastRow();
+  const list = last < 2 ? [] : sh.getRange(2, 1, last - 1, ADMIN_TABS.coupons.length).getValues().filter((v) => String(v[0]).trim()).map((v) => couponJson_(couponOut(v)));
+  return { ok: true, coupons: list };
+}
+// pure: tidy what the app sends for one coupon
+function checkCoupon(d) {
+  d = d || {};
+  const code = String(d.code || "").trim().toUpperCase(), bad = (error, message) => ({ ok: false, error: error, message: message });
+  if (!/^[A-Z0-9]{3,20}$/.test(code)) return bad("code", "Use 3 to 20 letters or numbers for the code, like WELCOME10.");
+  const type = d.type === "%" ? "%" : "₹", value = Math.round(Number(d.value) || 0);
+  if (!(value > 0)) return bad("value", "Add how much the coupon takes off.");
+  if (type === "%" && value > 90) return bad("value", "A % coupon can take off at most 90%.");
+  const till = String(d.till || "").trim();
+  if (till && !/^\d{4}-\d{2}-\d{2}$/.test(till)) return bad("till", "Pick a valid end date.");
+  const uses = d.uses === null || d.uses === "" || d.uses === undefined ? "" : Math.max(0, Math.round(Number(d.uses) || 0));
+  const products = (Array.isArray(d.products) ? d.products : []).map((x) => String(x || "").trim()).filter((x) => /^[\w-]{1,20}$/.test(x)).slice(0, 50);
+  return { ok: true, row: [code, type === "%" ? "%" : "₹", value, Math.max(0, Math.round(Number(d.min) || 0)) || "", type === "%" ? Math.max(0, Math.round(Number(d.max) || 0)) || "" : "",
+    till, uses, d.active === false ? "No" : "Yes", clean(d.note, 120), null, products.join(", "), d.once ? "Yes" : ""] };
+}
+function adminSaveCoupon_(ss, d) {
+  const c = checkCoupon(d);
+  if (!c.ok) return c;
+  ensureHeaders_(ss);
+  const sh = ss.getSheetByName(ADMIN_TAB_TITLES.coupons), code = c.row[0], original = String(d.original || "").trim().toUpperCase();
+  const rowOf = (x) => { const last = sh.getLastRow(); if (last < 2 || !x) return 0;
+    const i = sh.getRange(2, 1, last - 1, 1).getValues().findIndex((v) => String(v[0]).trim().toUpperCase() === x); return i < 0 ? 0 : i + 2; };
+  if (TEST_COUPONS.some((t) => t[0] === code)) return { ok: false, error: "code", message: code + " is kept for testing. Pick another code." };
+  const at = rowOf(original || code), clash = rowOf(code);
+  if (clash && clash !== at) return { ok: false, error: "code", message: code + " already exists." };
+  if (!original && at) return { ok: false, error: "code", message: code + " already exists." };
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    if (at) { c.row[9] = sh.getRange(at, 10).getValue() || 0; sh.getRange(at, 1, 1, c.row.length).setValues([c.row.map(cell)]); }
+    else { c.row[9] = 0; sh.appendRow(c.row.map(cell)); }
+  } finally { lock.releaseLock(); }
+  const r = rowOf(code);
+  return { ok: true, coupon: couponJson_(couponOut(sh.getRange(r, 1, 1, ADMIN_TABS.coupons.length).getValues()[0])) };
+}
+function adminDeleteCoupon_(ss, d) {
+  const sh = ss.getSheetByName(ADMIN_TAB_TITLES.coupons), code = String(d && d.code || "").trim().toUpperCase(), last = sh ? sh.getLastRow() : 0;
+  if (last < 2 || !code) return { ok: false, error: "notfound", message: "That coupon wasn't found." };
+  const i = sh.getRange(2, 1, last - 1, 1).getValues().findIndex((v) => String(v[0]).trim().toUpperCase() === code);
+  if (i < 0) return { ok: false, error: "notfound", message: "That coupon wasn't found." };
+  sh.deleteRow(i + 2);
+  return { ok: true };
+}
 
 function cartQuote_(b) {
   try {
@@ -2183,6 +2306,8 @@ function checkout_(b) {
   if (!priced.lines.length) return { ok: false, error: "empty", message: "Your cart is empty or its items are no longer in the shop." };
   if (priced.problems.length) return { ok: false, error: "changed", message: "Some items in your cart changed. Please check your cart again.", problems: priced.problems };
   if (b.coupon && !(priced.coupon && priced.coupon.ok)) return { ok: false, error: "coupon", message: (priced.coupon && priced.coupon.message) || "That coupon can't be used." };
+  if (cp && cp.c && cp.c.once && priced.coupon && priced.coupon.ok && usedCoupon_(ss, cp.code, c.customer.phone))
+    return { ok: false, error: "coupon", message: cp.code + " can be used once per customer, and this number has used it already." };
   if (Number(b.expectTotal) && Math.round(Number(b.expectTotal)) !== Math.round(priced.total)) return { ok: false, error: "changed", message: "Prices changed since you opened checkout. Please check the new total." };
   const amount = c.pay === "advance" ? priced.advance : priced.total;
   if (!(amount >= 1)) return { ok: false, error: "amount", message: "This order total can't be paid online." };

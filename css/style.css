@@ -3117,3 +3117,21 @@ html[lang="hi"] .receipt .ccoupon__form::before { content: "Coupon hai? 🏷️"
 .ccoupon__chip:hover { background: var(--accent); color: var(--white); border-style: solid; }
 .conotice--test { background: #e3e9ff; font-size: 1.2rem; margin-bottom: 18px; }
 .conotice--test p { font-size: .9rem; margin: 4px 0 0; }
+
+/* ---------- welcome offer / sale strip (set in the app) ---------- */
+.promobar { position: relative; z-index: 60; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 8px 46px 8px 16px;
+  background: var(--ink); color: var(--paper); font-size: .92rem; line-height: 1.25; text-align: center; overflow: hidden;
+  background-image: repeating-linear-gradient(-45deg, transparent 0 18px, rgba(255,255,255,.035) 18px 36px); animation: promoin .5s ease both; }
+@keyframes promoin { from { transform: translateY(-100%); opacity: 0; } to { transform: none; opacity: 1; } }
+.promobar__in { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 12px; }
+.promobar__title { font-size: 1.35rem; line-height: 1; color: #ffd27a; transform: rotate(-2deg); }
+.promobar__text { color: color-mix(in srgb, var(--paper) 88%, transparent); }
+.promobar__code { display: inline-flex; align-items: baseline; gap: 6px; padding: 5px 12px; border: 1.5px dashed var(--accent); border-radius: 8px; background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--white); font-weight: 700; font-size: .92rem; letter-spacing: .08em; cursor: pointer; transition: background .2s, transform .2s; }
+.promobar__code small { font: 500 .66rem var(--f-body); letter-spacing: 0; color: #ffd27a; }
+.promobar__code:hover { background: var(--accent); transform: rotate(-2deg) scale(1.04); }
+.promobar__go { color: #ffd27a; font-weight: 700; text-decoration: none; border-bottom: 1.5px dashed #ffd27a; }
+.promobar__x { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); width: 30px; height: 30px; border: 0; border-radius: 50%; background: transparent; color: var(--paper); cursor: pointer; font-size: .9rem; opacity: .7; }
+.promobar__x:hover { opacity: 1; background: rgba(255,255,255,.1); }
+@media (max-width: 640px) { .promobar { font-size: .82rem; padding: 7px 40px 7px 10px; } .promobar__title { font-size: 1.15rem; } }
+@media (prefers-reduced-motion: reduce) { .promobar { animation: none; } }
