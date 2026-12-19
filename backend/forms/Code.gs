@@ -2059,6 +2059,11 @@ const SHOP = {
   shipping: 299,      // flat delivery charge per order, all India (₹)
   packaging: 99,      // packaging charge per order (₹)
   freeShipAbove: 0,   // orders at or above this (after coupon) ship free; 0 = never
+  // shipping by region, never more than SHOP.shipping. PLACEHOLDER amounts: edit these, states not listed pay SHOP.shipping
+  shipBands: [
+    { name: "Gujarat", states: ["Gujarat"], amount: 99 },
+    { name: "Nearby states", states: ["Rajasthan", "Maharashtra", "Madhya Pradesh", "Chhattisgarh", "Goa", "Delhi", "Haryana", "Daman and Diu", "Dadra and Nagar Haveli and Daman and Diu"], amount: 199 }
+  ],
   advancePct: 50,     // a customer may pay this share now and the rest before dispatch
   salePct: 0,         // store-wide sale: % off every product that has no discount of its own
   banner: { on: false, title: "Welcome offer 🎉", text: "10% off your first order", code: "" },
@@ -2304,12 +2309,18 @@ function couponBoxOn_(ss, set, test) {
     return !!c.code && c.active && (!c.till || c.till.getTime() >= Date.now() - 86400000);
   });
 }
+// the delivery charge for one state: its band if it has one, never more than the cap (SHOP.shipping)
+function shipFor_(cfg, state) {
+  const band = (cfg.shipBands || []).find((x) => (x.states || []).indexOf(String(state || "")) >= 0);
+  const amt = band ? Math.min(Number(band.amount) || 0, Number(cfg.shipping) || 0) : Number(cfg.shipping) || 0;
+  return Object.assign({}, cfg, { shipping: amt });
+}
 function cartQuote_(b) {
   try {
     const ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty("SHEET_ID"));
     ensureHeaders_(ss);
     const pay = onlinePay_(b);
-    const priced = priceCart(b.items, shopProducts_(), couponFor_(ss, b.coupon), shopCfg_(pay.test), new Date());
+    const priced = priceCart(b.items, shopProducts_(), couponFor_(ss, b.coupon), shipFor_(shopCfg_(pay.test), b.state), new Date());
     return Object.assign({ ok: true, online: pay.on, testMode: !!pay.test, couponBox: couponBoxOn_(ss, shopSettings_(), pay.test) }, priced);
   } catch (e) { console.error(e); return { ok: false, error: "server", message: "Couldn't load prices. Please try again." }; }
 }
@@ -2327,7 +2338,7 @@ function checkout_(b) {
   const ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty("SHEET_ID"));
   ensureHeaders_(ss);
   const cp = couponFor_(ss, b.coupon);
-  const priced = priceCart(b.items, shopProducts_(), cp, shopCfg_(pay.test), new Date());
+  const priced = priceCart(b.items, shopProducts_(), cp, shipFor_(shopCfg_(pay.test), (c.address || {}).state), new Date());
   if (!priced.lines.length) return { ok: false, error: "empty", message: "Your cart is empty or its items are no longer in the shop." };
   if (priced.problems.length) return { ok: false, error: "changed", message: "Some items in your cart changed. Please check your cart again.", problems: priced.problems };
   if (b.coupon && !(priced.coupon && priced.coupon.ok)) return { ok: false, error: "coupon", message: (priced.coupon && priced.coupon.message) || "That coupon can't be used." };

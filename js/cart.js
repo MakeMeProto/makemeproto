@@ -210,8 +210,8 @@
   const lineFor = (x) => ({ id: x.id, option: x.option || "", size: x.size || "", material: x.material || "", colour: x.colour || "", text: x.text || "", note: x.note || "", qty: x.qty });
   api.lines = () => api.items().filter((x) => !x.gone).map(lineFor);
   api.base = () => location.href.split(/[?#]/)[0].replace(/[^/]*$/, "");
-  api.quote = (coupon) => (CONFIG.forms && CONFIG.forms.endpoint)
-    ? postEntry({ form: "cart", items: api.lines(), coupon: coupon == null ? api.coupon() : coupon, base: api.base() }).then((q) => (q && q.ok ? q : null)).catch(() => null)
+  api.quote = (coupon, state) => (CONFIG.forms && CONFIG.forms.endpoint)
+    ? postEntry({ form: "cart", items: api.lines(), coupon: coupon == null ? api.coupon() : coupon, state: state || "", base: api.base() }).then((q) => (q && q.ok ? q : null)).catch(() => null)
     : Promise.resolve(null);
   // the same numbers worked out here, for when the server can't be reached
   api.localQuote = () => {

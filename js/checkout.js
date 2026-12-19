@@ -37,7 +37,8 @@
     }
     function ask() {
       const n = ++asked;
-      api.quote().then((q) => {
+      const st = ($("#coState", box) || {}).value || "";
+      api.quote(undefined, st).then((q) => {
         if (n !== asked) return;
         if (q && api.coupon() && !(q.coupon && q.coupon.ok)) { couponMsg = { text: q.coupon ? q.coupon.message : "", bad: true, code: api.coupon() }; api.setCoupon(""); return; }
         quote = q || { failed: true }; render();
@@ -124,6 +125,7 @@
     function bind(full, adv) {
       const form = $("#coForm");
       form.addEventListener("change", (e) => {
+        if (e.target.id === "coState") ask();
         if (e.target.name === "pay") { pay = e.target.value; $("#coAmt").textContent = inr(pay === "advance" ? adv : full); $("#coBarAmt").textContent = inr(pay === "advance" ? adv : full); }
       });
       form.addEventListener("submit", (e) => { e.preventDefault(); payNow(); });
