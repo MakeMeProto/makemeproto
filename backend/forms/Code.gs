@@ -2087,8 +2087,13 @@ function checkShopSettings(d) {
   if (!(adv >= 10 && adv <= 100)) return { ok: false, error: "advance", message: "Advance must be between 10% and 100%." };
   const sale = Number(d.salePct) || 0;
   if (sale < 0 || sale > 90) return { ok: false, error: "sale", message: "The store-wide sale must be between 0% and 90%." };
-  return { ok: true, settings: { shipping: money(d.shipping, 5000), packaging: money(d.packaging, 5000), freeShipAbove: money(d.freeShipAbove, 1000000),
-    advancePct: adv, salePct: Math.round(sale), couponBox: d.couponBox !== false, banner: { on: !!b.on, title: clean(b.title, 40) || SHOP.banner.title, text: clean(b.text, 90) || SHOP.banner.text, code: code } } };
+  // shipping bands by state, from the app; a band is never more than the shipping cap
+  const shipCap = money(d.shipping, 5000);
+  const bands = Array.isArray(d.shipBands) ? d.shipBands.slice(0, 10).map((x) => ({ name: clean(x && x.name, 40) || "Band",
+    states: (Array.isArray(x && x.states) ? x.states : []).map((st) => clean(st, 60)).filter(Boolean).slice(0, 40), amount: money(x && x.amount, shipCap) }))
+    .filter((x) => x.states.length) : undefined;
+  return { ok: true, settings: { shipping: shipCap, packaging: money(d.packaging, 5000), freeShipAbove: money(d.freeShipAbove, 1000000),
+    advancePct: adv, salePct: Math.round(sale), couponBox: d.couponBox !== false, shipBands: bands, banner: { on: !!b.on, title: clean(b.title, 40) || SHOP.banner.title, text: clean(b.text, 90) || SHOP.banner.text, code: code } } };
 }
 function adminSaveShop_(d) {
   const c = checkShopSettings(d);
