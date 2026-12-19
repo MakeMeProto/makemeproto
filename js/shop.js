@@ -1,14 +1,14 @@
 /* =========================================================
    The Proto Shop: listing (shop.html) and product page (product.html)
    Products are managed in the MakeMeProto Ops app and loaded live.
-   Ordering: the order is saved (so it shows up in the app and on Track order),
-   then WhatsApp opens with everything filled in. No cart, no online payment.
+   Ordering: "Add to cart" (cart.js keeps the cart and wishlist), or "Order on WhatsApp":
+   the order is saved (so it shows up in the app and on Track order), then WhatsApp opens filled in.
    Uses helpers from main.js: $, $$, T, inr, escHtml, waLink, waFormat, postEntry, toast, phoneOk, CONFIG, LANG.
    ========================================================= */
 (() => {
   const KEY = "mmp-shop";
   const PAGE = document.body.dataset.page;
-  if (PAGE !== "shop" && PAGE !== "product") return;
+  if (PAGE !== "shop" && PAGE !== "product" && PAGE !== "wishlist") return;
 
   const CAT_ICON = { "Home decor": "🏠", Lamps: "💡", Gifts: "🎁", "Desk & office": "🖊️", Keychains: "🔑", Planters: "🪴", "Toys & games": "🧩", "Tools & parts": "🔧" };
   const icon = (cat) => CAT_ICON[cat] || "✨";
@@ -58,7 +58,11 @@
   function dot(c) {
     return `<i class="cdot" style="--c:${esc(c.hex || "#8E8E8E")}" title="${esc(c.name)}"></i>`;
   }
-  function card(p) {
+  const HEART = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-7.5-10.4A4.3 4.3 0 0 1 12 7.4a4.3 4.3 0 0 1 7.5 2.7c0 5.8-7.5 10.4-7.5 10.4Z"/></svg>`;
+  const heart = (p, cls) => { const on = !!window.mmpCart?.hasWish(p.id); return `<button type="button" class="wish ${cls || ""}${on ? " is-on" : ""}" data-wish="${esc(p.id)}" aria-pressed="${on}" aria-label="${T("Wishlist mein save karo", "Save to wishlist")}: ${esc(p.title)}">${HEART}</button>`; };
+  // the card is a link, so its heart sits beside it (a button inside a link isn't allowed)
+  const card = (p) => `<div class="pcardw">${cardLink(p)}${heart(p, "wish--card")}</div>`;
+  function cardLink(p) {
     const pct = off(p), cols = p.colours || [], from = (p.options || []).some((o) => o.add > 0);
     const meta = p.orders > 0 ? `🔥 ${p.orders} ${T("logon ne liya", p.orders === 1 ? "order" : "orders")}` : `🚚 ${ships(p)}`;
     return `<a class="pcard" href="${productUrl(p)}" data-id="${esc(p.id)}">
@@ -289,21 +293,30 @@
               <div class="qty"><button type="button" data-qty="-1" aria-label="${T("Kam", "Less")}">−</button><output id="pdpQty">${sel.qty}</output><button type="button" data-qty="1" aria-label="${T("Zyada", "More")}">+</button></div>
             </div>
             <div class="pdp__buy">
-              <div class="field-row">
-                <label class="field"><span>${T("Aapka naam", "Your name")}</span><input type="text" id="pdpName" autocomplete="name" maxlength="80" required></label>
-                <label class="field"><span>WhatsApp</span><input type="tel" id="pdpPhone" autocomplete="tel" inputmode="tel" maxlength="16" placeholder="98765 43210" required></label>
-              </div>
               <div class="pdp__total"><span class="mono">${T("Total", "Total")}</span><b id="pdpTotal">${inr(total())}</b></div>
-              <p class="pdp__nudge hand" aria-hidden="true">${T("Pehle baat, phir payment 🤝", "Chat first, pay later 🤝")}</p>
-              <button type="submit" class="btn btn--accent btn--block pdp__order">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Z"/></svg>
-                ${T("WhatsApp pe order karo", "Order on WhatsApp")}
-              </button>
+              <div class="pdp__cta">
+                <button type="button" class="btn btn--accent pdp__add" id="pdpAdd">
+                  <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 8h14l-1.2 11.1a2 2 0 0 1-2 1.9H8.2a2 2 0 0 1-2-1.9L5 8Z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/></svg>
+                  ${T("Cart mein daalo", "Add to cart")}
+                </button>
+                ${heart(p, "wish--pdp")}
+              </div>
+              <button type="button" class="btn btn--ink btn--block pdp__now" id="pdpNow">${T("Abhi kharido", "Buy now")} →</button>
               <p class="pdp__hint" id="pdpHint" aria-live="polite"></p>
+              <details class="pdp__wa">
+                <summary><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Z"/></svg>${T("WhatsApp pe order karna hai?", "Prefer to order on WhatsApp?")}</summary>
+                <p class="pdp__nudge hand">${T("Pehle baat, phir payment 🤝", "Chat first, pay later 🤝")}</p>
+                <div class="field-row">
+                  <label class="field"><span>${T("Aapka naam", "Your name")}</span><input type="text" id="pdpName" autocomplete="name" maxlength="80" required></label>
+                  <label class="field"><span>WhatsApp</span><input type="tel" id="pdpPhone" autocomplete="tel" inputmode="tel" maxlength="16" placeholder="98765 43210" required></label>
+                </div>
+                <button type="submit" class="btn btn--ghost btn--block pdp__order">${T("WhatsApp pe order bhejo", "Send order on WhatsApp")}</button>
+                <p class="pdp__hint" id="pdpWaHint" aria-live="polite"></p>
+              </details>
               <ul class="pdp__trust">
-                <li><b>💬</b>${T("Abhi koi payment nahi", "No payment now")}</li>
                 <li><b>🖨️</b>${T("Order pe fresh print", "Printed to order")}</li>
                 <li><b>📦</b>${T("~10 din mein ghar pe", "At your door in ~10 days")}</li>
+                <li><b>🛟</b>${T("Damage ya fit issue? Free fix", "Damaged or doesn't fit? Fixed free")}</li>
               </ul>
             </div>
           </form>
@@ -326,8 +339,8 @@
       // phones: a bar with the total and the order button, while the real button is off screen
       let bar = $("#pdpBar");
       if (!bar) { bar = document.createElement("div"); bar.id = "pdpBar"; bar.className = "pdpbar"; document.body.appendChild(bar); }
-      bar.innerHTML = `<div class="pdpbar__price"><span class="mono">${T("Total", "Total")}</span><b id="pdpBarTotal">${inr(total())}</b></div><button type="button" class="btn btn--accent pdpbar__go">${T("Order karo", "Order now")} →</button>`;
-      $(".pdpbar__go", bar).addEventListener("click", () => { $("#pdpName").scrollIntoView({ behavior: "smooth", block: "center" }); setTimeout(() => $("#pdpName").focus({ preventScroll: true }), 400); });
+      bar.innerHTML = `<div class="pdpbar__price"><span class="mono">${T("Total", "Total")}</span><b id="pdpBarTotal">${inr(total())}</b></div><button type="button" class="btn btn--accent pdpbar__go">${T("Cart mein daalo", "Add to cart")}</button>`;
+      $(".pdpbar__go", bar).addEventListener("click", () => addToCart(false));
       if ("IntersectionObserver" in window) {
         barIo?.disconnect();
         barIo = new IntersectionObserver(([e]) => { const show = !e.isIntersecting && e.boundingClientRect.top > 0; bar.classList.toggle("is-on", show); document.body.classList.toggle("pdpbar-on", show); });
@@ -339,9 +352,9 @@
 
     // re-draw, keeping what the visitor already typed
     function rerender() {
-      const k = $("#pdpName") ? { name: $("#pdpName").value, phone: $("#pdpPhone").value, text: $("#pdpText") ? $("#pdpText").value : sel.text } : null;
+      const k = $("#pdpName") ? { name: $("#pdpName").value, phone: $("#pdpPhone").value, text: $("#pdpText") ? $("#pdpText").value : sel.text, wa: $(".pdp__wa")?.open } : null;
       render();
-      if (k) { $("#pdpName").value = k.name; $("#pdpPhone").value = k.phone; sel.text = k.text; if ($("#pdpText")) $("#pdpText").value = k.text; }
+      if (k) { $("#pdpName").value = k.name; $("#pdpPhone").value = k.phone; sel.text = k.text; if ($("#pdpText")) $("#pdpText").value = k.text; if (k.wa) $(".pdp__wa").open = true; }
     }
     // update just the numbers (keeps typing focus)
     function refreshTotals() {
@@ -370,12 +383,31 @@
         try { if (navigator.share) await navigator.share({ title: p.title, text: `${p.title} · MakeMeProto`, url }); else { await navigator.clipboard.writeText(url); toast({ icon: "🔗", title: T("Link copy ho gaya", "Link copied"), timeout: 2500 }); } } catch (e) { /* cancelled */ }
       });
       f.addEventListener("submit", order);
+      $("#pdpAdd").addEventListener("click", () => addToCart(false));
+      $("#pdpNow").addEventListener("click", () => addToCart(true));
       try { const me = JSON.parse(localStorage.getItem("mmp-me") || "null"); if (me) { if (!$("#pdpName").value) $("#pdpName").value = me.name || ""; if (!$("#pdpPhone").value) $("#pdpPhone").value = me.phone || ""; } } catch (e) { /* no storage */ }
+    }
+
+    // the cart keeps one line per product + choices; adding the same again raises the quantity
+    function addToCart(buyNow) {
+      const hint = $("#pdpHint"), text = ($("#pdpText")?.value || "").trim();
+      hint.classList.remove("is-error"); hint.textContent = "";
+      if (p.personalise && !text) {
+        hint.textContent = T(`Pehle "${p.personalise}" likho.`, `Please fill in "${p.personalise}" first.`); hint.classList.add("is-error");
+        $("#pdpText").scrollIntoView({ behavior: "smooth", block: "center" }); $("#pdpText").focus({ preventScroll: true }); return;
+      }
+      if (!window.mmpCart) return;
+      mmpCart.add({ id: p.id, slug: p.slug || "", title: p.title, category: p.category, thumb: (p.thumbs || p.images || [])[0] || "", price: unit(),
+        option: sel.option ? sel.option.name : "", material: (p.materials || []).length > 1 ? sel.material : "", colour: sel.colour ? sel.colour.name : "", hex: sel.colour ? sel.colour.hex || "" : "",
+        text, textLabel: p.personalise || "", qty: sel.qty });
+      if (buyNow) { location.href = "cart.html"; return; }
+      mmpCart.openDrawer();
+      sel.qty = 1; refreshTotals();
     }
 
     async function order(e) {
       e.preventDefault();
-      const hint = $("#pdpHint"), name = $("#pdpName").value.trim(), phone = $("#pdpPhone").value.trim(), text = ($("#pdpText")?.value || "").trim();
+      const hint = $("#pdpWaHint"), name = $("#pdpName").value.trim(), phone = $("#pdpPhone").value.trim(), text = ($("#pdpText")?.value || "").trim();
       const say = (m) => { hint.textContent = m; hint.classList.add("is-error"); };
       hint.classList.remove("is-error"); hint.textContent = "";
       if (name.length < 2) { say(T("Apna naam daalo.", "Please add your name.")); $("#pdpName").focus(); return; }
@@ -441,5 +473,28 @@
     load(show);
   }
 
-  document.addEventListener("DOMContentLoaded", () => (PAGE === "shop" ? initListing() : initProduct()));
+  /* =========================================================
+     Wishlist (wishlist.html): the saved designs, from the live list
+     ========================================================= */
+  function initWishlist() {
+    const grid = $("#wishGrid");
+    function render(final) {
+      const ids = window.mmpCart ? mmpCart.wish() : [];
+      const list = ids.map((id) => (products || []).find((p) => p.id === id)).filter(Boolean);
+      $("#wishCount").textContent = ids.length ? `${ids.length} ${ids.length === 1 ? T("design save hai", "saved design") : T("designs save hain", "saved designs")}` : "";
+      grid.setAttribute("aria-busy", "false");
+      if (!products && ids.length) { grid.innerHTML = skeletons(Math.min(ids.length, 4)); return; }
+      if (!list.length) {
+        grid.innerHTML = `<div class="pgrid__empty"><p class="pgrid__emoji" aria-hidden="true">💛</p><h3>${ids.length && final ? T("Saved designs ab shop mein nahi hain", "Your saved designs are no longer in the shop") : T("Wishlist abhi khaali hai", "Your wishlist is empty")}</h3><p>${T("Kisi bhi design pe ♡ dabao, woh yahan save ho jayega.", "Tap the ♡ on any design to save it here for later.")}</p><a href="shop.html" class="btn btn--accent">🛍️ ${T("Shop dekho", "Browse the shop")}</a></div>`;
+        return;
+      }
+      grid.innerHTML = list.map(card).join("");
+    }
+    addEventListener("mmp:cart", () => render(true));
+    addEventListener("mmp:lang", () => render(true));
+    render(false);
+    load((final) => render(final));
+  }
+
+  document.addEventListener("DOMContentLoaded", () => (PAGE === "shop" ? initListing() : PAGE === "wishlist" ? initWishlist() : initProduct()));
 })();

@@ -18,6 +18,11 @@ const CONFIG = {
   community: "https://chat.whatsapp.com/B8mMWGawUccGTI1NfGah29",                     // the 3D Adda WhatsApp community invite link (leave "" to use a WhatsApp message instead)
   maxFileMb: 500,                    // biggest STL the quote calculator will read
 
+  // Shop cart: flat shipping per order across India in ₹ (null = "added at checkout", 0 = free),
+  // and whether the cart offers online checkout (Razorpay) or only "Order on WhatsApp".
+  shipping: null,
+  checkout: false,
+
   // Visitor stats: Cloudflare Web Analytics (free, no cookies). Paste the token from
   // Cloudflare → Analytics & Logs → Web Analytics → makemeproto.com → "Manage site" (the token in the JS snippet).
   // Only counts visits on the live site, never the test sites or a local copy.

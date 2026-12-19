@@ -16,7 +16,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 SITE = "https://makemeproto.com/"
 START, END = "<!-- @seo -->", "<!-- @end-seo -->"
 SKIP = {"404.html"}
-NO_INDEX = {"404.html", "product.html"}   # product.html only works with a product in the address
+NO_INDEX = {"404.html", "product.html", "cart.html", "wishlist.html"}   # product.html only works with a product in the address
 
 # What Google shows about the business. Keep it the same as the Google Business Profile.
 BUSINESS = {
