@@ -665,7 +665,7 @@ function adminAction_(ss, action, d, who) {
     case "saveProduct": return adminSaveProduct_(ss, d, who);
     case "deleteProduct": return adminDeleteProduct_(ss, d);
     case "moveProduct": return adminMoveProduct_(ss, d);
-    case "appVersion": return { ok: true, release: appRelease_(), test: testRelease_() };
+    case "appVersion": return { ok: true, release: appRelease_() };
     case "payLinks": return adminPayLinks_(ss);
     case "createPayLink": return adminCreatePayLink_(ss, d, who);
     case "cancelPayLink": return adminCancelPayLink_(ss, d);
@@ -1609,42 +1609,23 @@ function serviceDue(doneJobs, logs, every) {
 function release_(b) {
   const key = PropertiesService.getScriptProperties().getProperty("RELEASE_KEY");
   if (!key || String(b.key || "") !== key) return { ok: false, error: "auth", message: "Not allowed." };
-  const props = PropertiesService.getScriptProperties();
-  // a pull request closed: its test build is no longer offered in the app
-  if (b.test === true && b.clear === true) {
-    const cur = testRelease_();
-    if (cur && (!b.pr || Number(cur.pr) === Number(b.pr))) props.deleteProperty("TEST_RELEASE");
-    return { ok: true };
-  }
   const code = Math.round(Number(b.versionCode) || 0);
   if (!(code > 0) || !b.apk) return { ok: false, error: "release", message: "Missing version or APK." };
+  const props = PropertiesService.getScriptProperties();
   let folder;
   const fid = props.getProperty("RELEASE_FOLDER_ID");
   try { folder = fid ? DriveApp.getFolderById(fid) : null; } catch (e) { folder = null; }
   if (!folder) { folder = child_(DriveApp.getFolderById(props.getProperty("FOLDER_ID")), "App releases"); props.setProperty("RELEASE_FOLDER_ID", folder.getId()); }
-  // MMP Ops TEST, built for a pull request: kept apart, and never offered as an update to the real app
-  const test = b.test === true;
-  if (test) folder = child_(folder, "Test builds");
-  const name = (test ? "makemeproto-ops-TEST-" : "makemeproto-ops-") + clean(b.versionName, 30) + ".apk";
+  const name = "makemeproto-ops-" + clean(b.versionName, 20) + ".apk";
   const file = folder.createFile(Utilities.newBlob(Utilities.base64Decode(String(b.apk)), "application/vnd.android.package-archive", name));
   file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-  const info = { versionCode: code, versionName: clean(b.versionName, 30), notes: clean(b.notes, 1000), fileId: file.getId(), size: file.getSize(), date: stamp_() };
-  if (test) { info.pr = Math.round(Number(b.pr) || 0); info.title = clean(b.title, 120); }
-  props.setProperty(test ? "TEST_RELEASE" : "APP_RELEASE", JSON.stringify(info));
+  const info = { versionCode: code, versionName: clean(b.versionName, 20), notes: clean(b.notes, 1000), fileId: file.getId(), size: file.getSize(), date: stamp_() };
+  props.setProperty("APP_RELEASE", JSON.stringify(info));
   // keep the last three APKs, bin older ones
   const all = [], it = folder.getFiles();
   while (it.hasNext()) all.push(it.next());
   all.sort((a, b2) => b2.getDateCreated() - a.getDateCreated()).slice(3).forEach((f) => f.setTrashed(true));
-  return { ok: true, release: Object.assign({ url: "https://drive.usercontent.google.com/download?id=" + info.fileId + "&export=download&confirm=t" }, info) };
-}
-// the test build waiting for a phone test, if a pull request has one
-function testRelease_() {
-  try {
-    const info = JSON.parse(PropertiesService.getScriptProperties().getProperty("TEST_RELEASE") || "null");
-    if (!info) return null;
-    info.url = "https://drive.usercontent.google.com/download?id=" + info.fileId + "&export=download&confirm=t";
-    return info;
-  } catch (e) { return null; }
+  return { ok: true, release: info };
 }
 function appRelease_() {
   try {
