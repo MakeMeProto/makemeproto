@@ -1645,16 +1645,24 @@ function initReviews() {
     const stars = (n) => "★★★★★".slice(0, n) + "☆☆☆☆☆".slice(0, 5 - n);
     let rating = 0;
 
+    // reviews as sticky notes: four paper colours and small tilts, like the notes on the About page
+    const NOTES = ["#fff1a8", "#ffd9c7", "#cfeee2", "#e3e0ff"], TILTS = [-2, 1.5, -1, 2, -1.5, 1];
     function show(r) {
       const items = (r && r.ok && r.reviews) || [];
       sum.innerHTML = items.length
-        ? `<span class="rv__stars" aria-hidden="true">${stars(Math.round(r.average))}</span><b>${r.average.toFixed(1)}</b><span class="rv__count">${r.count} review${r.count === 1 ? "" : "s"}</span>`
-        : `<span class="rv__count">${product ? "No reviews yet. Bought this? Be the first to tell others." : "No reviews yet. Ordered from us? Tell others how it went."}</span>`;
-      list.innerHTML = items.map((x) => `<article class="rv__card">
-          <p class="rv__head"><span class="rv__stars" aria-label="${x.rating} out of 5">${stars(x.rating)}</span>${x.verified ? `<span class="rv__badge">✓ Verified buyer</span>` : ""}</p>
-          <p class="rv__text">${escHtml(x.text)}</p>
-          <p class="rv__by mono">${escHtml(x.name)} · ${escHtml(x.date)}${!product && x.product ? ` · <a href="product.html?id=${encodeURIComponent(x.productId)}">${escHtml(x.product)}</a>` : ""}</p>
-        </article>`).join("");
+        ? `<span class="rv__stamp"><b>${r.average.toFixed(1)}</b><span class="rv__stars" aria-hidden="true">${stars(Math.round(r.average))}</span><span class="hand">${r.count} happy ${r.count === 1 ? "review" : "reviews"}</span></span>`
+        : "";
+      list.innerHTML = items.length
+        ? items.map((x, i) => `<article class="rv__card" style="--n:${NOTES[i % NOTES.length]};--tilt:${TILTS[i % TILTS.length]}deg">
+            <p class="rv__head"><span class="rv__stars" aria-label="${x.rating} out of 5">${stars(x.rating)}</span>${x.verified ? `<span class="rv__badge">✓ Verified buyer</span>` : ""}</p>
+            <p class="rv__text">${escHtml(x.text)}</p>
+            <p class="rv__by"><span class="hand">— ${escHtml(x.name)}</span><span class="mono">${escHtml(x.date)}</span></p>
+            ${!product && x.product ? `<a class="rv__product" href="product.html?id=${encodeURIComponent(x.productId)}">${escHtml(x.product)} →</a>` : ""}
+          </article>`).join("")
+        : `<article class="rv__card rv__card--empty" style="--n:#fff1a8;--tilt:-1.5deg">
+            <p class="hand rv__emptytitle">${product ? "No reviews yet!" : "Be the first one here!"}</p>
+            <p class="rv__text">${product ? "Bought this? Tell others how it turned out. It takes a minute." : "Ordered from us? Tell others how it went. It takes a minute."}</p>
+          </article>`;
       box.hidden = false;
     }
     if (formsOn()) {
@@ -1667,9 +1675,15 @@ function initReviews() {
       toggle.setAttribute("aria-expanded", String(!form.hidden));
       if (!form.hidden) $("input[name=name]", form)?.focus();
     });
+    const MOODS = ["", "Oops 😕", "Hmm, okay 😐", "Pretty good 🙂", "Nice! 😊", "Loved it! 🤩"], mood = $("[data-rv-mood]", form);
+    function paintStars() {
+      $$("[data-star]", form).forEach((x) => { const n = Number(x.dataset.star); x.classList.toggle("is-on", n <= rating); x.setAttribute("aria-checked", String(n === rating)); });
+      if (mood) mood.textContent = MOODS[rating] || "";
+    }
     $$("[data-star]", form).forEach((b) => b.addEventListener("click", () => {
       rating = Number(b.dataset.star);
-      $$("[data-star]", form).forEach((x) => { const on = Number(x.dataset.star) <= rating; x.classList.toggle("is-on", on); x.setAttribute("aria-checked", String(Number(x.dataset.star) === rating)); });
+      paintStars();
+      b.classList.remove("is-pop"); void b.offsetWidth; b.classList.add("is-pop");   // a little bounce on the star you tapped
     }));
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -1684,7 +1698,7 @@ function initReviews() {
         const res = await fetch(CONFIG.forms.endpoint, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({
           form: "review", product, name, rating, text, ref: String(f.get("ref") || "").trim(), phone: String(f.get("phone") || "").trim(), website: honeypot(form) }) }).then((x) => x.json());
         if (res && res.ok) {
-          form.reset(); rating = 0; $$("[data-star]", form).forEach((x) => x.classList.remove("is-on"));
+          form.reset(); rating = 0; paintStars();
           form.hidden = true; toggle?.setAttribute("aria-expanded", "false");
           toast({ kind: "ok", icon: "🙏", title: "Thank you for your review!", text: "It will show here once we've read it.", timeout: 8000 });
         } else setHint(hint, (res && res.message) || "That didn't go through. Please try again.", true);
