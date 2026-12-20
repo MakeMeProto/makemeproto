@@ -17,7 +17,7 @@
     .map((l, i) => `<li class="${i < at ? "is-done" : i === at ? "is-now" : ""}"${i === at ? ' aria-current="step"' : ""}><span aria-hidden="true">${i < at ? "✓" : i + 1}</span>${l}</li>`).join("")}</ol>`;
   const itemRow = (x) => `<li class="coitem">
       ${x.thumb ? `<img src="${esc(x.thumb)}" alt="" loading="lazy">` : `<span class="coitem__none" aria-hidden="true">🛍️</span>`}
-      <div><b>${esc(x.title)}</b><small>${[x.option, x.size ? `Head ${x.size}` : "", x.material, x.colour, x.text ? `${x.textLabel || "Name"}: “${x.text}”` : ""].filter(Boolean).map(esc).join(" · ")}</small>${x.note ? `<small class="coitem__note">✏️ ${esc(x.note)}</small>` : ""}</div>
+      <div><b>${esc(x.title)}</b><small>${[x.option, x.size ? `Head ${x.size}` : "", x.material, x.colour, x.text ? `${x.textLabel || "Name"}: “${x.text}”` : "", x.photo ? "📷 Your photo added" : ""].filter(Boolean).map(esc).join(" · ")}</small>${x.note ? `<small class="coitem__note">✏️ ${esc(x.note)}</small>` : ""}</div>
       <span class="coitem__q mono">× ${x.qty}</span><b class="coitem__p">${inr(x.total != null ? x.total : x.price * x.qty)}</b></li>`;
 
   /* =========================================================
