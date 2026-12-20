@@ -310,6 +310,44 @@
       </div>
     </section>
 
+    <!-- ===== CUSTOMER FEEDBACK ===== -->
+    <section class="section rv" id="feedback" data-reviews hidden>
+      <div class="wrap">
+        <div class="section__head rv__headrow">
+          <div>
+            <h2 data-hi="Customers kya &lt;span class=&quot;squiggle&quot;&gt;kehte&lt;/span&gt; hain">What customers <span class="squiggle">say</span></h2>
+            <p class="hand rv__aside" data-hi="Asli customers, asli baatein. Har ek hum padhte hain ✍️">Real words from real customers. We read every one ✍️</p>
+          </div>
+          <div class="rv__side">
+            <p class="rv__summary" data-rv-summary></p>
+            <button type="button" class="btn btn--accent" data-rv-write aria-expanded="false"><span data-hi="✍️ Review likho">✍️ Write a review</span></button>
+          </div>
+        </div>
+        <form class="rv__form" data-rv-form hidden novalidate>
+          <p class="rv__sticky hand" aria-hidden="true" data-hi="Har review hum khud padhte hain 💛">We read every single one 💛</p>
+          <div class="hp" aria-hidden="true"><label>Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+          <div class="field"><span data-hi="Kitne stars?">How many stars?</span>
+            <div class="rv__pickrow">
+              <div class="rv__pick" role="radiogroup" aria-label="Rating">
+                <button type="button" role="radio" aria-checked="false" data-star="1" aria-label="1 star">★</button><button type="button" role="radio" aria-checked="false" data-star="2" aria-label="2 stars">★</button><button type="button" role="radio" aria-checked="false" data-star="3" aria-label="3 stars">★</button><button type="button" role="radio" aria-checked="false" data-star="4" aria-label="4 stars">★</button><button type="button" role="radio" aria-checked="false" data-star="5" aria-label="5 stars">★</button>
+              </div>
+              <span class="hand rv__mood" data-rv-mood aria-live="polite"></span>
+            </div>
+          </div>
+          <label class="field"><span data-hi="Aapka naam">Your name</span><input type="text" name="name" maxlength="40" autocomplete="name" required></label>
+          <label class="field"><span data-hi="Aapka review">Your review</span><textarea name="text" rows="4" maxlength="600" placeholder="How was your order with us? The print, the price, the delivery…" required></textarea></label>
+          <div class="field-row">
+            <label class="field"><span>Order number <em>(optional)</em></span><input type="text" name="ref" maxlength="12" placeholder="Q-2412-ABC" autocapitalize="characters"></label>
+            <label class="field"><span>Phone <em>(optional)</em></span><input type="tel" name="phone" maxlength="15" inputmode="tel" autocomplete="tel" placeholder="98765 43210"></label>
+          </div>
+          <p class="rv__note">Add your order number and phone to get a <b>Verified buyer</b> stamp. Your phone is never shown.</p>
+          <p class="rv__hint" data-rv-hint role="status"></p>
+          <button type="submit" class="btn btn--accent"><span data-hi="Review bhejo">Send my review</span></button>
+        </form>
+        <div class="rv__list" data-rv-list></div>
+      </div>
+    </section>
+
     <!-- ===== CONTACT STRIP ===== -->
     <section class="section section--ink homecta" id="hello">
       <div class="wrap homecta__inner">

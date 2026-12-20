@@ -1534,6 +1534,7 @@ function initTrack() {
   const q = new URLSearchParams(location.search).get("ref");
   if (q) { ref.value = q.toUpperCase().slice(0, 12); setTimeout(() => phone.focus({ preventScroll: true }), 300); }
   ref.addEventListener("input", () => { const p = ref.selectionStart; ref.value = ref.value.toUpperCase().replace(/\s/g, ""); ref.setSelectionRange(p, p); });
+  linkPaidReturn(q);
 
   function render(r) {
     const stopped = r.state === "cancelled" || r.state === "hold";
@@ -1613,6 +1614,98 @@ function initTrack() {
     if (e.target.closest("[data-another]")) { out.hidden = true; ref.value = ""; ref.focus(); form.scrollIntoView({ behavior: "smooth", block: "center" }); history.replaceState(null, "", location.pathname); }
   });
   addEventListener("mmp:lang", () => { if (last && !out.hidden) render(last); });
+}
+
+// Back from a payment link we sent on WhatsApp: Razorpay adds these to the address. The backend checks
+// Razorpay's signature, records the payment and confirms the order; here we only say how it went.
+function linkPaidReturn(ref) {
+  const sp = new URLSearchParams(location.search);
+  if (!sp.get("razorpay_payment_link_id") || !formsOn()) return;
+  const keys = ["razorpay_payment_id", "razorpay_payment_link_id", "razorpay_payment_link_reference_id", "razorpay_payment_link_status", "razorpay_signature"];
+  const body = { form: "linkPaid" };
+  keys.forEach((k) => { body[k] = sp.get(k) || ""; });
+  history.replaceState(null, "", location.pathname + (ref ? "?ref=" + encodeURIComponent(ref.toUpperCase()) : ""));
+  const t = toast({ icon: "⏳", title: "Checking your payment…", text: "One moment.", progress: true });
+  fetch(CONFIG.forms.endpoint, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body) })
+    .then((x) => x.json())
+    .then((r) => {
+      if (r && r.ok) t.update({ kind: "ok", icon: "✅", progress: false, title: "Payment received, thank you!",
+        text: inr(r.amount) + " for order " + r.ref + "." + (r.confirmed ? " Your order is confirmed." : "") + " Add your phone number below to see your order." });
+      else t.update({ kind: "error", icon: "⚠️", progress: false, title: "We couldn't confirm it yet", text: (r && r.message) || "Please WhatsApp us your order number." });
+    })
+    .catch(() => t.update({ kind: "error", icon: "⚠️", progress: false, title: "No connection", text: "If money was taken, it's safe. Refresh this page to check again, or WhatsApp us." }));
+}
+
+/* ---------- Reviews: on each product page and the home page; new ones wait for our approval ---------- */
+function initReviews() {
+  $$("[data-reviews]").forEach((box) => {
+    const fromUrl = box.dataset.productParam ? new URLSearchParams(location.search).get(box.dataset.productParam) || "" : "";
+    const product = box.dataset.product || fromUrl;
+    const list = $("[data-rv-list]", box), sum = $("[data-rv-summary]", box), form = $("[data-rv-form]", box), toggle = $("[data-rv-write]", box);
+    const stars = (n) => "★★★★★".slice(0, n) + "☆☆☆☆☆".slice(0, 5 - n);
+    let rating = 0;
+
+    // reviews as sticky notes: four paper colours and small tilts, like the notes on the About page
+    const NOTES = ["#fff1a8", "#ffd9c7", "#cfeee2", "#e3e0ff"], TILTS = [-2, 1.5, -1, 2, -1.5, 1];
+    function show(r) {
+      const items = (r && r.ok && r.reviews) || [];
+      sum.innerHTML = items.length
+        ? `<span class="rv__stamp"><b>${r.average.toFixed(1)}</b><span class="rv__stars" aria-hidden="true">${stars(Math.round(r.average))}</span><span class="hand">${r.count} happy ${r.count === 1 ? "review" : "reviews"}</span></span>`
+        : "";
+      list.innerHTML = items.length
+        ? items.map((x, i) => `<article class="rv__card" style="--n:${NOTES[i % NOTES.length]};--tilt:${TILTS[i % TILTS.length]}deg">
+            <p class="rv__head"><span class="rv__stars" aria-label="${x.rating} out of 5">${stars(x.rating)}</span>${x.verified ? `<span class="rv__badge">✓ Verified buyer</span>` : ""}</p>
+            <p class="rv__text">${escHtml(x.text)}</p>
+            <p class="rv__by"><span class="hand">— ${escHtml(x.name)}</span><span class="mono">${escHtml(x.date)}</span></p>
+            ${!product && x.product ? `<a class="rv__product" href="product.html?id=${encodeURIComponent(x.productId)}">${escHtml(x.product)} →</a>` : ""}
+          </article>`).join("")
+        : `<article class="rv__card rv__card--empty" style="--n:#fff1a8;--tilt:-1.5deg">
+            <p class="hand rv__emptytitle">${product ? "No reviews yet!" : "Be the first one here!"}</p>
+            <p class="rv__text">${product ? "Bought this? Tell others how it turned out. It takes a minute." : "Ordered from us? Tell others how it went. It takes a minute."}</p>
+          </article>`;
+      box.hidden = false;
+    }
+    if (formsOn()) {
+      fetch(CONFIG.forms.endpoint, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ form: "reviews", product }) })
+        .then((x) => x.json()).then(show).catch(() => show(null));
+    } else show(null);
+
+    toggle?.addEventListener("click", () => {
+      form.hidden = !form.hidden;
+      toggle.setAttribute("aria-expanded", String(!form.hidden));
+      if (!form.hidden) $("input[name=name]", form)?.focus();
+    });
+    const MOODS = ["", "Oops 😕", "Hmm, okay 😐", "Pretty good 🙂", "Nice! 😊", "Loved it! 🤩"], mood = $("[data-rv-mood]", form);
+    function paintStars() {
+      $$("[data-star]", form).forEach((x) => { const n = Number(x.dataset.star); x.classList.toggle("is-on", n <= rating); x.setAttribute("aria-checked", String(n === rating)); });
+      if (mood) mood.textContent = MOODS[rating] || "";
+    }
+    $$("[data-star]", form).forEach((b) => b.addEventListener("click", () => {
+      rating = Number(b.dataset.star);
+      paintStars();
+      b.classList.remove("is-pop"); void b.offsetWidth; b.classList.add("is-pop");   // a little bounce on the star you tapped
+    }));
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const hint = $("[data-rv-hint]", form), btn = $("button[type=submit]", form), f = new FormData(form);
+      const name = String(f.get("name") || "").trim(), text = String(f.get("text") || "").trim();
+      if (name.length < 2) { setHint(hint, "Please add your name.", true); return; }
+      if (!rating) { setHint(hint, "Tap the stars to rate it.", true); return; }
+      if (text.length < 10) { setHint(hint, "Write a few words about it.", true); return; }
+      if (!formsOn()) { setHint(hint, "Reviews aren't open right now. Please WhatsApp us instead.", true); return; }
+      setHint(hint, ""); busy(btn, true, "Sending…");
+      try {
+        const res = await fetch(CONFIG.forms.endpoint, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({
+          form: "review", product, name, rating, text, ref: String(f.get("ref") || "").trim(), phone: String(f.get("phone") || "").trim(), website: honeypot(form) }) }).then((x) => x.json());
+        if (res && res.ok) {
+          form.reset(); rating = 0; paintStars();
+          form.hidden = true; toggle?.setAttribute("aria-expanded", "false");
+          toast({ kind: "ok", icon: "🙏", title: "Thank you for your review!", text: "It will show here once we've read it.", timeout: 8000 });
+        } else setHint(hint, (res && res.message) || "That didn't go through. Please try again.", true);
+      } catch (err) { setHint(hint, "No connection. Please try again.", true); }
+      finally { busy(btn, false); }
+    });
+  });
 }
 
 /* ---------- Colour theme switcher ---------- */
@@ -2570,6 +2663,7 @@ document.addEventListener("DOMContentLoaded", () => {
   initGallery();
   initNewsletter();
   initTrack();
+  initReviews();
   flushOutbox();
   initScreens();
   initUses();
