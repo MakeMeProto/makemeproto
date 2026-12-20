@@ -49,10 +49,10 @@ const TABS = {
   careers: ["Received", "Reference", "Status", "Position", "Applicant name", "Phone number", "Email address", "City", "Portfolio link", "Cover note", "Attachments", "Submitted from"],
   newsletter: ["Subscribed", "Reference", "Status", "Email address", "First name", "Interests", "Language", "Submitted from", "Unsubscribe key"],
 };
-const HEADER_VERSION = "15";
+const HEADER_VERSION = "16";
 
 /* Order stages the customer sees on the Track order page. Pick one from the Status dropdown in the Quotes tab. */
-const ORDER_STATUSES = ["New", "Quote sent", "Confirmed", "3D modeling", "Printing", "Ready", "Shipped", "Delivered", "On hold", "Cancelled"];   // bump when the headers above change; the sheet is updated on the next entry
+const ORDER_STATUSES = ["New", "Quote sent", "Confirmed", "3D modeling", "Printing", "Ready", "Shipped", "Delivered", "On hold", "Cancelled", "Refunded"];   // bump when the headers above change; the sheet is updated on the next entry
 const TAB_TITLES = { quote: "Quotes", contact: "Contact", careers: "Careers", newsletter: "Subscribers" };
 const PREFIX = { quote: "Q", contact: "C", careers: "J", newsletter: "N" };
 
@@ -992,7 +992,7 @@ function autoPlan(status, flags, jobs) {
   if (stage === 2) plan.push("startJobs");
   if (stage >= 3) plan.push("finishJobs");
   if (stage >= 4 && !flags.packed) plan.push("pack");
-  if (status === "Cancelled" && open.some((j) => j.status === "Queued")) plan.push("dropQueued");
+  if ((status === "Cancelled" || status === "Refunded") && open.some((j) => j.status === "Queued")) plan.push("dropQueued");
   return plan;
 }
 function autoForOrder_(ss, o, who) {
@@ -1747,7 +1747,7 @@ function galleryItem(m) {
 // Which step of the tracker a Status is on (works with the dropdown values and similar words)
 function orderStage(status) {
   const t = String(status || "").toLowerCase();
-  if (/cancel/.test(t)) return { stage: -1, state: "cancelled" };
+  if (/cancel|refund/.test(t)) return { stage: -1, state: "cancelled" };   // Refunded: stopped, the page still shows "Status: Refunded"
   if (/hold|paused|waiting/.test(t)) return { stage: -1, state: "hold" };
   if (/deliver|picked up|collected|complete|done/.test(t)) return { stage: 6, state: "delivered" };
   if (/ship|dispatch|courier|out for/.test(t)) return { stage: 5, state: "active" };
