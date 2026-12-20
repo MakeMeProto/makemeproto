@@ -2333,7 +2333,7 @@ html.price-updated :is([data-rate], [data-min-price], .mat__price, .ex__price, #
 .pcard__body { position: relative; z-index: 1; flex: 1; display: grid; grid-template-rows: auto auto 1fr auto; gap: 4px; padding: 16px; }
 .pcard__cat { font-size: .7rem; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); margin: 0; }
 /* the sale sits right before the category, so the photo stays clean */
-.pcard__cat:has(.pcard__off) { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pcard__body > .pcard__cat { display: flex; align-items: center; gap: 8px; min-height: 20px; }
 .pcard__off { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 99px; background: var(--accent); color: var(--white);
   font: 700 .68rem/1 var(--f-body); letter-spacing: .02em; text-transform: none; }
 .pcard__title { font: 700 1.06rem/1.3 var(--f-display); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 2.6em; }
