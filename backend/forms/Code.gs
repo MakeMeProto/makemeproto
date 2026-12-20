@@ -49,10 +49,10 @@ const TABS = {
   careers: ["Received", "Reference", "Status", "Position", "Applicant name", "Phone number", "Email address", "City", "Portfolio link", "Cover note", "Attachments", "Submitted from"],
   newsletter: ["Subscribed", "Reference", "Status", "Email address", "First name", "Interests", "Language", "Submitted from", "Unsubscribe key"],
 };
-const HEADER_VERSION = "15";
+const HEADER_VERSION = "16";
 
 /* Order stages the customer sees on the Track order page. Pick one from the Status dropdown in the Quotes tab. */
-const ORDER_STATUSES = ["New", "Quote sent", "Confirmed", "3D modeling", "Printing", "Ready", "Shipped", "Delivered", "On hold", "Cancelled"];   // bump when the headers above change; the sheet is updated on the next entry
+const ORDER_STATUSES = ["New", "Quote sent", "Confirmed", "3D modeling", "Printing", "Ready", "Shipped", "Delivered", "On hold", "Cancelled", "Refunded"];   // bump when the headers above change; the sheet is updated on the next entry
 const TAB_TITLES = { quote: "Quotes", contact: "Contact", careers: "Careers", newsletter: "Subscribers" };
 const PREFIX = { quote: "Q", contact: "C", careers: "J", newsletter: "N" };
 
@@ -934,6 +934,17 @@ function adminUpdateOrder_(ss, d, who) {
   [["name", 4, 120], ["phone", 5, 30], ["material", 6, 60], ["quantity", 9, 20], ["weight", 10, 40], ["size", 11, 60], ["estimate", 12, 40], ["notes", 13, 500], ["title", 30, 80], ["theirRef", 31, 40]].forEach(([k, col, max]) => {
     if (d[k] != null) sh.getRange(row, col).setValue(cell(clean(d[k], max)));
   });
+  // the day the order came in, when added late or entered wrong; the time of day is kept
+  if (d.received != null) {
+    const day = orderDay(d.received);
+    if (day) {
+      // the cell may hold a real date (Sheets turns typed dates into dates) or the text the app wrote
+      const cur = sh.getRange(row, 1).getValue();
+      const curDate = cur instanceof Date ? cur : new Date(Date.parse(String(cur).split(",")[0]));
+      const curDay = isNaN(curDate.getTime()) ? "" : Utilities.formatDate(curDate, "Asia/Kolkata", "yyyy-MM-dd");
+      if (curDay !== day) sh.getRange(row, 1).setValue(receivedText(day, cur instanceof Date ? Utilities.formatDate(cur, "Asia/Kolkata", "HH:mm") : String(cur)));
+    }
+  }
   let noteChanged = false;
   if (d.teamNote != null) {
     const note = clean(d.teamNote, 500);
@@ -981,7 +992,7 @@ function autoPlan(status, flags, jobs) {
   if (stage === 2) plan.push("startJobs");
   if (stage >= 3) plan.push("finishJobs");
   if (stage >= 4 && !flags.packed) plan.push("pack");
-  if (status === "Cancelled" && open.some((j) => j.status === "Queued")) plan.push("dropQueued");
+  if ((status === "Cancelled" || status === "Refunded") && open.some((j) => j.status === "Queued")) plan.push("dropQueued");
   return plan;
 }
 function autoForOrder_(ss, o, who) {
@@ -1420,13 +1431,30 @@ function checkNewOrder(d) {
   const est = Number(String(d.estimate || "").replace(/[^\d.]/g, "")) || 0;
   return { ok: true, name: name, phone: phone, channel: channel, quantity: qty, estimate: est > 0 ? "₹" + est : "",
     material: clean(d.material, 20), colour: clean(d.colour, 30), size: clean(d.size, 40), weight: clean(d.weight, 20), notes: clean(d.notes, 1000),
-    title: clean(d.title, 80), theirRef: clean(d.theirRef, 40) };
+    title: clean(d.title, 80), theirRef: clean(d.theirRef, 40), received: orderDay(d.received) };
+}
+// pure: "2026-12-14" → that day as a Date (no later than today, India time); anything else → null (the order is dated now)
+function orderDay(v, now) {
+  const m = String(v || "").trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return null;
+  const day = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  if (day.getUTCFullYear() !== Number(m[1]) || day.getUTCMonth() !== Number(m[2]) - 1 || day.getUTCDate() !== Number(m[3])) return null;
+  const today = Utilities.formatDate(now || new Date(), "Asia/Kolkata", "yyyy-MM-dd");
+  return String(v).trim() > today ? null : String(v).trim();
+}
+// "2026-12-14" + the time part of an existing "dd MMM yyyy, HH:mm" (or now) → "14 Dec 2026, 15:40", the Received column's format
+function receivedText(day, keepTimeFrom) {
+  const t = String(keepTimeFrom || "").match(/(\d{1,2}):(\d{2})(?::\d{2})?\s*$/);
+  const time = t ? ("0" + t[1]).slice(-2) + ":" + t[2] : Utilities.formatDate(new Date(), "Asia/Kolkata", "HH:mm");
+  const p = day.split("-");
+  return p[2] + " " + ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][Number(p[1]) - 1] + " " + p[0] + ", " + time;
 }
 function adminCreateOrder_(ss, d, who) {
   const c = checkNewOrder(d);
   if (!c.ok) return c;
   const ref = makeRef("Q"), sh = ss.getSheetByName(TAB_TITLES.quote);
-  const when = Utilities.formatDate(new Date(), "Asia/Kolkata", "dd MMM yyyy, HH:mm");
+  const now = Utilities.formatDate(new Date(), "Asia/Kolkata", "dd MMM yyyy, HH:mm");
+  const when = c.received ? receivedText(c.received, now) : now;   // an order taken earlier can be added with the day it came in
   sh.appendRow([when, ref, "New", cell(c.name), c.phone, cell(c.material), "", cell(c.colour), c.quantity, cell(c.weight), cell(c.size), c.estimate, cell(c.notes), "",
     "Added in the app · " + c.channel + " · " + who.email, "", "", "", "", "", "", "", "", "", "", "", "", "", "", cell(c.title), cell(c.theirRef)]);
   markChanged_(sh, sh.getLastRow(), who, "New order added (" + c.channel + ")");
@@ -1719,7 +1747,7 @@ function galleryItem(m) {
 // Which step of the tracker a Status is on (works with the dropdown values and similar words)
 function orderStage(status) {
   const t = String(status || "").toLowerCase();
-  if (/cancel/.test(t)) return { stage: -1, state: "cancelled" };
+  if (/cancel|refund/.test(t)) return { stage: -1, state: "cancelled" };   // Refunded: stopped, the page still shows "Status: Refunded"
   if (/hold|paused|waiting/.test(t)) return { stage: -1, state: "hold" };
   if (/deliver|picked up|collected|complete|done/.test(t)) return { stage: 6, state: "delivered" };
   if (/ship|dispatch|courier|out for/.test(t)) return { stage: 5, state: "active" };
