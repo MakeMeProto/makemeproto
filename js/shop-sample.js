@@ -9,7 +9,8 @@ window.MMP_SHOP_SAMPLE = (() => {
     products: [
       P({ id: "P-SAMPLE01", slug: "moon-lamp", title: "Moon lamp", category: "Lamps", price: 899, was: 1099, featured: true, orders: 23, added: "2026-11-25",
         images: [img("moon-lamp.jpg"), img("moon-lamp-2.jpg")], materials: ["PLA"], size: "15 cm across", grams: 180, hours: 11,
-        colours: [{ name: "Warm white", hex: "#FAECC8" }, { name: "Cool white", hex: "#F4F6FA" }],
+        colours: [{ name: "Warm white", hex: "#FAECC8", photo: 1 }, { name: "Cool white", hex: "#F4F6FA", photo: 2 }],
+        specs: [{ k: "Light", v: "Warm LED with USB cable" }, { k: "Switch", v: "Touch on / off" }, { k: "Diameter", v: "15 cm" }],
         options: [{ name: "Small (10 cm)", add: 0 }, { name: "Medium (15 cm)", add: 300 }, { name: "Large (20 cm)", add: 700 }],
         description: "A glowing moon with real craters, printed in thin translucent layers.\nComes with a warm LED and a USB cable.", tags: ["night light", "gift", "bedroom"] }),
       P({ id: "P-SAMPLE02", slug: "wavy-planter", title: "Wavy planter", category: "Planters", price: 449, orders: 14, featured: true, added: "2026-11-22",
@@ -34,6 +35,9 @@ window.MMP_SHOP_SAMPLE = (() => {
       P({ id: "P-SAMPLE09", slug: "hero-mask", title: "Hero mask", category: "Gifts", price: 2999, was: 5000, orders: 5, added: "2026-12-10", materials: ["PLA"],
         colours: [{ name: "Red", hex: "#C8102E" }, { name: "White", hex: "#F4F6FA" }], tags: ["mask", "cosplay"],
         description: "A full-size wearable hero mask, 3D printed and hand-painted. Pick your head size so it fits." }),
+      P({ id: "P-SAMPLE10", slug: "photo-lamp", title: "Custom photo lithophane lamp", category: "Lamps", price: 1999, was: 2499, added: "2026-12-20", photoUpload: true,
+        images: [img("moon-lamp.jpg")], colours: [{ name: "White", hex: "#F5F3EE" }], specs: [{ k: "Your photo", v: "Any clear photo; we check it first" }, { k: "Light", v: "Warm LED inside" }],
+        description: "Your favourite photo, printed into the shade. Switch it on and the picture appears." }),
     ],
   };
 })();
