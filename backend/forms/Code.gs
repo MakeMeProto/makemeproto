@@ -49,7 +49,7 @@ const TABS = {
   careers: ["Received", "Reference", "Status", "Position", "Applicant name", "Phone number", "Email address", "City", "Portfolio link", "Cover note", "Attachments", "Submitted from"],
   newsletter: ["Subscribed", "Reference", "Status", "Email address", "First name", "Interests", "Language", "Submitted from", "Unsubscribe key"],
 };
-const HEADER_VERSION = "16";
+const HEADER_VERSION = "17";
 
 /* Order stages the customer sees on the Track order page. Pick one from the Status dropdown in the Quotes tab. */
 const ORDER_STATUSES = ["New", "Quote sent", "Confirmed", "3D modeling", "Printing", "Ready", "Shipped", "Delivered", "On hold", "Cancelled", "Refunded"];   // bump when the headers above change; the sheet is updated on the next entry
@@ -102,6 +102,9 @@ function doPost(e) {
     if (body && body.form === "cart") return json_(cartQuote_(body));         // the Shop cart: prices, coupon, shipping (never trusts the browser's prices)
     if (body && body.form === "checkout") return json_(checkout_(body));     // places a Shop order and opens a Razorpay payment for it
     if (body && body.form === "paid") return json_(paymentDone_(body));      // Razorpay says it's paid: check the signature, confirm the order
+    if (body && body.form === "linkPaid") return json_(linkPaid_(body));     // a payment link from the app was paid (the customer lands on Track order)
+    if (body && body.form === "review") return json_(reviewSubmit_(body));   // a customer review from the website, waits for approval in the app
+    if (body && body.form === "reviews") return json_(reviewsPublic_(body)); // approved reviews for a product page or the feedback section
     const check = checkEntry(body, SETTINGS);
     if (check.silent) return json_({ ok: true, ref: makeRef(PREFIX[body.form] || "X") });   // a bot: pretend it worked, save nothing
     if (!check.ok) return json_(check);
@@ -299,6 +302,7 @@ function ensureHeaders_(ss) {
       sh.getRange(1, 21, 1, 4).setBackground("#E8E6FF").setNote("Team only: never shown to the customer");
     }
   });
+  try { protectTabs_(ss); } catch (e) { console.error("protect", e); }
   props.setProperty("HEADERS", HEADER_VERSION);
 }
 
@@ -461,9 +465,12 @@ const ADMIN_TABS = {
   products:  ["ID", "Title", "Category", "Description", "Price (₹)", "Was (₹)", "Materials", "Colours", "Options", "Photos", "Featured", "On website",
               "Position", "Size", "Weight (g)", "Print time (h)", "Ships in", "Personalise label", "Tags", "Orders", "Added by", "Added at", "Updated"],
   coupons:   ["Code", "Type (% or ₹)", "Value", "Min order (₹)", "Max discount (₹)", "Valid till", "Uses left", "Active", "Note", "Times used", "Products (IDs)", "Once per customer"],
+  paylinks:  ["ID", "Created", "Order ref", "Amount (₹)", "Type", "Link", "Status", "Created by", "Paid at", "Payment ID", "Razorpay link ID"],
+  reviews:   ["ID", "Received", "Status", "Product ID", "Product", "Name", "Phone", "Rating", "Review", "Order ref", "Verified", "Updated by"],
 };
 const ADMIN_TAB_TITLES = { expenses: "Expenses", stock: "Filament stock", payments: "Payments", documents: "Quotes & invoices",
-  tasks: "Tasks", jobs: "Print queue", media: "Media posts", supplies: "Supplies", printlog: "Printer log", products: "Products", coupons: "Coupons" };
+  tasks: "Tasks", jobs: "Print queue", media: "Media posts", supplies: "Supplies", printlog: "Printer log", products: "Products", coupons: "Coupons",
+  paylinks: "Payment links", reviews: "Reviews" };
 const SERVICE_TYPES = ["Nozzle change", "Bed levelling", "Cleaning", "Lubrication", "Belt tension", "Repair", "Other"];
 const ORDER_CHANNELS = ["WhatsApp", "Instagram", "Phone call", "Walk-in", "Email", "Other"];
 const EXPENSE_CATEGORIES = ["Filament", "Printer & parts", "Packaging", "Courier", "Marketing", "Software & domains", "Tools", "Other"];
@@ -504,6 +511,7 @@ const DEFAULT_OPS_SETTINGS = {
   gstPct: 0,              // 0 until you register for GST
   quoteValidDays: 7,
   business: { name: "MakeMeProto", phone: "", email: "contact@makemeproto.com", address: "Ahmedabad, Gujarat", gstin: "", udyam: "", upi: "", reviewLink: "" },
+  emailCustomers: true,   // email the customer when their order is confirmed, shipped or delivered, and when a payment link is paid
   serviceEveryHours: 150,   // remind to service a printer after this many print hours
   // WhatsApp messages the app fills in. {name} {ref} {link} {courier} {tracking} {balance} {upi} {review} are replaced.
   templates: {
@@ -539,7 +547,8 @@ function admin_(b) {
 
 /* ---- team: owners (ADMIN_EMAILS) see everything; team members, added by an owner in the app, see no money ---- */
 const OWNER_ONLY = ["expenses", "addExpense", "updateExpense", "deleteExpense", "payments", "addPayment", "deletePayment",
-  "documents", "issueDocument", "saveSettings", "team", "saveTeam", "deleteOrder", "saveCoupon", "deleteCoupon", "saveShop"];
+  "documents", "issueDocument", "saveSettings", "team", "saveTeam", "deleteOrder", "saveCoupon", "deleteCoupon", "saveShop",
+  "payLinks", "createPayLink", "cancelPayLink"];
 function ownerEmails_() { return String(PropertiesService.getScriptProperties().getProperty("ADMIN_EMAILS") || "").toLowerCase().split(/[,\s]+/).filter(Boolean); }
 function teamList_() {
   try { const t = JSON.parse(PropertiesService.getScriptProperties().getProperty("TEAM") || "[]"); return Array.isArray(t) ? t : []; } catch (e) { return []; }
@@ -590,7 +599,8 @@ function adminSaveTeam_(d) {
 
 // Everything the app shows, in one request. The app used to send 14 at once; Google slows those down
 // (20+ seconds each) and some failed, leaving screens blank. One failed part doesn't stop the rest.
-const ALL_PARTS = ["settings", "summary", "orders", "inbox", "expenses", "stock", "payments", "documents", "tasks", "jobs", "media", "supplies", "printerLog", "products", "appVersion"];
+const ALL_PARTS = ["settings", "summary", "orders", "inbox", "expenses", "stock", "payments", "documents", "tasks", "jobs", "media", "supplies", "printerLog", "products", "appVersion",
+  "payLinks", "reviews"];
 function adminAll_(ss, who) {
   const parts = {}, failed = [];
   ALL_PARTS.filter((p) => canDo(who.role, p)).forEach((p) => {
@@ -655,7 +665,13 @@ function adminAction_(ss, action, d, who) {
     case "saveProduct": return adminSaveProduct_(ss, d, who);
     case "deleteProduct": return adminDeleteProduct_(ss, d);
     case "moveProduct": return adminMoveProduct_(ss, d);
-    case "appVersion": return { ok: true, release: appRelease_() };
+    case "appVersion": return { ok: true, release: appRelease_(), test: testRelease_() };
+    case "payLinks": return adminPayLinks_(ss);
+    case "createPayLink": return adminCreatePayLink_(ss, d, who);
+    case "cancelPayLink": return adminCancelPayLink_(ss, d);
+    case "reviews": return { ok: true, reviews: rows_(ss, ADMIN_TAB_TITLES.reviews, ADMIN_TABS.reviews.length, 1000).map(reviewOut_) };
+    case "setReviewStatus": return adminReviewStatus_(ss, d, who);
+    case "deleteReview": return adminDeleteById_(ss, ADMIN_TAB_TITLES.reviews, d.id);
     case "coupons": return adminCoupons_(ss);
     case "saveCoupon": return adminSaveCoupon_(ss, d);
     case "deleteCoupon": return adminDeleteCoupon_(ss, d);
@@ -945,6 +961,11 @@ function adminUpdateOrder_(ss, d, who) {
       if (curDay !== day) sh.getRange(row, 1).setValue(receivedText(day, cur instanceof Date ? Utilities.formatDate(cur, "Asia/Kolkata", "HH:mm") : String(cur)));
     }
   }
+  if (d.email != null) {
+    const em = String(d.email).trim();
+    if (em && !validEmail(em)) return { ok: false, error: "email", message: "That email doesn't look right." };
+    sh.getRange(row, 28).setValue(em.toLowerCase());
+  }
   let noteChanged = false;
   if (d.teamNote != null) {
     const note = clean(d.teamNote, 500);
@@ -959,7 +980,11 @@ function adminUpdateOrder_(ss, d, who) {
   const order = orderOut_({ row: row, v: sh.getRange(row, 1, 1, TABS.quote.length).getValues()[0] });
   let auto = [];
   if (changed && who) { try { auto = autoForOrder_(ss, order, who); } catch (e) { console.error("auto", e); } }
-  return { ok: true, order: order, auto: auto };
+  let emailed = false;
+  if (changed && /^(Confirmed|Shipped|Delivered)$/.test(String(d.status))) {
+    try { emailed = customerEmail_(order, String(d.status)); } catch (e) { logProblem_("Status email failed for " + order.ref, e); }
+  }
+  return { ok: true, order: order, auto: auto, emailed: emailed };
 }
 
 // Orders take about this many days to reach the customer, counted from the advance
@@ -1219,6 +1244,7 @@ function checkSettings(d) {
     minPrice: num(d.minPrice, 0, 100000, D.minPrice), roundTo: num(d.roundTo, 1, 1000, D.roundTo),
     gstPct: num(d.gstPct, 0, 28, 0), quoteValidDays: Math.round(num(d.quoteValidDays, 1, 90, D.quoteValidDays)),
     serviceEveryHours: Math.round(num(d.serviceEveryHours, 10, 5000, D.serviceEveryHours)),
+    emailCustomers: d.emailCustomers !== false,   // older app versions don't send it: stays on
     templates: Object.keys(D.templates).reduce((o, k) => { const t = clean((d.templates || {})[k], 600); o[k] = t || D.templates[k]; return o; }, {}),
     business: { name: clean(b.name, 60) || "MakeMeProto", phone: clean(b.phone, 20), email: clean(b.email, 80), address: clean(b.address, 200),
       gstin: clean(b.gstin, 20).toUpperCase(), udyam: clean(b.udyam, 30).toUpperCase(), upi: clean(b.upi, 60),
@@ -1431,7 +1457,8 @@ function checkNewOrder(d) {
   const est = Number(String(d.estimate || "").replace(/[^\d.]/g, "")) || 0;
   return { ok: true, name: name, phone: phone, channel: channel, quantity: qty, estimate: est > 0 ? "₹" + est : "",
     material: clean(d.material, 20), colour: clean(d.colour, 30), size: clean(d.size, 40), weight: clean(d.weight, 20), notes: clean(d.notes, 1000),
-    title: clean(d.title, 80), theirRef: clean(d.theirRef, 40), received: orderDay(d.received) };
+    title: clean(d.title, 80), theirRef: clean(d.theirRef, 40), received: orderDay(d.received),
+    email: validEmail(d.email) ? String(d.email).trim().toLowerCase() : "" };
 }
 // pure: "2026-12-14" → that day as a Date (no later than today, India time); anything else → null (the order is dated now)
 function orderDay(v, now) {
@@ -1456,7 +1483,7 @@ function adminCreateOrder_(ss, d, who) {
   const now = Utilities.formatDate(new Date(), "Asia/Kolkata", "dd MMM yyyy, HH:mm");
   const when = c.received ? receivedText(c.received, now) : now;   // an order taken earlier can be added with the day it came in
   sh.appendRow([when, ref, "New", cell(c.name), c.phone, cell(c.material), "", cell(c.colour), c.quantity, cell(c.weight), cell(c.size), c.estimate, cell(c.notes), "",
-    "Added in the app · " + c.channel + " · " + who.email, "", "", "", "", "", "", "", "", "", "", "", "", "", "", cell(c.title), cell(c.theirRef)]);
+    "Added in the app · " + c.channel + " · " + who.email, "", "", "", "", "", "", "", "", "", "", "", "", cell(c.email), "", cell(c.title), cell(c.theirRef)]);
   markChanged_(sh, sh.getLastRow(), who, "New order added (" + c.channel + ")");
   return { ok: true, order: orderOut_({ row: sh.getLastRow(), v: sh.getRange(sh.getLastRow(), 1, 1, TABS.quote.length).getValues()[0] }) };
 }
@@ -1582,23 +1609,42 @@ function serviceDue(doneJobs, logs, every) {
 function release_(b) {
   const key = PropertiesService.getScriptProperties().getProperty("RELEASE_KEY");
   if (!key || String(b.key || "") !== key) return { ok: false, error: "auth", message: "Not allowed." };
+  const props = PropertiesService.getScriptProperties();
+  // a pull request closed: its test build is no longer offered in the app
+  if (b.test === true && b.clear === true) {
+    const cur = testRelease_();
+    if (cur && (!b.pr || Number(cur.pr) === Number(b.pr))) props.deleteProperty("TEST_RELEASE");
+    return { ok: true };
+  }
   const code = Math.round(Number(b.versionCode) || 0);
   if (!(code > 0) || !b.apk) return { ok: false, error: "release", message: "Missing version or APK." };
-  const props = PropertiesService.getScriptProperties();
   let folder;
   const fid = props.getProperty("RELEASE_FOLDER_ID");
   try { folder = fid ? DriveApp.getFolderById(fid) : null; } catch (e) { folder = null; }
   if (!folder) { folder = child_(DriveApp.getFolderById(props.getProperty("FOLDER_ID")), "App releases"); props.setProperty("RELEASE_FOLDER_ID", folder.getId()); }
-  const name = "makemeproto-ops-" + clean(b.versionName, 20) + ".apk";
+  // MMP Ops TEST, built for a pull request: kept apart, and never offered as an update to the real app
+  const test = b.test === true;
+  if (test) folder = child_(folder, "Test builds");
+  const name = (test ? "makemeproto-ops-TEST-" : "makemeproto-ops-") + clean(b.versionName, 30) + ".apk";
   const file = folder.createFile(Utilities.newBlob(Utilities.base64Decode(String(b.apk)), "application/vnd.android.package-archive", name));
   file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-  const info = { versionCode: code, versionName: clean(b.versionName, 20), notes: clean(b.notes, 1000), fileId: file.getId(), size: file.getSize(), date: stamp_() };
-  props.setProperty("APP_RELEASE", JSON.stringify(info));
+  const info = { versionCode: code, versionName: clean(b.versionName, 30), notes: clean(b.notes, 1000), fileId: file.getId(), size: file.getSize(), date: stamp_() };
+  if (test) { info.pr = Math.round(Number(b.pr) || 0); info.title = clean(b.title, 120); }
+  props.setProperty(test ? "TEST_RELEASE" : "APP_RELEASE", JSON.stringify(info));
   // keep the last three APKs, bin older ones
   const all = [], it = folder.getFiles();
   while (it.hasNext()) all.push(it.next());
   all.sort((a, b2) => b2.getDateCreated() - a.getDateCreated()).slice(3).forEach((f) => f.setTrashed(true));
-  return { ok: true, release: info };
+  return { ok: true, release: Object.assign({ url: "https://drive.usercontent.google.com/download?id=" + info.fileId + "&export=download&confirm=t" }, info) };
+}
+// the test build waiting for a phone test, if a pull request has one
+function testRelease_() {
+  try {
+    const info = JSON.parse(PropertiesService.getScriptProperties().getProperty("TEST_RELEASE") || "null");
+    if (!info) return null;
+    info.url = "https://drive.usercontent.google.com/download?id=" + info.fileId + "&export=download&confirm=t";
+    return info;
+  } catch (e) { return null; }
 }
 function appRelease_() {
   try {
@@ -1929,6 +1975,7 @@ function cleanup() {
       while (files.hasNext()) { const f = files.next(); if (f.getDateCreated().getTime() < cutoff && !f.isStarred()) f.setTrashed(true); }
     }
   });
+  try { backupSheet_(); } catch (e) { logProblem_("Daily backup failed", e); }
   if (driveFull_()) alertOnce_("Drive almost full", "Your Google Drive is over " + SETTINGS.stopUploadsAtPct + "% full, so website uploads are paused. Star files you want to keep, delete old ones, or empty the trash.");
 }
 
@@ -2491,4 +2538,280 @@ function shopOrderEmails_(ss, o) {
     </div></div>`;
     MailApp.sendEmail({ to: o.email, subject: "Your MakeMeProto order " + o.ref + " is confirmed 🎉", body: "Thank you, " + o.name + "! Your order " + o.ref + " is confirmed.\n\n" + lines + "\n\n" + money + "\n\nTrack it: " + track, htmlBody: html });
   } catch (e) { logProblem_("Order email to customer failed for " + o.ref, e); }
+}
+
+/* =========================================================
+   Payment links: the app sends a Razorpay link for an advance or a balance.
+   The customer pays, lands on Track order, and the payment records itself
+   (the app also asks Razorpay about open links, in case they closed the page).
+   ========================================================= */
+const PAYLINK_DAYS = 15;   // a link stops working after this many days
+const PAYLINK_TYPES = ["Advance", "Balance", "Full payment"];
+function payLinkOut_(r) {
+  const v = r.v;
+  return { id: txt_(v[0]), created: txt_(v[1]), ref: txt_(v[2]), amount: Number(v[3]) || 0, type: txt_(v[4]), url: txt_(v[5]),
+    status: txt_(v[6]) || "created", by: whoName(v[7]), paidAt: txt_(v[8]), paymentId: txt_(v[9]) };
+}
+// pure
+function checkPayLink(d) {
+  const ref = String(d.ref || "").trim().toUpperCase(), amount = Math.round(Number(d.amount) * 100) / 100, type = String(d.type || "");
+  if (!/^Q-\d{4}-[A-Z0-9]{3}$/.test(ref)) return { ok: false, error: "ref", message: "Pick the order first." };
+  if (!(amount >= 1 && amount <= 500000)) return { ok: false, error: "amount", message: "Enter an amount between ₹1 and ₹5,00,000." };
+  if (PAYLINK_TYPES.indexOf(type) < 0) return { ok: false, error: "type", message: "Pick Advance, Balance or Full payment." };
+  return { ok: true, ref: ref, amount: amount, type: type };
+}
+// pure: Razorpay's signature for a payment link redirect
+function payLinkSignedText(linkId, referenceId, status, paymentId) { return linkId + "|" + referenceId + "|" + status + "|" + paymentId; }
+function hmacHex_(text, secret) { return Utilities.computeHmacSha256Signature(text, secret).map((x) => ("0" + ((x + 256) % 256).toString(16)).slice(-2)).join(""); }
+
+function adminCreatePayLink_(ss, d, who) {
+  const c = checkPayLink(d);
+  if (!c.ok) return c;
+  const k = rzpKeys_();
+  if (!k.id || !k.secret) return { ok: false, error: "offline", message: "Razorpay isn't set up yet." };
+  const sh = ss.getSheetByName(TAB_TITLES.quote), row = findRow_(sh, 2, c.ref);
+  if (!row) return { ok: false, error: "notfound", message: "Order " + c.ref + " wasn't found." };
+  const v = sh.getRange(row, 1, 1, TABS.quote.length).getValues()[0];
+  if (/^(Cancelled|Refunded)$/.test(String(v[2]))) return { ok: false, error: "status", message: "This order is " + v[2] + ", so it can't take a payment." };
+  const id = shortId_("L"), phone = digits(v[4]).slice(-10), email = validEmail(v[27]) ? String(v[27]).trim() : "";
+  const customer = { name: String(v[3] || "Customer").slice(0, 80) };
+  if (/^[6-9]\d{9}$/.test(phone)) customer.contact = "+91" + phone;
+  if (email) customer.email = email;
+  const r = rzp_("post", "/payment_links", {
+    amount: Math.round(c.amount * 100), currency: "INR", accept_partial: false,
+    description: c.type + " for MakeMeProto order " + c.ref, customer: customer,
+    notify: { sms: false, email: false }, reminder_enable: false, reference_id: id,
+    expire_by: Math.floor(Date.now() / 1000) + PAYLINK_DAYS * 86400,
+    callback_url: SETTINGS.siteUrl.replace(/\/?$/, "/") + "track.html?ref=" + encodeURIComponent(c.ref), callback_method: "get",
+    notes: { ref: c.ref, type: c.type } });
+  if (!r.ok || !r.body.short_url) {
+    logProblem_("Payment link failed for " + c.ref, JSON.stringify(r.body).slice(0, 400));
+    return { ok: false, error: "gateway", message: (r.body && r.body.error && r.body.error.description) || "Razorpay didn't make the link. Try again." };
+  }
+  const ls = ss.getSheetByName(ADMIN_TAB_TITLES.paylinks);
+  ls.appendRow([id, stamp_(), c.ref, c.amount, c.type, r.body.short_url, "created", whoLabel(who), "", "", r.body.id]);
+  return { ok: true, link: payLinkOut_({ row: ls.getLastRow(), v: ls.getRange(ls.getLastRow(), 1, 1, ADMIN_TABS.paylinks.length).getValues()[0] }) };
+}
+// every open link, after asking Razorpay about the ones still waiting (a payment records itself here if the customer closed the page)
+function adminPayLinks_(ss) {
+  const open = rows_(ss, ADMIN_TAB_TITLES.paylinks, ADMIN_TABS.paylinks.length, 300).filter((r) => String(r.v[6]) === "created").slice(0, 15);
+  open.forEach((r) => { try { syncPayLink_(ss, r.row); } catch (e) { console.error("paylink sync", e); } });
+  return { ok: true, links: rows_(ss, ADMIN_TAB_TITLES.paylinks, ADMIN_TABS.paylinks.length, 300).map(payLinkOut_) };
+}
+function syncPayLink_(ss, row) {
+  const ls = ss.getSheetByName(ADMIN_TAB_TITLES.paylinks), v = ls.getRange(row, 1, 1, ADMIN_TABS.paylinks.length).getValues()[0];
+  if (!v[10] || String(v[6]) !== "created") return String(v[6]);
+  const r = rzp_("get", "/payment_links/" + encodeURIComponent(v[10]));
+  if (!r.ok) return "created";
+  const st = String(r.body.status || "");
+  if (st === "paid") {
+    const p = (r.body.payments || []).filter((x) => x.status === "captured")[0];
+    if (p) recordLinkPaid_(ss, row, String(p.payment_id));
+    return "paid";
+  }
+  if (st === "expired" || st === "cancelled") ls.getRange(row, 7).setValue(st);
+  return st || "created";
+}
+function adminCancelPayLink_(ss, d) {
+  const ls = ss.getSheetByName(ADMIN_TAB_TITLES.paylinks), row = ls && d.id ? findRow_(ls, 1, d.id) : 0;
+  if (!row) return { ok: false, error: "notfound", message: "That link wasn't found." };
+  if (syncPayLink_(ss, row) === "paid") return { ok: false, error: "paid", message: "The customer has already paid this link. The payment is now in Money." };
+  const v = ls.getRange(row, 1, 1, ADMIN_TABS.paylinks.length).getValues()[0];
+  if (String(v[6]) === "created") {
+    const r = rzp_("post", "/payment_links/" + encodeURIComponent(v[10]) + "/cancel");
+    if (!r.ok) return { ok: false, error: "gateway", message: (r.body && r.body.error && r.body.error.description) || "Razorpay didn't cancel the link. Try again." };
+    ls.getRange(row, 7).setValue("cancelled");
+  }
+  return adminPayLinks_(ss);
+}
+// the customer comes back from Razorpay to Track order with these in the address; the signature proves Razorpay sent them
+function linkPaid_(b) {
+  const pid = String(b.razorpay_payment_id || ""), lid = String(b.razorpay_payment_link_id || ""), rid = String(b.razorpay_payment_link_reference_id || "");
+  const st = String(b.razorpay_payment_link_status || ""), sig = String(b.razorpay_signature || "");
+  if (!pid || !lid || !rid || !sig) return { ok: false, error: "bad", message: "Payment details are missing." };
+  const k = rzpKeys_();
+  if (!k.secret) return { ok: false, error: "offline", message: "Payments aren't set up." };
+  if (hmacHex_(payLinkSignedText(lid, rid, st, pid), k.secret) !== sig) { logProblem_("Bad payment link signature", pid); return { ok: false, error: "signature", message: "We couldn't check this payment. If money was taken, WhatsApp us your order number." }; }
+  if (st !== "paid") return { ok: false, error: "status", message: "The payment wasn't completed. You can try the same link again." };
+  const ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty("SHEET_ID"));
+  const ls = ss.getSheetByName(ADMIN_TAB_TITLES.paylinks), row = ls ? findRow_(ls, 1, rid) : 0;
+  if (!row || String(ls.getRange(row, 11).getValue()) !== lid) return { ok: false, error: "notfound", message: "We couldn't find this payment link. WhatsApp us your order number." };
+  return recordLinkPaid_(ss, row, pid);
+}
+// once per link: the payment goes into Payments, a New or Quote-sent order becomes Confirmed, and everyone is told
+function recordLinkPaid_(ss, row, pid) {
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const ls = ss.getSheetByName(ADMIN_TAB_TITLES.paylinks), v = ls.getRange(row, 1, 1, ADMIN_TABS.paylinks.length).getValues()[0];
+    const ref = String(v[2]);
+    if (String(v[6]) === "paid") return { ok: true, already: true, ref: ref, amount: Number(v[3]) || 0 };
+    const p = rzp_("get", "/payments/" + encodeURIComponent(pid));
+    if (!p.ok || p.body.status !== "captured") return { ok: false, error: "capture", message: "Your payment is still processing. We'll confirm it on WhatsApp shortly." };
+    if (Math.round(Number(p.body.amount)) !== Math.round(Number(v[3]) * 100)) {
+      logProblem_("Payment link amount mismatch for " + ref, p.body.amount + " vs " + v[3]);
+      return { ok: false, error: "amount", message: "The amount paid doesn't match. WhatsApp us your order number and we'll sort it out." };
+    }
+    const paid = Math.round(Number(p.body.amount)) / 100, method = String(p.body.method || "online");
+    const sh = ss.getSheetByName(TAB_TITLES.quote), orow = findRow_(sh, 2, ref);
+    const o = orow ? sh.getRange(orow, 1, 1, TABS.quote.length).getValues()[0] : null;
+    const ps = ss.getSheetByName(ADMIN_TAB_TITLES.payments);
+    ps.appendRow([shortId_("P"), Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd"), paid, ref, cell(o ? String(o[3]) : ""), o ? digits(o[4]).slice(-10) : "",
+      String(v[4]) || "Advance", "Razorpay · " + method, "Payment link · " + pid, "payment link", stamp_(), ""]);
+    ps.getRange(ps.getLastRow(), 2).setNumberFormat("dd MMM yyyy");
+    ls.getRange(row, 7).setValue("paid");
+    ls.getRange(row, 9, 1, 2).setValues([[stamp_(), pid]]);
+    let confirmed = false;
+    if (orow) {
+      if (/^(New|Quote sent)$/.test(String(o[2]))) {
+        sh.getRange(orow, 3).setValue("Confirmed");
+        sh.getRange(orow, 16).setValue("Payment of ₹" + paid + " received. Thank you! We'll start on your order soon.");
+        if (!String(o[18]).trim()) sh.getRange(orow, 19).setValue(expectedBy(new Date(), DELIVERY_DAYS));
+        confirmed = true;
+      }
+      sh.getRange(orow, 22, 1, 3).setValues([["Payment link", stamp_(), "Paid ₹" + paid + " online (" + method + ")" + (confirmed ? " · Status → Confirmed" : "")]]);
+    }
+    try { if (SETTINGS.notifyEmail) MailApp.sendEmail(SETTINGS.notifyEmail, "💸 ₹" + paid + " paid for " + ref + " (payment link)",
+      (o ? String(o[3]) + " paid ₹" + paid + " by " + method + " for order " + ref + "." : "₹" + paid + " paid for " + ref + ".") + (confirmed ? "\nThe order is now Confirmed." : "") + "\n\nRazorpay payment: " + pid); } catch (e) { /* email quota */ }
+    if (orow) {
+      try { customerEmail_(orderOut_({ row: orow, v: sh.getRange(orow, 1, 1, TABS.quote.length).getValues()[0] }), "paid", { paid: paid, confirmed: confirmed }); }
+      catch (e) { logProblem_("Payment email to customer failed for " + ref, e); }
+    }
+    return { ok: true, ref: ref, amount: paid, confirmed: confirmed };
+  } finally { lock.releaseLock(); }
+}
+
+/* ---- emails to the customer about their order (only when they gave an email and the owners haven't turned these off) ---- */
+// pure: subject, heading and message for one kind of update
+function customerEmailText(o, kind, x) {
+  const first = String(o.name || "").trim().split(/\s+/)[0] || "there", rupee = (n) => "₹" + Math.round(n).toLocaleString("en-IN");
+  x = x || {};
+  if (kind === "paid") return { subject: "Payment received for your MakeMeProto order " + o.ref, head: "Thank you, " + first + "! 🙏",
+    text: "We've received your payment of " + rupee(x.paid || 0) + " for order " + o.ref + "." + (x.confirmed ? " Your order is confirmed" + (o.expected ? " and expected by " + o.expected : "") + "." : "") };
+  if (kind === "Confirmed") return { subject: "Your MakeMeProto order " + o.ref + " is confirmed 🎉", head: "Your order is confirmed, " + first + "!",
+    text: "We'll start on it soon." + (o.expected ? " Expected by " + o.expected + "." : "") };
+  if (kind === "Shipped") return { subject: "Your MakeMeProto order " + o.ref + " is on its way 🚚", head: "It's on its way, " + first + "!",
+    text: o.courier ? "Shipped with " + o.courier + (o.tracking ? ", tracking number " + o.tracking : "") + "." : "Your order has been shipped." };
+  if (kind === "Delivered") return { subject: "Your MakeMeProto order " + o.ref + " was delivered 😊", head: "Hope you love it, " + first + "!",
+    text: "Your order has been delivered. Thank you for choosing MakeMeProto." };
+  return null;
+}
+function customerEmail_(o, kind, x) {
+  const to = String(o.email || "").trim();
+  if (!validEmail(to)) return false;
+  const st = opsSettings_();
+  if (st.emailCustomers === false) return false;
+  if (MailApp.getRemainingDailyQuota() < 5) return false;
+  const t = customerEmailText(o, kind, x);
+  if (!t) return false;
+  const esc = (v) => String(v).replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
+  const track = SETTINGS.siteUrl.replace(/\/?$/, "/") + "track.html?ref=" + encodeURIComponent(o.ref);
+  const review = kind === "Delivered" && st.business && st.business.reviewLink ? st.business.reviewLink : "";
+  const note = kind !== "paid" && o.update ? o.update : "";
+  const html = `<div style="background:#F4F1EA;padding:24px 12px;font:15px/1.5 Arial,sans-serif;color:#141414"><div style="max-width:560px;margin:0 auto;background:#fffdf8;border:1px solid #d9d3c6;border-radius:18px;padding:28px 24px">
+      <p style="margin:0 0 4px;font:700 13px monospace;color:#c73f0c;letter-spacing:.1em">ORDER ${esc(o.ref)}</p>
+      <h1 style="margin:0 0 8px;font-size:24px">${esc(t.head)}</h1>
+      <p style="margin:0 0 14px;color:#3a3a38">${esc(t.text)}</p>
+      ${note ? `<p style="margin:0 0 14px;padding:12px 14px;background:#F4F1EA;border-radius:12px;color:#3a3a38;white-space:pre-line">${esc(note)}</p>` : ""}
+      ${review ? `<p style="margin:0 0 14px;color:#3a3a38">If you have a minute, a quick review helps a small studio like ours a lot: <a href="${esc(review)}" style="color:#c73f0c;font-weight:700">leave a Google review</a>.</p>` : ""}
+      <p style="margin:18px 0 0"><a href="${track}" style="display:inline-block;background:#FF5A1F;color:#fffdf8;text-decoration:none;font-weight:700;padding:14px 22px;border-radius:999px">Track your order</a></p>
+      <p style="margin:20px 0 0;font-size:13px;color:#6d6a63">Questions? WhatsApp us on +91 84870 72210 or reply to this email.</p>
+    </div></div>`;
+  MailApp.sendEmail({ to: to, subject: t.subject, name: "MakeMeProto", replyTo: SETTINGS.notifyEmail || undefined,
+    body: t.head + "\n\n" + t.text + (note ? "\n\n" + note : "") + (review ? "\n\nLeave a Google review: " + review : "") + "\n\nTrack your order: " + track, htmlBody: html });
+  return true;
+}
+
+/* ---- reviews: customers write them on the website, the team approves them in the app ---- */
+const REVIEW_STATUSES = ["Pending", "Approved", "Hidden"];
+function reviewOut_(r) {
+  const v = r.v;
+  return { id: txt_(v[0]), received: txt_(v[1]), status: txt_(v[2]) || "Pending", productId: txt_(v[3]), product: txt_(v[4]), name: txt_(v[5]),
+    phone: txt_(v[6]), rating: Number(v[7]) || 0, text: txt_(v[8]), ref: txt_(v[9]), verified: String(v[10]) === "Yes", by: whoName(v[11]) };
+}
+// pure
+function checkReview(b) {
+  if (String(b.website || "").trim()) return { ok: false, silent: true };   // the hidden field only bots fill in
+  const name = clean(b.name, 40), text = clean(b.text, 600), rating = Math.round(Number(b.rating));
+  if (name.length < 2) return { ok: false, error: "name", message: "Add your name." };
+  if (!(rating >= 1 && rating <= 5)) return { ok: false, error: "rating", message: "Pick 1 to 5 stars." };
+  if (text.length < 10) return { ok: false, error: "text", message: "Write a few words about it (at least 10 letters)." };
+  if (/https?:\/\/|www\./i.test(text)) return { ok: false, error: "text", message: "Please leave out links." };
+  const phone = digits(b.phone).slice(-10), ref = String(b.ref || "").trim().toUpperCase();
+  return { ok: true, name: name, text: text, rating: rating, phone: /^[6-9]\d{9}$/.test(phone) ? phone : "",
+    ref: /^Q-\d{4}-[A-Z0-9]{3}$/.test(ref) ? ref : "", productId: clean(b.product, 30) };
+}
+// pure: "Riya Sharma" → "Riya S."
+function publicName(n) { const p = String(n || "").trim().split(/\s+/).filter(Boolean); return p.length > 1 ? p[0] + " " + p[p.length - 1][0].toUpperCase() + "." : p[0] || "Customer"; }
+function reviewSubmit_(b) {
+  const c = checkReview(b);
+  if (c.silent) return { ok: true };
+  if (!c.ok) return c;
+  const ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty("SHEET_ID"));
+  ensureHeaders_(ss);
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const waiting = rows_(ss, ADMIN_TAB_TITLES.reviews, ADMIN_TABS.reviews.length, 300).filter((r) => String(r.v[2]) === "Pending");
+    if (waiting.length >= 30) return { ok: false, error: "busy", message: "We have a lot of reviews to read right now. Please try again tomorrow." };
+    let title = "";
+    if (c.productId) {
+      const p = rows_(ss, ADMIN_TAB_TITLES.products, ADMIN_TABS.products.length, 1000).filter((r) => String(r.v[0]) === c.productId)[0];
+      if (!p) return { ok: false, error: "product", message: "That product wasn't found." };
+      title = String(p.v[1]);
+    }
+    // "Verified buyer" when the order number and phone match one of our orders that wasn't cancelled
+    let verified = false;
+    if (c.ref && c.phone) {
+      const q = ss.getSheetByName(TAB_TITLES.quote), row = findRow_(q, 2, c.ref);
+      if (row) { const v = q.getRange(row, 1, 1, 5).getValues()[0]; verified = digits(v[4]).slice(-10) === c.phone && !/^(Cancelled|Refunded)$/.test(String(v[2])); }
+    }
+    const rs = ss.getSheetByName(ADMIN_TAB_TITLES.reviews);
+    rs.appendRow([shortId_("R"), stamp_(), "Pending", c.productId, cell(title), cell(c.name), c.phone, c.rating, cell(c.text), c.ref, verified ? "Yes" : "", ""]);
+    try { if (SETTINGS.notifyEmail) MailApp.sendEmail(SETTINGS.notifyEmail, "⭐ New " + c.rating + "-star review" + (title ? " for " + title : "") + ", waiting for approval",
+      c.name + (verified ? " (verified buyer, " + c.ref + ")" : "") + " wrote:\n\n" + c.text + "\n\nApprove or hide it in the MakeMeProto Ops app → Inbox → Reviews."); } catch (e) { /* email quota */ }
+    return { ok: true };
+  } finally { lock.releaseLock(); }
+}
+function reviewsPublic_(b) {
+  const pid = clean(b.product, 30), key = "reviews:" + (pid || "all"), cache = CacheService.getScriptCache(), hit = cache.get(key);
+  if (hit) return JSON.parse(hit);
+  const ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty("SHEET_ID"));
+  const all = rows_(ss, ADMIN_TAB_TITLES.reviews, ADMIN_TABS.reviews.length, 2000).map(reviewOut_).filter((r) => r.status === "Approved");
+  const list = pid ? all.filter((r) => r.productId === pid) : all;
+  const avg = list.length ? Math.round(list.reduce((s, r) => s + r.rating, 0) / list.length * 10) / 10 : 0;
+  const out = { ok: true, count: list.length, average: avg, reviews: list.slice(0, 40).map((r) => ({ name: publicName(r.name), rating: r.rating, text: r.text,
+    date: String(r.received).split(",")[0], verified: r.verified, product: r.product, productId: r.productId })) };
+  try { cache.put(key, JSON.stringify(out), 120); } catch (e) { /* too big to cache */ }
+  return out;
+}
+function adminReviewStatus_(ss, d, who) {
+  if (REVIEW_STATUSES.indexOf(String(d.status)) < 0) return { ok: false, error: "status", message: "Unknown status." };
+  const rs = ss.getSheetByName(ADMIN_TAB_TITLES.reviews), row = rs && d.id ? findRow_(rs, 1, d.id) : 0;
+  if (!row) return { ok: false, error: "notfound", message: "That review wasn't found." };
+  rs.getRange(row, 3).setValue(String(d.status));
+  rs.getRange(row, 12).setValue(whoLabel(who));
+  return { ok: true, review: reviewOut_({ row: row, v: rs.getRange(row, 1, 1, ADMIN_TABS.reviews.length).getValues()[0] }) };
+}
+
+/* ---- keeping the data safe ---- */
+const BACKUP_DAYS = 30;   // daily copies of the sheet are kept this long (starred copies are kept for good)
+// a full copy of the sheet every day (run by the 3 am clean-up), into "Backups" next to the website uploads
+function backupSheet_() {
+  const props = PropertiesService.getScriptProperties(), id = props.getProperty("SHEET_ID"), root = props.getProperty("FOLDER_ID");
+  if (!id || !root) return "";
+  const parent = DriveApp.getFolderById(root), it = parent.getFoldersByName("Backups");
+  const folder = it.hasNext() ? it.next() : parent.createFolder("Backups");
+  const name = SETTINGS.sheetName + " · backup " + Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd");
+  if (!folder.getFilesByName(name).hasNext()) DriveApp.getFileById(id).makeCopy(name, folder);
+  const cutoff = Date.now() - BACKUP_DAYS * 86400000, files = folder.getFiles();
+  while (files.hasNext()) { const f = files.next(); if (f.getDateCreated().getTime() < cutoff && !f.isStarred()) f.setTrashed(true); }
+  return folder.getUrl();
+}
+// run once from the editor to make today's backup straight away and see where backups go
+function backupNow() { Logger.log("Backups: " + backupSheet_()); }
+// orders and money are changed through the app; anyone editing these tabs by hand gets a warning first (the app is unaffected)
+function protectTabs_(ss) {
+  [TAB_TITLES.quote, ADMIN_TAB_TITLES.payments, ADMIN_TAB_TITLES.expenses, ADMIN_TAB_TITLES.paylinks].forEach((t) => {
+    const sh = ss.getSheetByName(t);
+    if (sh && !sh.getProtections(SpreadsheetApp.ProtectionType.SHEET).length) sh.protect().setDescription("Change orders and money in the MakeMeProto Ops app").setWarningOnly(true);
+  });
 }
