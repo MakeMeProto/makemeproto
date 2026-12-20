@@ -83,6 +83,33 @@
       </div>
     </section>
 
+    <section class="section rv" id="reviews" data-reviews data-product-param="id" hidden>
+      <div class="wrap">
+        <div class="section__head rv__headrow">
+          <div><h2 data-hi="Customer reviews">Customer reviews</h2><p class="rv__summary" data-rv-summary></p></div>
+          <button type="button" class="btn btn--ink btn--sm" data-rv-write aria-expanded="false" data-hi="Review likho">Write a review</button>
+        </div>
+        <form class="rv__form" data-rv-form hidden novalidate>
+          <div class="hp" aria-hidden="true"><label>Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+          <div class="field"><span>Your rating</span>
+            <div class="rv__pick" role="radiogroup" aria-label="Rating">
+              <button type="button" role="radio" aria-checked="false" data-star="1" aria-label="1 star">★</button><button type="button" role="radio" aria-checked="false" data-star="2" aria-label="2 stars">★</button><button type="button" role="radio" aria-checked="false" data-star="3" aria-label="3 stars">★</button><button type="button" role="radio" aria-checked="false" data-star="4" aria-label="4 stars">★</button><button type="button" role="radio" aria-checked="false" data-star="5" aria-label="5 stars">★</button>
+            </div>
+          </div>
+          <label class="field"><span>Your name</span><input type="text" name="name" maxlength="40" autocomplete="name" required></label>
+          <label class="field"><span>Your review</span><textarea name="text" rows="4" maxlength="600" placeholder="How was it? The print quality, the fit, the packing…" required></textarea></label>
+          <div class="field-row">
+            <label class="field"><span>Order number <em>(optional)</em></span><input type="text" name="ref" maxlength="12" placeholder="Q-2412-ABC" autocapitalize="characters"></label>
+            <label class="field"><span>Phone <em>(optional)</em></span><input type="tel" name="phone" maxlength="15" inputmode="tel" autocomplete="tel" placeholder="98765 43210"></label>
+          </div>
+          <p class="rv__note">Add your order number and phone to get a <b>Verified buyer</b> badge. Your phone is never shown. We read every review before it appears.</p>
+          <p class="rv__hint" data-rv-hint role="status"></p>
+          <button type="submit" class="btn btn--accent">Send review</button>
+        </form>
+        <div class="rv__list" data-rv-list></div>
+      </div>
+    </section>
+
     <section class="section section--paper2" id="related" hidden>
       <div class="wrap">
         <div class="section__head"><h2 data-hi="Ye bhi &lt;span class=&quot;squiggle&quot;&gt;pasand&lt;/span&gt; aayega">You might also <span class="squiggle">like</span></h2></div>

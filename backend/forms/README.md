@@ -73,3 +73,21 @@ Customers enter their order reference (`Q-…`) and the WhatsApp number they use
 - Four green columns at the end are shown to the customer: **Customer update** (a short note, e.g. "Halfway there!"), **Courier**, **Tracking number** and **Expected by** (a date). Leave them empty to hide them.
 - Only quote references (`Q-…`) can be tracked. Repeated wrong guesses from the same number are blocked for an hour.
 - The columns and dropdown are added automatically the first time someone tracks an order or sends a new entry after you update the script.
+
+## Payment links, reviews and backups
+
+- **Payment links.** In the app, an order's Money section has *Send payment link*. The backend makes a Razorpay
+  payment link (it uses the same `RZP_KEY_ID` / `RZP_KEY_SECRET` as the Shop), saves it in the **Payment links** tab
+  and the app opens WhatsApp with it. When the customer pays, Razorpay sends them to *Track order*; the page passes
+  Razorpay's signed details to the backend, which records the payment in **Payments** and moves a New or Quote-sent
+  order to Confirmed. If they close the page, the app asks Razorpay about open links each time it loads. Links stop
+  working after 15 days. Nothing needs setting up in Razorpay beyond the keys.
+- **Customer emails.** When an order with an email moves to Confirmed, Shipped or Delivered, or a payment link is paid,
+  the customer gets a short email. Owners can turn this off in the app (Settings → Email customers).
+- **Reviews.** Customers write reviews on product pages and on the home page. They land in the **Reviews** tab as
+  *Pending* and show on the website only after someone approves them in the app (Inbox → Reviews). An order number and
+  phone that match one of our orders earn a *Verified buyer* badge.
+- **Backups.** The 3 am clean-up also copies the whole sheet into a **Backups** folder next to the website uploads, and
+  keeps 30 days of copies (star one to keep it for good). Run `backupNow()` from the editor to make one straight away.
+- **Protected tabs.** Quotes, Payments, Expenses and Payment links show a warning before anyone edits them by hand.
+  The app isn't affected.
