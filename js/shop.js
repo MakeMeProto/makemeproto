@@ -69,11 +69,10 @@
       <span class="pcard__top">
         ${media(p, "pcard__media pmedia")}
         ${p.featured ? `<span class="pcard__sticker hand"><span class="pcard__stickerpre">${T("Sabka ", "Crowd ")}</span>favourite ⭐</span>` : ""}
-        ${pct ? `<span class="pbadge pbadge--sale">−${pct}%</span>` : ""}
-        ${p.personalise ? `<span class="pcard__custom">✏️ ${"add a name"}</span>` : ""}
+        ${p.photoUpload ? `<span class="pcard__custom">📷 ${"your photo"}</span>` : p.personalise ? `<span class="pcard__custom">✏️ ${"add a name"}</span>` : ""}
       </span>
       <span class="pcard__body">
-        <span class="pcard__cat mono">${esc(p.category)}</span>
+        <span class="pcard__cat mono">${pct ? `<span class="pcard__off">${pct}% off</span>` : ""}<span>${esc(p.category)}</span></span>
         <span class="pcard__title">${esc(p.title)}</span>
         <span class="pcard__row">
           <span class="pcard__price">${from && LANG === "en" ? `<small>from</small>` : ""}${inr(p.price)}${from && LANG !== "en" ? `<small>se shuru</small>` : ""}${p.was > p.price ? `<s>${inr(p.was)}</s>` : ""}</span>
@@ -128,7 +127,7 @@
       if (S.min !== "" && priceOf(p) < Number(S.min)) return false;
       if (S.max !== "" && priceOf(p) > Number(S.max)) return false;
       if (S.sale && !off(p)) return false;
-      if (S.custom && !p.personalise) return false;
+      if (S.custom && !p.personalise && !p.photoUpload) return false;
       return true;
     }
     const sorters = {
@@ -229,7 +228,65 @@
     let p = null, sel = {}, img = 0, shown = false, barIo = null;
 
     function choose() {
-      sel = { option: (p.options || [])[0] || null, material: (p.materials || [])[0] || "", colour: (p.colours || [])[0] || null, qty: 1, text: "", head: "", headCm: "", note: "" };
+      sel = { option: (p.options || [])[0] || null, material: (p.materials || [])[0] || "", colour: (p.colours || [])[0] || null, qty: 1, text: "", head: "", headCm: "", note: "", photo: null };
+      showColour();
+    }
+    // a colour can have its own photo (set in the app): picking the colour shows it
+    function showColour() {
+      const n = sel.colour && sel.colour.photo, imgs = p.images || [];
+      if (n && imgs[n - 1]) img = n - 1;
+    }
+
+    // the specifications table: what the app filled in, then the basics every product has
+    function specRows() {
+      const rows = (p.specs || []).map((x) => [x.k, x.v]);
+      const has = (k) => rows.some((r) => r[0].toLowerCase() === k.toLowerCase());
+      const add = (k, v) => { if (v && !has(k)) rows.push([k, v]); };
+      add("Brand", "MakeMeProto");
+      add("Category", p.category);
+      add("Material", (p.materials || []).join(", "));
+      add("Colours", (p.colours || []).map((c) => c.name).join(", "));
+      add("Size", p.size);
+      add("Weight", p.grams ? `${Math.round(p.grams)} g` : "");
+      add("Print time", p.hours ? `About ${p.hours} h` : "");
+      add("Personalised", p.photoUpload ? "Printed from your photo" : p.personalise ? p.personalise : "");
+      add("Made in", `${CONFIG.city || "Ahmedabad"}, India (3D printed to order)`);
+      add("Delivery", `About ${DELIVERY_DAYS} days`);
+      return rows;
+    }
+    // the customer's photo, for products printed from a photo
+    function photoBox() {
+      const ph = sel.photo;
+      return `<div class="ogroup pphoto${ph && ph.error ? " is-bad" : ""}" id="pdpPhotoBox">
+        <p class="ogroup__label">📷 ${"Your photo"} <small class="pphoto__req">${"needed to order"}</small></p>
+        <label class="pphoto__drop${ph && ph.thumb ? " has-photo" : ""}">
+          <input type="file" id="pdpPhoto" accept="image/*" class="sr-only">
+          ${ph && ph.thumb ? `<img src="${esc(ph.thumb)}" alt="${"Your photo"}">` : `<span class="pphoto__icon" aria-hidden="true">🖼️</span>`}
+          <span class="pphoto__txt">${ph && ph.busy ? "Uploading your photo…" : ph && ph.id ? `<b>${"Photo added"} ✓</b><small>${esc(ph.name || "")} · ${"tap to change"}</small>` : `<b>${"Upload a photo"}</b><small>${"JPG or PNG, up to 12 MB"}</small>`}</span>
+        </label>
+        <p class="pphoto__tip">${ph && ph.error ? esc(ph.error) : "Bright, clear photos with a simple background print best. We check every photo and confirm with you on WhatsApp before printing."}</p>
+      </div>`;
+    }
+    async function uploadPhoto(file) {
+      if (!file) return;
+      if (!/^image\//.test(file.type) && !/\.(heic|heif)$/i.test(file.name)) { sel.photo = { error: "Please choose a photo." }; rerender(); return; }
+      sel.photo = { busy: true, name: file.name }; rerender();
+      try {
+        // shrink big photos on the phone first (faster upload); HEIC and others the browser can't read go as they are
+        let blob = file, name = file.name, thumb = "";
+        try {
+          const bmp = await createImageBitmap(file), k = Math.min(1, 2400 / Math.max(bmp.width, bmp.height));
+          const c = document.createElement("canvas"); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k); c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+          blob = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.9)); name = name.replace(/\.[^.]+$/, "") + ".jpg";
+          const t = document.createElement("canvas"), tk = 240 / Math.max(c.width, c.height); t.width = Math.round(c.width * tk); t.height = Math.round(c.height * tk);
+          t.getContext("2d").drawImage(c, 0, 0, t.width, t.height); thumb = t.toDataURL("image/jpeg", 0.75);
+        } catch (e) { /* the browser can't read it: send the original */ }
+        if (blob.size > 12 * 1048576) throw new Error("That photo is bigger than 12 MB. Please choose a smaller one.");
+        const res = SAMPLE ? { ok: true, id: "sample-photo-0000000000000000" } : await postEntry({ form: "photo", name, data: await toBase64(blob), product: p.id, website: $('#pdpForm input[name="website"]')?.value || "" });
+        if (!res || !res.ok) throw new Error((res && res.message) || "The photo didn't upload. Please try again.");
+        sel.photo = { id: res.id, name: file.name, thumb };
+      } catch (e) { sel.photo = { error: e.message || "The photo didn't upload. Please try again." }; }
+      rerender();
     }
     const unit = () => p.price + (sel.option ? sel.option.add || 0 : 0);
     const total = () => unit() * sel.qty;
@@ -302,12 +359,14 @@
           <p class="pdp__price"><span id="pdpUnit">${inr(unit())}</span>${p.was > p.price ? `<s>${inr(p.was + (sel.option ? sel.option.add || 0 : 0))}</s><span class="pbadge pbadge--sale">−${pct}%</span>` : ""}</p>
           ${pct ? `<p class="pdp__deal hand">${"On sale right now! 🎉"}</p>` : ""}
           <ul class="pdp__facts">${[p.orders > 0 ? `<li>🔥 ${p.orders} ${p.orders === 1 ? "order so far" : "orders so far"}</li>` : "", `<li>🚚 ${ships(p)}</li>`, `<li>📍 ${"Printed fresh in"} ${esc(CONFIG.city)}</li>`].join("")}</ul>
+          ${(p.specs || []).length ? `<div class="pdp__hl"><p class="pdp__hlh mono">${"Highlights"}</p><ul>${p.specs.slice(0, 4).map((x) => `<li><span>${esc(x.k)}</span> ${esc(x.v)}</li>`).join("")}</ul></div>` : ""}
 
           <form class="pdp__form" id="pdpForm" novalidate>
             <div class="hp" aria-hidden="true"><label>Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
             ${(p.options || []).length ? `<div class="ogroup"><p class="ogroup__label">${"Choose a size"}</p><div class="ogroup__chips">${chips(p.options, sel.option, "opt")}</div></div>` : ""}
             ${(p.materials || []).length > 1 ? `<div class="ogroup"><p class="ogroup__label">${"Choose a material"}</p><div class="ogroup__chips">${chips(p.materials, sel.material, "mat")}</div></div>` : ""}
             ${(p.colours || []).length ? `<div class="ogroup"><p class="ogroup__label">${"Colour"}: <b>${esc(sel.colour ? sel.colour.name : "")}</b></p><div class="ogroup__swatches">${p.colours.map((c, i) => `<button type="button" class="oswatch${sel.colour === c ? " is-on" : ""}" data-col="${i}" aria-pressed="${sel.colour === c}" title="${esc(c.name)}"><i class="cdot" style="--c:${esc(c.hex || "#8E8E8E")}"></i><span class="sr-only">${esc(c.name)}</span></button>`).join("")}</div></div>` : ""}
+            ${p.photoUpload ? photoBox() : ""}
             ${p.personalise ? `<label class="field ogroup"><span>✏️ ${esc(p.personalise)}</span><input type="text" id="pdpText" maxlength="40" value="${esc(sel.text)}" placeholder="${"e.g. Aarav"}"></label>` : ""}
             ${wearable(p) ? headPicker() : ""}
             <details class="pdp__note"${sel.note ? " open" : ""}>
@@ -347,14 +406,10 @@
           </form>
 
           <div class="pdp__more">
-            <h2 class="pdp__h">${"About this design"}</h2>
-            ${p.description ? `<div class="pdp__desc">${esc(p.description).replace(/\n/g, "<br>")}</div>` : ""}
-            <dl class="pdp__specs">
-              ${p.size ? `<div><dt class="mono">${"Size"}</dt><dd>${esc(p.size)}</dd></div>` : ""}
-              ${(p.materials || []).length ? `<div><dt class="mono">Material</dt><dd>${esc(p.materials.join(", "))}</dd></div>` : ""}
-              ${p.grams ? `<div><dt class="mono">${"Weight"}</dt><dd>${Math.round(p.grams)} g</dd></div>` : ""}
-              ${p.hours ? `<div><dt class="mono">${"Print time"}</dt><dd>~${p.hours} h</dd></div>` : ""}
-            </dl>
+            ${p.description ? `<section class="pdp__sec"><h2 class="pdp__h">${"Product description"}</h2><div class="pdp__desc">${esc(p.description).replace(/\n/g, "<br>")}</div></section>` : ""}
+            <section class="pdp__sec"><h2 class="pdp__h">${"Specifications"}</h2>
+              <table class="pspec"><tbody>${specRows().map(([k, v]) => `<tr><th scope="row">${esc(k)}</th><td>${esc(v)}</td></tr>`).join("")}</tbody></table>
+            </section>
             <div class="pdp__actions">
               <a class="btn btn--ghost btn--sm" id="pdpAsk" href="#" target="_blank" rel="noopener">💬 ${"Ask a question"}</a>
               <button type="button" class="btn btn--ghost btn--sm" id="pdpShare">🔗 ${"Share"}</button>
@@ -395,7 +450,8 @@
       box.querySelectorAll("[data-img]").forEach((b) => b.addEventListener("click", () => { img = +b.dataset.img; rerender(); }));
       f.querySelectorAll("[data-opt]").forEach((b) => b.addEventListener("click", () => { sel.option = p.options[+b.dataset.opt]; rerender(); }));
       f.querySelectorAll("[data-mat]").forEach((b) => b.addEventListener("click", () => { sel.material = p.materials[+b.dataset.mat]; rerender(); }));
-      f.querySelectorAll("[data-col]").forEach((b) => b.addEventListener("click", () => { sel.colour = p.colours[+b.dataset.col]; rerender(); }));
+      f.querySelectorAll("[data-col]").forEach((b) => b.addEventListener("click", () => { sel.colour = p.colours[+b.dataset.col]; showColour(); rerender(); }));
+      $("#pdpPhoto")?.addEventListener("change", (e) => uploadPhoto(e.target.files && e.target.files[0]));
       f.querySelectorAll("[data-qty]").forEach((b) => b.addEventListener("click", () => { sel.qty = Math.min(99, Math.max(1, sel.qty + +b.dataset.qty)); refreshTotals(); }));
       $("#pdpText")?.addEventListener("input", (e) => { sel.text = e.target.value; });
       f.querySelectorAll("[data-head]").forEach((b) => b.addEventListener("click", () => { sel.head = b.dataset.head; rerender(); if (sel.head === "custom") $("#pdpHeadCm")?.focus(); }));
@@ -425,6 +481,10 @@
         hint.textContent = `Please fill in "${p.personalise}" first.`; hint.classList.add("is-error");
         $("#pdpText").scrollIntoView({ behavior: "smooth", block: "center" }); $("#pdpText").focus({ preventScroll: true }); return;
       }
+      if (p.photoUpload && !(sel.photo && sel.photo.id)) {
+        hint.textContent = sel.photo && sel.photo.busy ? "Your photo is still uploading. One moment…" : "Please upload your photo first.";
+        hint.classList.add("is-error"); $("#pdpPhotoBox").scrollIntoView({ behavior: "smooth", block: "center" }); $("#pdpPhotoBox").classList.remove("shake"); void $("#pdpPhotoBox").offsetWidth; $("#pdpPhotoBox").classList.add("shake"); return;
+      }
       if (wearable(p) && SIZES.length) {
         const cm = Number(sel.headCm);
         if (!sel.head || (sel.head === "custom" && !(cm >= 40 && cm <= 75))) {
@@ -435,10 +495,11 @@
       if (!window.mmpCart) return;
       mmpCart.add({ id: p.id, slug: p.slug || "", title: p.title, category: p.category, thumb: (p.thumbs || p.images || [])[0] || "", price: unit(),
         option: sel.option ? sel.option.name : "", material: (p.materials || []).length > 1 ? sel.material : "", colour: sel.colour ? sel.colour.name : "", hex: sel.colour ? sel.colour.hex || "" : "",
-        text, textLabel: p.personalise || "", size: wearable(p) ? headLabel() : "", note: (sel.note || "").trim().slice(0, 300), qty: sel.qty });
+        text, textLabel: p.personalise || "", size: wearable(p) ? headLabel() : "", note: (sel.note || "").trim().slice(0, 300),
+        photo: p.photoUpload && sel.photo ? sel.photo.id : "", photoName: p.photoUpload && sel.photo ? sel.photo.name || "" : "", qty: sel.qty });
       if (buyNow) { location.href = "checkout.html"; return; }
       mmpCart.openDrawer();
-      sel.qty = 1; sel.note = ""; refreshTotals(); rerender();
+      sel.qty = 1; sel.note = ""; sel.photo = null; refreshTotals(); rerender();
     }
 
     async function order(e) {
@@ -453,7 +514,8 @@
 
       const link = location.href.split("#")[0];
       const rows = [["Product", p.title], ["Code", p.id], ["Option", sel.option ? sel.option.name : null], ["Material", sel.material || null], ["Colour", sel.colour ? sel.colour.name : null],
-        [p.personalise || "Personalise", text || null], ["Head size", wearable(p) ? headLabel() || null : null], ["Note", (sel.note || "").trim() || null], ["Quantity", sel.qty], ["Price", `${inr(unit())} × ${sel.qty} = ${inr(total())}`], ["Name", name]];
+        [p.personalise || "Personalise", text || null], ["Head size", wearable(p) ? headLabel() || null : null],
+        ["Photo", p.photoUpload ? (sel.photo && sel.photo.id ? "Uploaded on the website ✓" : "I'll send it here") : null], ["Note", (sel.note || "").trim() || null], ["Quantity", sel.qty], ["Price", `${inr(unit())} × ${sel.qty} = ${inr(total())}`], ["Name", name]];
       const message = (ref) => waFormat("Shop order 🛍️", ref ? [["Ref", ref], ...rows] : rows, link);
       // open the WhatsApp tab now (inside the click, so it isn't blocked), fill it in once the order is saved
       const win = window.open("", "_blank");
@@ -465,7 +527,8 @@
           base: location.href.split(/[?#]/)[0].replace(/[^/]*$/, ""), lang: LANG, files: [],
           fields: { name, phone, product: p.id, material: sel.material, colour: sel.colour ? sel.colour.name : "", quantity: String(sel.qty), estimate: inr(total()),
             size: sel.option ? sel.option.name : p.size || "", weight: p.grams ? `${Math.round(p.grams)} g each` : "",
-            notes: [`🛍️ Shop: ${p.title} (${p.id})`, sel.option ? `Option: ${sel.option.name}` : "", text ? `${p.personalise}: ${text}` : "", `Price shown: ${inr(unit())} × ${sel.qty} = ${inr(total())}`, link].filter(Boolean).join("\n") } });
+            notes: [`🛍️ Shop: ${p.title} (${p.id})`, sel.option ? `Option: ${sel.option.name}` : "", text ? `${p.personalise}: ${text}` : "",
+              p.photoUpload ? (sel.photo && sel.photo.id ? `📷 Photo: https://drive.google.com/file/d/${sel.photo.id}/view` : "📷 Photo: customer will send on WhatsApp") : "", `Price shown: ${inr(unit())} × ${sel.qty} = ${inr(total())}`, link].filter(Boolean).join("\n") } });
         if (res && res.ok) ref = res.ref || "";
       } catch (err) { /* WhatsApp still works without the saved copy */ }
       btn.classList.remove("is-disabled");

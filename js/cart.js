@@ -13,14 +13,14 @@
   const esc = (v) => escHtml(v);
   const read = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? d : v; } catch (e) { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private mode: lives for this page only */ } dispatchEvent(new Event("mmp:cart")); };
-  const keyOf = (x) => [x.id, x.option || "", x.material || "", x.colour || "", x.text || "", x.size || "", x.note || ""].join("|").toLowerCase();
+  const keyOf = (x) => [x.id, x.option || "", x.material || "", x.colour || "", x.text || "", x.size || "", x.note || "", x.photo || ""].join("|").toLowerCase();
   const MAX_QTY = 99;
 
   const api = {
     items: () => read(CART, []).filter((x) => x && x.id && x.qty > 0),
     count: () => api.items().reduce((n, x) => n + x.qty, 0),
     subtotal: () => api.items().filter((x) => !x.gone).reduce((n, x) => n + x.price * x.qty, 0),
-    /** item: { id, slug, title, thumb, category, price (one piece), option, material, colour, hex, text, textLabel, qty } */
+    /** item: { id, slug, title, thumb, category, price (one piece), option, material, colour, hex, text, textLabel, photo (Drive id of the customer's photo), photoName, qty } */
     add(item) {
       const list = api.items(), key = keyOf(item), found = list.find((x) => x.key === key);
       if (found) found.qty = Math.min(MAX_QTY, found.qty + (item.qty || 1));
@@ -95,7 +95,7 @@
 
   /* ---------- shared bits ---------- */
   const productUrl = (x) => `product.html?id=${encodeURIComponent(x.id)}&n=${encodeURIComponent(x.slug || "")}`;
-  const details = (x) => [x.option, x.size ? `${"Head"} ${x.size}` : "", x.material, x.colour, x.text ? `${x.textLabel || "Name"}: “${x.text}”` : ""].filter(Boolean).map(esc).join(" · ");
+  const details = (x) => [x.option, x.size ? `${"Head"} ${x.size}` : "", x.material, x.colour, x.text ? `${x.textLabel || "Name"}: “${x.text}”` : "", x.photo ? "📷 Your photo added" : ""].filter(Boolean).map(esc).join(" · ");
   const thumb = (x, cls) => x.thumb ? `<img class="${cls}" src="${esc(x.thumb)}" alt="" loading="lazy" decoding="async">` : `<span class="${cls} ${cls}--none" aria-hidden="true">🛍️</span>`;
   const qtyBox = (x) => `<div class="qty qty--sm"><button type="button" data-q="-1" data-key="${esc(x.key)}" aria-label="${"Less"}"${x.qty <= 1 ? " disabled" : ""}>−</button><output>${x.qty}</output><button type="button" data-q="1" data-key="${esc(x.key)}" aria-label="${"More"}"${x.qty >= MAX_QTY ? " disabled" : ""}>+</button></div>`;
   const removeBtn = (x, label) => `<button type="button" class="cline__remove" data-remove="${esc(x.key)}">${label ? "Remove" : `<span aria-hidden="true">✕</span><span class="sr-only">${"Remove"} ${esc(x.title)}</span>`}</button>`;
@@ -207,7 +207,7 @@
   const COUPON = "mmp-coupon";
   api.coupon = () => String(read(COUPON, "") || "");
   api.setCoupon = (code) => save(COUPON, String(code || "").trim().toUpperCase());
-  const lineFor = (x) => ({ id: x.id, option: x.option || "", size: x.size || "", material: x.material || "", colour: x.colour || "", text: x.text || "", note: x.note || "", qty: x.qty });
+  const lineFor = (x) => ({ id: x.id, option: x.option || "", size: x.size || "", material: x.material || "", colour: x.colour || "", text: x.text || "", note: x.note || "", photo: x.photo || "", qty: x.qty });
   api.lines = () => api.items().filter((x) => !x.gone).map(lineFor);
   api.base = () => location.href.split(/[?#]/)[0].replace(/[^/]*$/, "");
   // the state for shipping: the one passed in (checkout), else the one this browser saved last time
@@ -354,7 +354,7 @@
       if (!phoneOk(ph)) { say("Please add a valid 10-digit WhatsApp number."); $("#cpPhone").focus(); return; }
       try { localStorage.setItem("mmp-me", JSON.stringify({ name: nm, phone: ph })); } catch (err) { /* no storage */ }
       const items = api.items().filter((x) => !x.gone), q = quote || api.localQuote(), qty = items.reduce((a, x) => a + x.qty, 0);
-      const lines = items.map((x, i) => `${i + 1}. ${x.title}${[x.option, x.size && "Head " + x.size, x.material, x.colour, x.text && `${x.textLabel || "Name"}: ${x.text}`].filter(Boolean).map((y) => " · " + y).join("")} × ${x.qty} = ${inr(x.price * x.qty)}${x.note ? "\n   ✏️ " + x.note : ""}`);
+      const lines = items.map((x, i) => `${i + 1}. ${x.title}${[x.option, x.size && "Head " + x.size, x.material, x.colour, x.text && `${x.textLabel || "Name"}: ${x.text}`].filter(Boolean).map((y) => " · " + y).join("")} × ${x.qty} = ${inr(x.price * x.qty)}${x.note ? "\n   ✏️ " + x.note : ""}${x.photo ? "\n   📷 Photo: https://drive.google.com/file/d/" + x.photo + "/view" : ""}`);
       const ids = [...new Set(items.map((x) => x.id))];
       const totalLine = inr(q.total) + (q.coupon && q.coupon.ok ? ` (coupon ${q.coupon.code} −${inr(q.coupon.off)})` : "");
       const message = (ref) => waFormat("Shop order 🛍️", [...(ref ? [["Ref", ref]] : []), ["Items", "\n" + lines.join("\n")], ["Total", totalLine], ["Name", nm]], api.base() + "cart.html");

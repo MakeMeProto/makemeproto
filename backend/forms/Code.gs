@@ -49,7 +49,7 @@ const TABS = {
   careers: ["Received", "Reference", "Status", "Position", "Applicant name", "Phone number", "Email address", "City", "Portfolio link", "Cover note", "Attachments", "Submitted from"],
   newsletter: ["Subscribed", "Reference", "Status", "Email address", "First name", "Interests", "Language", "Submitted from", "Unsubscribe key"],
 };
-const HEADER_VERSION = "17";
+const HEADER_VERSION = "18";
 
 /* Order stages the customer sees on the Track order page. Pick one from the Status dropdown in the Quotes tab. */
 const ORDER_STATUSES = ["New", "Quote sent", "Confirmed", "3D modeling", "Printing", "Ready", "Shipped", "Delivered", "On hold", "Cancelled", "Refunded"];   // bump when the headers above change; the sheet is updated on the next entry
@@ -105,6 +105,7 @@ function doPost(e) {
     if (body && body.form === "linkPaid") return json_(linkPaid_(body));     // a payment link from the app was paid (the customer lands on Track order)
     if (body && body.form === "review") return json_(reviewSubmit_(body));   // a customer review from the website, waits for approval in the app
     if (body && body.form === "reviews") return json_(reviewsPublic_(body)); // approved reviews for a product page or the feedback section
+    if (body && body.form === "photo") return json_(customerPhoto_(body));   // a customer's photo for a personalised product (e.g. a lithophane lamp)
     const check = checkEntry(body, SETTINGS);
     if (check.silent) return json_({ ok: true, ref: makeRef(PREFIX[body.form] || "X") });   // a bot: pretend it worked, save nothing
     if (!check.ok) return json_(check);
@@ -463,7 +464,8 @@ const ADMIN_TABS = {
   supplies:  ["ID", "Item", "Unit", "Quantity", "Low stock at", "Cost per unit (₹)", "Note", "Updated", "Updated by", "Used per order"],
   printlog:  ["ID", "Date", "Printer", "Type", "Note", "Cost (₹)", "Added by", "Added at"],
   products:  ["ID", "Title", "Category", "Description", "Price (₹)", "Was (₹)", "Materials", "Colours", "Options", "Photos", "Featured", "On website",
-              "Position", "Size", "Weight (g)", "Print time (h)", "Ships in", "Personalise label", "Tags", "Orders", "Added by", "Added at", "Updated"],
+              "Position", "Size", "Weight (g)", "Print time (h)", "Ships in", "Personalise label", "Tags", "Orders", "Added by", "Added at", "Updated",
+              "Specs", "Customer photo"],
   coupons:   ["Code", "Type (% or ₹)", "Value", "Min order (₹)", "Max discount (₹)", "Valid till", "Uses left", "Active", "Note", "Times used", "Products (IDs)", "Once per customer"],
   paylinks:  ["ID", "Created", "Order ref", "Amount (₹)", "Type", "Link", "Status", "Created by", "Paid at", "Payment ID", "Razorpay link ID"],
   reviews:   ["ID", "Received", "Status", "Product ID", "Product", "Name", "Phone", "Rating", "Review", "Order ref", "Verified", "Updated by"],
@@ -1979,12 +1981,21 @@ function productFolder_() {
   props.setProperty("PRODUCT_FOLDER_ID", f.getId());
   return f;
 }
-// pure: "Name #HEX" per line ↔ [{name, hex}]
+// pure: "Name #HEX @n" per line ↔ [{name, hex, photo}]; photo = which product photo (1-10) shows this colour, 0 = none
 function parseColours(v) {
   return String(v || "").split("\n").map((l) => l.trim()).filter(Boolean).map((l) => {
-    const m = l.match(/^(.*?)\s*(#[0-9A-Fa-f]{6})?$/);
-    return { name: clean(m[1], 30), hex: m[2] ? m[2].toUpperCase() : "" };
+    const m = l.match(/^(.*?)\s*(#[0-9A-Fa-f]{6})?\s*(?:@(\d{1,2}))?$/);
+    const n = m[3] ? Number(m[3]) : 0;
+    return { name: clean(m[1], 30), hex: m[2] ? m[2].toUpperCase() : "", photo: n >= 1 && n <= 10 ? n : 0 };
   }).filter((c) => c.name).slice(0, 24);
+}
+function colourLine(c) { return (c.name + " " + (c.hex || "")).trim() + (c.photo ? " @" + c.photo : ""); }
+// pure: "Label: value" per line ↔ [{k, v}], the product's specifications table
+function parseSpecs(v) {
+  return String(v || "").split("\n").map((l) => l.trim()).filter(Boolean).map((l) => {
+    const i = l.indexOf(":");
+    return i > 0 ? { k: clean(l.slice(0, i), 40), v: clean(l.slice(i + 1), 160) } : null;
+  }).filter((x) => x && x.k && x.v).slice(0, 20);
 }
 // pure: "Name +₹" per line ↔ [{name, add}]  e.g. "Large (12 cm) +150"
 function parseOptions(v) {
@@ -2001,7 +2012,7 @@ function productOut_(r) {
     photos: photos, images: photos.map((p) => "https://lh3.googleusercontent.com/d/" + p + "=w1400"), thumbs: photos.map((p) => "https://lh3.googleusercontent.com/d/" + p + "=w600"),
     featured: txt_(v[10]) === "Yes", website: txt_(v[11]) !== "No", position: num(v[12]), size: txt_(v[13]), grams: num(v[14]), hours: num(v[15]),
     ships: txt_(v[16]), personalise: txt_(v[17]), tags: String(v[18] || "").split(",").map((x) => x.trim()).filter(Boolean), orders: num(v[19]),
-    addedBy: txt_(v[20]), added: day_(v[21]) || txt_(v[21]), updated: txt_(v[22]) };
+    addedBy: txt_(v[20]), added: day_(v[21]) || txt_(v[21]), updated: txt_(v[22]), specs: parseSpecs(v[23]), photoUpload: txt_(v[24]) === "Yes" };
 }
 // pure: featured first, then by position, then newest
 function productOrder(a, b) {
@@ -2012,7 +2023,8 @@ function publicProducts(list) {
   return list.filter((p) => p.website && p.title && p.price > 0).sort(productOrder).map((p) => ({
     id: p.id, slug: p.slug, title: p.title, category: p.category, description: p.description, price: p.price, was: p.was > p.price ? p.was : 0,
     materials: p.materials, colours: p.colours, options: p.options, images: p.images, thumbs: p.thumbs, featured: p.featured, size: p.size,
-    grams: p.grams, hours: p.hours, ships: p.ships, personalise: p.personalise, tags: p.tags, orders: p.orders, added: p.added }));
+    grams: p.grams, hours: p.hours, ships: p.ships, personalise: p.personalise, tags: p.tags, orders: p.orders, added: p.added,
+    specs: p.specs || [], photoUpload: !!p.photoUpload }));
 }
 function products_() {
   const cache = CacheService.getScriptCache(), hit = cache.get("products");
@@ -2031,13 +2043,15 @@ function checkProduct(d) {
   if (!title) return { ok: false, error: "title", message: "Add a product name." };
   if (!(price > 0)) return { ok: false, error: "price", message: "Add a price." };
   const list = (a, max, n) => (Array.isArray(a) ? a : String(a || "").split(",")).map((x) => clean(x, n)).filter(Boolean).slice(0, max);
-  const colours = (Array.isArray(d.colours) ? d.colours : []).map((c) => ({ name: clean(c && c.name, 30), hex: /^#[0-9A-F]{6}$/i.test(String(c && c.hex || "")) ? String(c.hex).toUpperCase() : "" })).filter((c) => c.name).slice(0, 24);
+  const colours = (Array.isArray(d.colours) ? d.colours : []).map((c) => { const n = Math.round(Number(c && c.photo) || 0);
+    return { name: clean(c && c.name, 30), hex: /^#[0-9A-F]{6}$/i.test(String(c && c.hex || "")) ? String(c.hex).toUpperCase() : "", photo: n >= 1 && n <= 10 ? n : 0 }; }).filter((c) => c.name).slice(0, 24);
+  const specs = (Array.isArray(d.specs) ? d.specs : []).map((x) => ({ k: clean(x && x.k, 40).replace(/:/g, ""), v: clean(x && x.v, 160).replace(/\n/g, " ") })).filter((x) => x.k && x.v).slice(0, 20);
   const options = (Array.isArray(d.options) ? d.options : []).map((o) => ({ name: clean(o && o.name, 40), add: num(o && o.add, 100000) })).filter((o) => o.name).slice(0, 12);
   const photos = (Array.isArray(d.photos) ? d.photos : []).map((x) => String(x || "").trim()).filter((x) => /^[\w-]{20,}$/.test(x)).slice(0, 10);
   return { ok: true, p: { id: clean(d.id, 20), title: title, category: clean(d.category, 40) || "Gifts", description: clean(d.description, 3000), price: price,
     was: num(d.was, 1000000) > price ? num(d.was, 1000000) : 0, materials: list(d.materials, 10, 30), colours: colours, options: options, photos: photos,
     featured: !!d.featured, website: d.website !== false, size: clean(d.size, 60), grams: num(d.grams, 100000), hours: num(d.hours, 1000),
-    ships: clean(d.ships, 40) || "About 10 days", personalise: clean(d.personalise, 60), tags: list(d.tags, 12, 30) } };
+    ships: clean(d.ships, 40) || "About 10 days", personalise: clean(d.personalise, 60), tags: list(d.tags, 12, 30), specs: specs, photoUpload: !!d.photoUpload } };
 }
 function adminSaveProduct_(ss, d, who) {
   const c = checkProduct(d || {});
@@ -2057,21 +2071,22 @@ function adminSaveProduct_(ss, d, who) {
     } catch (e) { return false; }
   });
   const values = [p.title, p.category, p.description, p.price, p.was || "", p.materials.join(", "),
-    p.colours.map((x) => (x.name + " " + x.hex).trim()).join("\n"), p.options.map((o) => o.name + (o.add ? " +" + o.add : "")).join("\n"),
+    p.colours.map(colourLine).join("\n"), p.options.map((o) => o.name + (o.add ? " +" + o.add : "")).join("\n"),
     p.photos.join("\n"), p.featured ? "Yes" : "No", p.website ? "Yes" : "No"].map(cell);
   const tail = [p.size, p.grams || "", p.hours || "", p.ships, p.personalise, p.tags.join(", ")].map(cell);
+  const more = [p.specs.map((x) => x.k + ": " + x.v).join("\n"), p.photoUpload ? "Yes" : "No"].map(cell);
   let row = p.id ? findRow_(sh, 1, p.id) : 0, id = p.id;
   if (row) {
     const before = sh.getRange(row, 10).getValue();
     sh.getRange(row, 2, 1, 11).setValues([values]);
     sh.getRange(row, 14, 1, 6).setValues([tail]);
-    sh.getRange(row, 23).setValue(stamp_() + " · " + who.name);
+    sh.getRange(row, 23, 1, 3).setValues([[stamp_() + " · " + who.name].concat(more)]);
     // photos taken off the product go to the bin
     photoIds(before).filter((x) => p.photos.indexOf(x) < 0).forEach((x) => { try { DriveApp.getFileById(x).setTrashed(true); } catch (e) { /* gone */ } });
   } else {
     id = shortId_("P");
     const position = sh.getLastRow();   // new products go to the end
-    sh.appendRow([id].concat(values, [position], tail, [0, who.email, stamp_(), ""]));
+    sh.appendRow([id].concat(values, [position], tail, [0, who.email, stamp_(), ""], more));
     row = sh.getLastRow();
   }
   CacheService.getScriptCache().remove("products");
@@ -2214,7 +2229,9 @@ function priceCart(items, products, coupon, shop, today) {
     lines.push({ id: p.id, title: p.title, slug: p.slug, thumb: (p.thumbs || [])[0] || "", option: opt ? opt.name : "",
       material: (p.materials || []).indexOf(String(x.material || "")) >= 0 ? String(x.material) : "", colour: colour ? colour.name : "",
       size: clean(x.size, 40), text: p.personalise ? clean(x.text, 40) : "", textLabel: p.personalise || "", note: clean(x.note, 300),
+      photo: p.photoUpload && /^[\w-]{20,80}$/.test(String(x.photo || "")) ? String(x.photo) : "",
       qty: qty, unit: unit, mrp: mrp, total: unit * qty });
+    if (p.photoUpload && !lines[lines.length - 1].photo) problems.push({ id: p.id, message: "Add your photo for " + p.title });
   });
   const subtotal = lines.reduce((a, l) => a + l.total, 0), mrpTotal = lines.reduce((a, l) => a + l.mrp * l.qty, 0);
   // a coupon for some products only takes off their share of the cart
@@ -2233,6 +2250,38 @@ function priceCart(items, products, coupon, shop, today) {
   return { lines: lines, problems: problems, count: lines.reduce((a, l) => a + l.qty, 0), mrp: mrpTotal, subtotal: subtotal, saved: mrpTotal - subtotal,
     coupon: coupon ? { code: coupon.code, ok: !!(cp && cp.ok), off: couponOff, message: cp ? cp.message : "" } : null,
     shipping: shipping, packaging: packaging, freeShipAbove: shop.freeShipAbove || 0, total: total, advance: Math.ceil(total * shop.advancePct / 100), advancePct: shop.advancePct };
+}
+function photoUrl(id) { return "https://drive.google.com/file/d/" + id + "/view"; }
+/* A customer's photo for a personalised product, sent from the product page before checkout.
+   Saved privately (only the MakeMeProto account can open it) under Customer photos/<month>; the browser keeps only the file id. */
+const PHOTO_EXT = { jpg: 1, jpeg: 1, png: 1, webp: 1, heic: 1 };
+function checkPhoto(b, maxMb) {
+  const name = String(b.name || "photo.jpg"), ext = name.toLowerCase().split(".").pop(), data = String(b.data || "");
+  if (b.website) return { ok: false, error: "spam", silent: true };
+  if (!PHOTO_EXT[ext]) return { ok: false, error: "filetype", message: "Please choose a photo (JPG, PNG, WEBP or HEIC)." };
+  if (!data || !/^[A-Za-z0-9+/=\s]+$/.test(data)) return { ok: false, error: "file", message: "That photo didn't come through. Please try again." };
+  const bytes = Math.floor(data.replace(/\s/g, "").length * 3 / 4);
+  if (bytes > maxMb * 1048576) return { ok: false, error: "filesize", message: "That photo is bigger than " + maxMb + " MB." };
+  return { ok: true, ext: ext, name: safeName(name), bytes: bytes };
+}
+function customerPhoto_(b) {
+  const c = checkPhoto(b, 12);
+  if (c.silent) return { ok: true, id: "x".repeat(28) };
+  if (!c.ok) return c;
+  const cache = CacheService.getScriptCache(), props = PropertiesService.getScriptProperties();
+  const mk = "ph" + Math.floor(Date.now() / 60000), perMin = Number(cache.get(mk) || 0);
+  if (perMin >= 12) return { ok: false, error: "busy", message: "Lots of uploads right now. Please try again in a minute." };
+  const day = Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyyMMdd"), used = JSON.parse(props.getProperty("photoday") || "{}");
+  const today = used.d === day ? used : { d: day, mb: 0 };
+  if (today.mb + c.bytes / 1048576 > 300 || driveFull_()) return { ok: false, error: "day-limit", message: "Photo uploads are paused for today. Please send your photo on WhatsApp after ordering." };
+  const raw = Utilities.base64Decode(String(b.data).replace(/\s/g, ""));
+  if (!looksLike(c.ext, raw.slice(0, 2048), raw.length)) return { ok: false, error: "file", message: "That file doesn't look like a photo." };
+  cache.put(mk, String(perMin + 1), 120);
+  today.mb += raw.length / 1048576; props.setProperty("photoday", JSON.stringify(today));
+  const root = DriveApp.getFolderById(props.getProperty("FOLDER_ID"));
+  const folder = child_(child_(root, "Customer photos"), Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM"));
+  const file = folder.createFile(Utilities.newBlob(raw, mimeFor_(c.ext), Utilities.formatDate(new Date(), "Asia/Kolkata", "dd MMM HH:mm") + " · " + clean(b.product, 40) + " · " + c.name));
+  return { ok: true, id: file.getId() };
 }
 // pure: the customer and address at checkout
 function checkCheckout(b) {
@@ -2425,7 +2474,7 @@ function checkout_(b) {
   const L = priced.lines, uniq = (k) => [...new Set(L.map((l) => l[k]).filter(Boolean))].join(", ");
   const notes = ["🛒 Website checkout, " + L.length + (L.length === 1 ? " item:" : " items:")].concat(L.map((l, i) => (i + 1) + ". " + l.title +
     [l.option, l.size && "Head " + l.size, l.material, l.colour, l.text && (l.textLabel || "Name") + ": " + l.text].filter(Boolean).map((x) => " · " + x).join("") +
-    " × " + l.qty + " = ₹" + l.total + (l.note ? "\n   ✏️ " + l.note : ""))).join("\n");
+    " × " + l.qty + " = ₹" + l.total + (l.note ? "\n   ✏️ " + l.note : "") + (l.photo ? "\n   📷 Photo: " + photoUrl(l.photo) : ""))).join("\n");
   const amounts = { mrp: priced.mrp, subtotal: priced.subtotal, saved: priced.saved, coupon: priced.coupon && priced.coupon.ok ? { code: priced.coupon.code, off: priced.coupon.off } : null,
     shipping: priced.shipping, packaging: priced.packaging, total: priced.total, payNow: amount, pay: c.pay };
   const sh = ss.getSheetByName(TAB_TITLES.quote);
