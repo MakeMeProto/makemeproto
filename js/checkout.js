@@ -64,7 +64,7 @@
         Object.keys(demo).forEach((k) => { if (!f[k]) f[k] = demo[k]; });
         f.agree = true;
       }
-      const full = q.total, adv = q.advance || Math.ceil(q.total / 2), rest = full - adv;
+      const full = q.total, adv = q.advance || Math.ceil(q.total / 2), rest = full - adv, gift = api.gift();
       const lines = (quote.lines && quote.lines.length ? quote.lines : items);
       box.innerHTML = `${steps(1)}
       <div class="cpage copage">
@@ -91,6 +91,11 @@
               <label class="field"><span>House / flat no., building</span><input type="text" data-f="line1" autocomplete="address-line1" maxlength="120" required value="${esc(f.line1)}" placeholder="e.g. B-12, Sunrise Apartments"></label>
               <label class="field"><span>Street, area, locality</span><input type="text" data-f="line2" autocomplete="address-line2" maxlength="120" required value="${esc(f.line2)}" placeholder="e.g. Bopal Road, Bopal"></label>
               <label class="field"><span>Landmark <em>optional</em></span><input type="text" data-f="landmark" maxlength="80" value="${esc(f.landmark)}" placeholder="e.g. near Iscon temple"></label>
+            </section>
+            <section class="cocard cogift">
+              <h2 class="cocard__h"><span class="cocard__n hand" aria-hidden="true">🎁</span>Sending it as a gift?<span class="cocard__hint hand" aria-hidden="true">${T("lamps aur idols ke liye perfect", "perfect for lamps & idols")}</span></h2>
+              <label class="cogift__opt"><input type="checkbox" id="coWrap"${gift.wrap ? " checked" : ""}><span class="cogift__box"><span class="cogift__ribbon" aria-hidden="true">🎀</span><span><b>Gift wrap it · +${inr(q.giftWrapPrice || 49)}</b><small>Kraft paper, twine and a MakeMeProto sticker. No prices inside.</small></span></span></label>
+              <label class="field cogift__card"><span>💌 Printed message card <em>free, optional</em></span><textarea id="coGiftMsg" rows="2" maxlength="160" placeholder="Happy Diwali, Maa! Love, Aarav">${esc(gift.message)}</textarea><small class="cogift__count mono" id="coGiftCount">${gift.message.length}/160</small></label>
             </section>
             <section class="cocard">
               <h2 class="cocard__h"><span class="cocard__n hand" aria-hidden="true">3</span>How much to pay now?<span class="cocard__hint hand" aria-hidden="true">${T("aapki marzi 😉", "your call 😉")}</span></h2>
@@ -131,6 +136,15 @@
         if (e.target.name === "pay") { pay = e.target.value; $("#coAmt").textContent = inr(pay === "advance" ? adv : full); $("#coBarAmt").textContent = inr(pay === "advance" ? adv : full); }
       });
       form.addEventListener("submit", (e) => { e.preventDefault(); payNow(); });
+      // gift: the wrap changes the total, so ask the server again; the card text is saved as it's typed
+      $("#coWrap").addEventListener("change", (e) => { api.setGift({ ...api.gift(), wrap: e.target.checked }); pending = null; ask(); });
+      const msg = $("#coGiftMsg"); let msgT = 0;
+      msg.addEventListener("input", () => {
+        $("#coGiftCount").textContent = msg.value.length + "/160"; pending = null;
+        clearTimeout(msgT); const had = !!api.gift().message;
+        api.setGift({ ...api.gift(), message: msg.value });
+        if (had !== !!msg.value.trim()) msgT = setTimeout(ask, 600);
+      });
       $("#coBarGo").addEventListener("click", payNow);
       const pin = $("#coPin");
       pin.addEventListener("input", () => { pin.value = pin.value.replace(/\D/g, "").slice(0, 6); if (pin.value.length === 6) lookupPin(pin.value); });
@@ -182,11 +196,11 @@
       const address = { line1: f.line1.trim(), line2: f.line2.trim(), landmark: f.landmark.trim(), city: f.city.trim(), state: f.state, pincode: f.pincode };
       keep(ADDR, { ...customer, ...address }); keep("mmp-me", { name: customer.name, phone: customer.phone });
       // the same order can be retried after closing the payment window, as long as nothing changed
-      const sig = JSON.stringify([api.lines(), api.coupon(), customer, address, pay]);
+      const sig = JSON.stringify([api.lines(), api.coupon(), customer, address, pay, api.gift()]);
       setBusy(true, "Opening payment…");
       try {
         if (!pending || pending.sig !== sig) {
-          const r = await postEntry({ form: "checkout", items: api.lines(), coupon: api.coupon(), customer, address, pay, agree: true, expectTotal: quote.total,
+          const r = await postEntry({ form: "checkout", items: api.lines(), coupon: api.coupon(), customer, address, pay, gift: api.gift(), agree: true, expectTotal: quote.total,
             website: $('#coForm input[name="website"]').value, source: location.hostname || "local file", base: api.base(), lang: LANG });
           if (!r || !r.ok) {
             setBusy(false);
@@ -284,7 +298,7 @@
           if (!ok && v && v.error !== "capture") break;
         } catch (e) { await new Promise((w) => setTimeout(w, 1500)); }
       }
-      api.clear(); api.setCoupon(""); pending = null;
+      api.clear(); api.setCoupon(""); api.setGift(null); pending = null;
       payState = "idle";
       location.href = `order-success.html?ref=${encodeURIComponent(r.ref)}${ok ? "" : "&check=1"}${!ok && msg ? "&m=" + encodeURIComponent(msg) : ""}`;
     }

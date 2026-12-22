@@ -326,10 +326,10 @@
         <form class="rv__form" data-rv-form hidden novalidate>
           <p class="rv__sticky hand" aria-hidden="true" data-hi="Har review hum khud padhte hain 💛">We read every single one 💛</p>
           <div class="hp" aria-hidden="true"><label>Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
-          <div class="field"><span data-hi="Kitne stars?">How many stars?</span>
+          <div class="field"><span data-hi="Kaisa laga?">How did you like it?</span>
             <div class="rv__pickrow">
               <div class="rv__pick" role="radiogroup" aria-label="Rating">
-                <button type="button" role="radio" aria-checked="false" data-star="1" aria-label="1 star">★</button><button type="button" role="radio" aria-checked="false" data-star="2" aria-label="2 stars">★</button><button type="button" role="radio" aria-checked="false" data-star="3" aria-label="3 stars">★</button><button type="button" role="radio" aria-checked="false" data-star="4" aria-label="4 stars">★</button><button type="button" role="radio" aria-checked="false" data-star="5" aria-label="5 stars">★</button>
+                <button type="button" role="radio" aria-checked="false" data-star="1" aria-label="Not happy">😞</button><button type="button" role="radio" aria-checked="false" data-star="2" aria-label="Okay-ish">😐</button><button type="button" role="radio" aria-checked="false" data-star="3" aria-label="Good">🙂</button><button type="button" role="radio" aria-checked="false" data-star="4" aria-label="Very good">😊</button><button type="button" role="radio" aria-checked="false" data-star="5" aria-label="Loved it">🤩</button>
               </div>
               <span class="hand rv__mood" data-rv-mood aria-live="polite"></span>
             </div>
@@ -340,10 +340,21 @@
             <label class="field"><span>Order number <em>(optional)</em></span><input type="text" name="ref" maxlength="12" placeholder="Q-2412-ABC" autocapitalize="characters"></label>
             <label class="field"><span>Phone <em>(optional)</em></span><input type="tel" name="phone" maxlength="15" inputmode="tel" autocomplete="tel" placeholder="98765 43210"></label>
           </div>
+          <label class="field rv__photo"><span>📷 Add a photo <em>(optional)</em></span>
+            <span class="filepick"><input type="file" name="photo" accept="image/jpeg,image/png,image/webp,image/heic,.heic" data-rv-photo><span class="filepick__hint" data-rv-photoname>Show us your print in its new home</span></span>
+          </label>
           <p class="rv__note">Add your order number and phone to get a <b>Verified buyer</b> stamp. Your phone is never shown.</p>
           <p class="rv__hint" data-rv-hint role="status"></p>
           <button type="submit" class="btn btn--accent"><span data-hi="Review bhejo">Send my review</span></button>
         </form>
+        <div class="rv__tools" data-rv-tools hidden>
+          <div class="rv__bars" data-rv-bars></div>
+          <div class="rv__sort" role="group" aria-label="Sort reviews">
+            <button type="button" class="schip is-on" data-rv-sort="recent" aria-pressed="true">Most recent</button>
+            <button type="button" class="schip" data-rv-sort="top" aria-pressed="false">Top rated</button>
+            <button type="button" class="schip" data-rv-sort="photos" aria-pressed="false">📷 With photos</button>
+          </div>
+        </div>
         <div class="rv__list" data-rv-list></div>
       </div>
     </section>

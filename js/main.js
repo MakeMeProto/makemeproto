@@ -1574,32 +1574,63 @@ function initTrack() {
   ref.addEventListener("input", () => { const p = ref.selectionStart; ref.value = ref.value.toUpperCase().replace(/\s/g, ""); ref.setSelectionRange(p, p); });
   linkPaidReturn(q);
 
+  // the customer's journey: Confirmed → Printing → Quality check → Shipped → Delivered, each with the time it happened
+  const JOURNEY = [
+    { key: ["Confirmed"], stage: 1, icon: "✅", en: "Confirmed", hi: "Confirm", note: "We've checked everything and booked your print." },
+    { key: ["Printing", "3D modeling"], stage: 3, icon: "🖨️", en: "Printing", hi: "Print ho raha", note: "Layer by layer on our printer in Ahmedabad." },
+    { key: ["Ready"], stage: 4, icon: "🔍", en: "Quality check", hi: "Quality check", note: "We check every piece, then pack it with care." },
+    { key: ["Shipped"], stage: 5, icon: "🚚", en: "Shipped", hi: "Raste mein", note: "With the courier and on its way to you." },
+    { key: ["Delivered"], stage: 6, icon: "🎉", en: "Delivered", hi: "Pahunch gaya", note: "In your hands. Enjoy it!" },
+  ];
+  const shortTime = (v) => String(v || "").replace(/ (\d{4}),/, (m, y) => (y === String(new Date().getFullYear()) ? "," : " " + y + ","));
+  function journey(r) {
+    const times = r.times || {}, stage = r.stage;
+    // stage 2 (3D modeling) shows as the printing step being underway
+    const now = stage <= 0 ? 0 : JOURNEY.findIndex((j) => j.stage >= stage || (stage === 2 && j.stage === 3));
+    return `<ol class="tjourney" style="--done:${stage >= 6 ? JOURNEY.length : Math.max(0, now)}">${JOURNEY.map((j, i) => {
+      const done = stage >= j.stage, cur = !done && i === now && stage > 0 || (stage === 6 && i === JOURNEY.length - 1);
+      const when = j.key.map((k) => times[k]).find(Boolean);
+      return `<li class="tj${done ? " is-done" : ""}${cur ? " is-now" : ""}">
+        <span class="tj__dot" aria-hidden="true"><span>${done && !cur ? "✓" : j.icon}</span></span>
+        <div class="tj__body">
+          <p class="tj__title">${T(j.hi, j.en)}${cur && stage < 6 ? `<span class="tj__live mono">${"now"}</span>` : ""}</p>
+          ${when ? `<p class="tj__when mono">${escHtml(shortTime(when))}</p>` : done ? "" : `<p class="tj__when tj__when--soon mono">${cur ? "in progress" : "coming up"}</p>`}
+          ${cur || (i === now && stage === 6) ? `<p class="tj__note hand">${escHtml(j.note)}</p>` : ""}
+          ${j.stage === 5 && r.courier && stage >= 5 ? `<a class="tj__courier" href="${escHtml(r.courierUrl || "#")}" target="_blank" rel="noopener"><span class="tj__courierlogo" aria-hidden="true">📦</span><span><b>${escHtml(r.courier)}</b>${r.tracking ? `<small class="mono">${escHtml(r.tracking)}</small>` : ""}</span><span class="tj__go">${"Track parcel"} →</span></a>` : ""}
+        </div></li>`;
+    }).join("")}</ol>`;
+  }
+
   function render(r) {
     const stopped = r.state === "cancelled" || r.state === "hold";
-    const at = stopped ? -1 : r.stage;
-    const steps = TRACK_STEPS.map((st, i) => `<li class="tstep${i < at || (i === at && r.stage === 6) ? " is-done" : ""}${i === at && r.stage !== 5 ? " is-now" : ""}">
-        <span class="tstep__dot" aria-hidden="true">${i < at || r.stage === 6 ? "✓" : st.icon}</span><span class="tstep__label">${T(st.hi, st.en)}</span></li>`).join("");
     const item = [r.item.quantity && r.item.quantity + " ×", r.item.material, r.item.colour && r.item.colour !== "Not sure" ? r.item.colour : "", r.item.infill && r.item.infill + " infill"].filter(Boolean).join(" · ");
     const sh = r.shop;
     const rows = [
-      ["Received", r.received],
+      ["Order placed", r.received],
       ["Expected by", r.expected],
       ...(sh ? [] : [["Item", item], ["Size", r.item.size], ["Website estimate", r.estimate]]),
-      ["Courier", r.courier],
-      ["Tracking number", r.tracking],
     ].filter(([, v]) => v);
     const pct = stopped ? 0 : Math.round((Math.max(0, r.stage) / 6) * 100);
-    out.innerHTML = `<div class="trackres__card${stopped ? " is-stopped" : ""}${r.stage === 6 ? " is-done" : ""}">
-      <div class="trackres__head">
-        <div>
-          <p class="trackres__ref mono">${"Order"} ${escHtml(r.ref)} · ${"Status"}: <b>${escHtml(r.status)}</b></p>
-          <h2 class="trackres__title">${escHtml(trackHeadline(r))}</h2>
-          <p class="trackres__next">${escHtml(trackNext(r))}</p>
+    const big = stopped ? (r.state === "hold" ? "⏸️" : "✖️") : ["🧾", "✅", "🧩", "🖨️", "🔍", "🚚", "🎉"][Math.max(0, Math.min(6, r.stage))];
+    const hero = (sh && sh.items && sh.items[0] && sh.items[0].thumb) || ((r.photos || [])[0] || {}).thumb || "";
+    out.innerHTML = `<div class="trackres__card tcard${stopped ? " is-stopped" : ""}${r.stage === 6 ? " is-done" : ""}" style="--pct:${pct}">
+      <div class="tcard__top">
+        <div class="tcard__ticket">
+          <span class="tcard__hole" aria-hidden="true"></span>
+          <p class="tcard__ref mono">${"Order"} <b>${escHtml(r.ref)}</b></p>
+          <p class="tcard__status"><span class="tcard__pill">${escHtml(r.status)}</span>${r.expected && r.stage < 6 && !stopped ? `<span class="tcard__eta">📅 ${"Expected by"} <b>${escHtml(r.expected)}</b></span>` : ""}</p>
+          <h2 class="tcard__title">${escHtml(trackHeadline(r))}</h2>
+          <p class="tcard__next">${escHtml(trackNext(r))}</p>
+          <button type="button" class="tcard__refresh" data-refresh aria-label="${"Refresh"}">↻</button>
         </div>
-        <button type="button" class="btn btn--ghost btn--sm" data-refresh>↻ ${"Refresh"}</button>
+        <div class="tcard__dial" aria-hidden="true">
+          <svg viewBox="0 0 120 120"><circle class="tcard__ring" cx="60" cy="60" r="52"/><circle class="tcard__ringfill" cx="60" cy="60" r="52" pathLength="100"/></svg>
+          ${hero ? `<img class="tcard__img" src="${escHtml(hero)}" alt="">` : ""}
+          <span class="tcard__big">${big}</span>
+          <span class="tcard__pct mono">${stopped ? "" : pct + "%"}</span>
+        </div>
       </div>
-      ${stopped ? `<p class="trackres__banner">${r.state === "hold" ? "⏸️" : "✖️"} ${escHtml(r.status)}</p>`
-        : `<div class="tsteps-bar" style="--frac:${(pct / 100).toFixed(2)}"><ol class="tstepper" aria-label="${"Order progress"}">${steps}</ol></div>`}
+      ${stopped ? `<p class="trackres__banner">${big} ${escHtml(r.status)}</p>` : `<div class="tcard__journey"><p class="tcard__kicker mono">${"Your order's journey"}</p>${journey(r)}</div>`}
       ${r.update ? `<div class="trackres__update"><span aria-hidden="true">💬</span><div><b>${"Update from us"}</b><p>${escHtml(r.update)}</p></div></div>` : ""}
       ${(r.photos || []).length ? `<div class="trackres__photos"><b>${"Photos of your print"}</b><div>${r.photos.map((ph) => `<a href="${escHtml(ph.full)}" target="_blank" rel="noopener"><img src="${escHtml(ph.thumb)}" alt="${"Order photo"}" loading="lazy"></a>`).join("")}</div></div>` : ""}
       ${sh ? `<div class="trackres__shop">
@@ -1647,8 +1678,23 @@ function initTrack() {
   }
 
   form.addEventListener("submit", (e) => { e.preventDefault(); lookup(); });
+  // TEST site only: track.html?demo=printing (or confirmed, ready, shipped, delivered, hold) shows a sample order
+  const demo = new URLSearchParams(location.search).get("demo");
+  if (demo && /github\.io$|^localhost$|^127\./.test(location.hostname)) {
+    const at = { confirmed: 1, modeling: 2, printing: 3, ready: 4, shipped: 5, delivered: 6, hold: -1 }[demo] ?? 3;
+    const all = { Confirmed: "19 Dec 2026, 11:20", "3D modeling": "19 Dec 2026, 16:05", Printing: "20 Dec 2026, 09:40", Ready: "21 Dec 2026, 18:15", Shipped: "22 Dec 2026, 12:30", Delivered: "24 Dec 2026, 15:10" };
+    const keep = ["Confirmed", "3D modeling", "Printing", "Ready", "Shipped", "Delivered"].slice(0, Math.max(0, at));
+    const label = { 1: "Confirmed", 2: "3D modeling", 3: "Printing", 4: "Ready", 5: "Shipped", 6: "Delivered", "-1": "On hold" }[at];
+    last = { ok: true, ref: "Q-2612-DMO", firstName: "Aarav", status: label, stage: at, state: at < 0 ? "hold" : at === 6 ? "delivered" : "active",
+      received: "19 Dec 2026", expected: "29 Dec 2026", item: {}, times: Object.fromEntries(keep.map((k) => [k, all[k]])),
+      courier: at >= 5 ? "Delhivery" : "", tracking: at >= 5 ? "1490 2231 8876" : "", courierUrl: "https://www.delhivery.com/track/package/149022318876",
+      update: at === 3 ? "Your lamp is about 60% printed. Looking lovely in Sage green! 🌿" : "",
+      shop: { payment: "paid", paid: 1148, method: "upi", paidAt: "19 Dec 2026, 11:02", items: [{ title: "Hammered Glow Lamp", colour: "Sage green", qty: 1, total: 1000, thumb: "assets/shop-sample/moon-lamp.jpg" }],
+        amounts: { total: 1148 }, address: "Aarav Shah\nB-12, Sunrise Apartments\nBopal, Ahmedabad 380058" } };
+    ref.value = last.ref; phone.value = "98765 43210"; render(last);
+  }
   out.addEventListener("click", (e) => {
-    if (e.target.closest("[data-refresh]")) lookup(false);
+    if (e.target.closest("[data-refresh]")) { if (demo) return; lookup(false); }
     if (e.target.closest("[data-another]")) { out.hidden = true; ref.value = ""; ref.focus(); form.scrollIntoView({ behavior: "smooth", block: "center" }); history.replaceState(null, "", location.pathname); }
   });
   addEventListener("mmp:lang", () => { if (last && !out.hidden) render(last); });
@@ -1675,24 +1721,40 @@ function linkPaidReturn(ref) {
 }
 
 /* ---------- Reviews: on each product page and the home page; new ones wait for our approval ---------- */
+// ratings as faces instead of stars: 1 😞 · 2 😐 · 3 🙂 · 4 😊 · 5 🤩
+const FACES = ["", "😞", "😐", "🙂", "😊", "🤩"];
+window.mmpFace = (n) => FACES[Math.max(1, Math.min(5, Math.round(Number(n) || 0)))];
 function initReviews() {
   $$("[data-reviews]").forEach((box) => {
     const fromUrl = box.dataset.productParam ? new URLSearchParams(location.search).get(box.dataset.productParam) || "" : "";
     const product = box.dataset.product || fromUrl;
     const list = $("[data-rv-list]", box), sum = $("[data-rv-summary]", box), form = $("[data-rv-form]", box), toggle = $("[data-rv-write]", box);
-    const stars = (n) => "★★★★★".slice(0, n) + "☆☆☆☆☆".slice(0, 5 - n);
-    let rating = 0;
+    const face = (n) => mmpFace(n);
+    let rating = 0, data = null, order = "recent", photoId = "";
 
     // reviews as sticky notes: four paper colours and small tilts, like the notes on the About page
     const NOTES = ["#fff1a8", "#ffd9c7", "#cfeee2", "#e3e0ff"], TILTS = [-2, 1.5, -1, 2, -1.5, 1];
+    const tools = $("[data-rv-tools]", box), bars = $("[data-rv-bars]", box);
     function show(r) {
-      const items = (r && r.ok && r.reviews) || [];
+      if (r) data = r;
+      r = data;
+      let items = ((r && r.ok && r.reviews) || []).slice();
+      if (order === "top") items.sort((a, b) => b.rating - a.rating);
+      if (order === "photos") items = items.filter((x) => x.photo).concat(items.filter((x) => !x.photo));
       sum.innerHTML = items.length
-        ? `<span class="rv__stamp"><b>${r.average.toFixed(1)}</b><span class="rv__stars" aria-hidden="true">${stars(Math.round(r.average))}</span><span class="hand">${r.count} happy ${r.count === 1 ? "review" : "reviews"}</span></span>`
+        ? `<span class="rv__stamp"><b>${r.average.toFixed(1)}</b><span class="rv__face" aria-hidden="true">${face(r.average)}</span><span class="hand">${r.count} happy ${r.count === 1 ? "review" : "reviews"}</span></span>`
         : "";
+      // rating bars: how many people gave each face
+      if (tools) {
+        tools.hidden = !items.length;
+        const dist = r && r.dist ? r.dist : [5, 4, 3, 2, 1].map((n) => items.filter((x) => x.rating === n).length), top = Math.max(1, ...dist);
+        if (bars) bars.innerHTML = [5, 4, 3, 2, 1].map((n, i) => `<p class="rv__bar"><span class="rv__barface" aria-label="${n} out of 5">${face(n)}</span><span class="rv__bartrack"><i style="--w:${(dist[i] / top * 100).toFixed(0)}%"></i></span><span class="mono">${dist[i]}</span></p>`).join("");
+        const hasPhotos = items.some((x) => x.photo); const pb = $('[data-rv-sort="photos"]', box); if (pb) pb.hidden = !hasPhotos;
+      }
       list.innerHTML = items.length
         ? items.map((x, i) => `<article class="rv__card" style="--n:${NOTES[i % NOTES.length]};--tilt:${TILTS[i % TILTS.length]}deg">
-            <p class="rv__head"><span class="rv__stars" aria-label="${x.rating} out of 5">${stars(x.rating)}</span>${x.verified ? `<span class="rv__badge">✓ Verified buyer</span>` : ""}</p>
+            <p class="rv__head"><span class="rv__face rv__face--card" aria-label="${x.rating} out of 5">${face(x.rating)}<small>${["", "Not happy", "Okay-ish", "Good", "Very good", "Loved it"][x.rating] || ""}</small></span>${x.verified ? `<span class="rv__badge">✓ Verified buyer</span>` : ""}</p>
+            ${x.photo ? `<a class="rv__pic" href="${escHtml(x.photo.replace(/=w\d+$/, "=w1600"))}" target="_blank" rel="noopener"><img src="${escHtml(x.photo)}" alt="Photo from ${escHtml(x.name)}" loading="lazy"></a>` : ""}
             <p class="rv__text"><span class="rv__q rv__q--open" aria-hidden="true">“</span>${escHtml(x.text)}<span class="rv__q rv__q--close" aria-hidden="true">”</span></p>
             <p class="rv__by"><span class="hand">— ${escHtml(x.name)}</span><span class="mono">${escHtml(x.date)}</span></p>
             ${!product && x.product ? `<a class="rv__product" href="product.html?id=${encodeURIComponent(x.productId)}">${escHtml(x.product)} →</a>` : ""}
@@ -1743,6 +1805,24 @@ function initReviews() {
         .then((x) => x.json()).then(show).catch(() => show(null));
     } else show(null);
 
+    $$("[data-rv-sort]", box).forEach((b) => b.addEventListener("click", () => {
+      order = b.dataset.rvSort;
+      $$("[data-rv-sort]", box).forEach((x) => { const on = x === b; x.classList.toggle("is-on", on); x.setAttribute("aria-pressed", String(on)); });
+      show(null); list.scrollTo({ left: 0, behavior: "smooth" });
+    }));
+    // an optional photo with the review: uploaded first, shown once we approve the review
+    const photoIn = $("[data-rv-photo]", form), photoName = $("[data-rv-photoname]", form);
+    photoIn?.addEventListener("change", async () => {
+      const f = photoIn.files[0]; photoId = "";
+      if (!f) { photoName.textContent = "Show us your print in its new home"; return; }
+      if (!formsOn()) { photoName.textContent = "Photos can't be added right now."; return; }
+      photoName.textContent = "Uploading " + f.name + "…";
+      try {
+        const small = await shrinkPhoto(f);
+        const res = await fetch(CONFIG.forms.endpoint, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ form: "photo", name: small === f ? f.name : f.name.replace(/\.[^.]+$/, "") + ".jpg", data: await toBase64(small), product: "review", website: honeypot(form) }) }).then((x) => x.json());
+        if (res && res.ok) { photoId = res.id; photoName.textContent = "📷 " + f.name + " added ✓"; } else photoName.textContent = (res && res.message) || "The photo didn't upload.";
+      } catch (e) { photoName.textContent = "The photo didn't upload. Please try again."; }
+    });
     toggle?.addEventListener("click", () => {
       form.hidden = !form.hidden;
       toggle.setAttribute("aria-expanded", String(!form.hidden));
@@ -1750,7 +1830,7 @@ function initReviews() {
     });
     const MOODS = ["", "Oops 😕", "Hmm, okay 😐", "Pretty good 🙂", "Nice! 😊", "Loved it! 🤩"], mood = $("[data-rv-mood]", form);
     function paintStars() {
-      $$("[data-star]", form).forEach((x) => { const n = Number(x.dataset.star); x.classList.toggle("is-on", n <= rating); x.setAttribute("aria-checked", String(n === rating)); });
+      $$("[data-star]", form).forEach((x) => { const n = Number(x.dataset.star); x.classList.toggle("is-on", n === rating); x.classList.toggle("is-dim", rating > 0 && n !== rating); x.setAttribute("aria-checked", String(n === rating)); });
       if (mood) mood.textContent = MOODS[rating] || "";
     }
     $$("[data-star]", form).forEach((b) => b.addEventListener("click", () => {
@@ -1763,15 +1843,15 @@ function initReviews() {
       const hint = $("[data-rv-hint]", form), btn = $("button[type=submit]", form), f = new FormData(form);
       const name = String(f.get("name") || "").trim(), text = String(f.get("text") || "").trim();
       if (name.length < 2) { setHint(hint, "Please add your name.", true); return; }
-      if (!rating) { setHint(hint, "Tap the stars to rate it.", true); return; }
+      if (!rating) { setHint(hint, "Tap a face to rate it.", true); return; }
       if (text.length < 10) { setHint(hint, "Write a few words about it.", true); return; }
       if (!formsOn()) { setHint(hint, "Reviews aren't open right now. Please WhatsApp us instead.", true); return; }
       setHint(hint, ""); busy(btn, true, "Sending…");
       try {
         const res = await fetch(CONFIG.forms.endpoint, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({
-          form: "review", product, name, rating, text, ref: String(f.get("ref") || "").trim(), phone: String(f.get("phone") || "").trim(), website: honeypot(form) }) }).then((x) => x.json());
+          form: "review", product, name, rating, text, photo: photoId, ref: String(f.get("ref") || "").trim(), phone: String(f.get("phone") || "").trim(), website: honeypot(form) }) }).then((x) => x.json());
         if (res && res.ok) {
-          form.reset(); rating = 0; paintStars();
+          form.reset(); rating = 0; photoId = ""; paintStars(); if (photoName) photoName.textContent = "Show us your print in its new home";
           form.hidden = true; toggle?.setAttribute("aria-expanded", "false");
           toast({ kind: "ok", icon: "🙏", title: "Thank you for your review!", text: "It will show here once we've read it.", timeout: 8000 });
         } else setHint(hint, (res && res.message) || "That didn't go through. Please try again.", true);

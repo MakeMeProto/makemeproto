@@ -44,12 +44,12 @@ const TABS = {
             "Customer update", "Courier", "Tracking number", "Expected by", "Photos",   // update…expected and photos are shown to the customer on the Track order page
             "Team note", "Changed by", "Changed at", "Last change",   // for the two of us only: never shown to the customer
             "Order items", "Order amounts", "Delivery address", "Email", "Online payment",   // shop checkout orders (JSON), filled by checkout_
-            "Order name", "Their order ID"],   // team only: what the order is ("Name lamp – RIYA") and the customer's or marketplace's own order number
+            "Order name", "Their order ID", "Status times"],   // Status times: "Printing · 21 Dec 2026, 14:05" per line, for the tracking timeline; team only: what the order is ("Name lamp – RIYA") and the customer's or marketplace's own order number
   contact: ["Received", "Reference", "Status", "Customer name", "Phone number", "Service required", "Message", "Submitted from"],
   careers: ["Received", "Reference", "Status", "Position", "Applicant name", "Phone number", "Email address", "City", "Portfolio link", "Cover note", "Attachments", "Submitted from"],
   newsletter: ["Subscribed", "Reference", "Status", "Email address", "First name", "Interests", "Language", "Submitted from", "Unsubscribe key"],
 };
-const HEADER_VERSION = "18";
+const HEADER_VERSION = "19";
 
 /* Order stages the customer sees on the Track order page. Pick one from the Status dropdown in the Quotes tab. */
 const ORDER_STATUSES = ["New", "Quote sent", "Confirmed", "3D modeling", "Printing", "Ready", "Shipped", "Delivered", "On hold", "Cancelled", "Refunded"];   // bump when the headers above change; the sheet is updated on the next entry
@@ -106,7 +106,8 @@ function doPost(e) {
     if (body && body.form === "review") return json_(reviewSubmit_(body));   // a customer review from the website, waits for approval in the app
     if (body && body.form === "reviews") return json_(reviewsPublic_(body)); // approved reviews for a product page or the feedback section
     if (body && body.form === "photo") return json_(customerPhoto_(body));
-    if (body && body.form === "bigupload") return json_(bigUpload_(body));   // a big STL or photo: the browser uploads it straight to Drive   // a customer's photo for a personalised product (e.g. a lithophane lamp)
+    if (body && body.form === "bigupload") return json_(bigUpload_(body));
+    if (body && body.form === "pricealert") return json_(priceAlert_(body));   // "tell me on WhatsApp if the price drops"   // a big STL or photo: the browser uploads it straight to Drive   // a customer's photo for a personalised product (e.g. a lithophane lamp)
     const check = checkEntry(body, SETTINGS);
     if (check.silent) return json_({ ok: true, ref: makeRef(PREFIX[body.form] || "X") });   // a bot: pretend it worked, save nothing
     if (!check.ok) return json_(check);
@@ -533,14 +534,15 @@ const ADMIN_TABS = {
   printlog:  ["ID", "Date", "Printer", "Type", "Note", "Cost (₹)", "Added by", "Added at"],
   products:  ["ID", "Title", "Category", "Description", "Price (₹)", "Was (₹)", "Materials", "Colours", "Options", "Photos", "Featured", "On website",
               "Position", "Size", "Weight (g)", "Print time (h)", "Ships in", "Personalise label", "Tags", "Orders", "Added by", "Added at", "Updated",
-              "Specs", "Customer photo"],
+              "Specs", "Customer photo", "In stock"],
   coupons:   ["Code", "Type (% or ₹)", "Value", "Min order (₹)", "Max discount (₹)", "Valid till", "Uses left", "Active", "Note", "Times used", "Products (IDs)", "Once per customer"],
   paylinks:  ["ID", "Created", "Order ref", "Amount (₹)", "Type", "Link", "Status", "Created by", "Paid at", "Payment ID", "Razorpay link ID"],
-  reviews:   ["ID", "Received", "Status", "Product ID", "Product", "Name", "Phone", "Rating", "Review", "Order ref", "Verified", "Updated by"],
+  reviews:   ["ID", "Received", "Status", "Product ID", "Product", "Name", "Phone", "Rating", "Review", "Order ref", "Verified", "Updated by", "Photo"],
+  alerts:    ["Received", "Phone", "Name", "Product ID", "Product", "Price then", "Status"],
 };
 const ADMIN_TAB_TITLES = { expenses: "Expenses", stock: "Filament stock", payments: "Payments", documents: "Quotes & invoices",
   tasks: "Tasks", jobs: "Print queue", media: "Media posts", supplies: "Supplies", printlog: "Printer log", products: "Products", coupons: "Coupons",
-  paylinks: "Payment links", reviews: "Reviews" };
+  paylinks: "Payment links", reviews: "Reviews", alerts: "Price alerts" };
 const SERVICE_TYPES = ["Nozzle change", "Bed levelling", "Cleaning", "Lubrication", "Belt tension", "Repair", "Other"];
 const ORDER_CHANNELS = ["WhatsApp", "Instagram", "Phone call", "Walk-in", "Email", "Other"];
 const EXPENSE_CATEGORIES = ["Filament", "Printer & parts", "Packaging", "Courier", "Marketing", "Software & domains", "Tools", "Other"];
@@ -828,7 +830,22 @@ function whoLabel(who) { return who.name && who.name !== who.email ? who.name + 
 function whoName(v) { const s = String(v || "").trim(), m = s.match(/^(.*?)\s*\(([^()]+@[^()]+)\)$/); return m ? m[1] : s.split("@")[0]; }
 function whoEmail(v) { const s = String(v || "").trim(), m = s.match(/\(([^()]+@[^()]+)\)$/); return (m ? m[1] : /@/.test(s) ? s : "").toLowerCase(); }
 // mark an order as changed by someone, so the other person gets a notification
+// remember when an order reached a status (the Track page shows the dates on its timeline)
+function statusTime_(sh, row, status) {
+  try {
+    const c = sh.getRange(row, 32), now = Utilities.formatDate(new Date(), "Asia/Kolkata", "dd MMM yyyy, HH:mm");
+    const lines = String(c.getValue() || "").split("\n").filter((l) => l && l.split(" · ")[0] !== status);
+    c.setValue(lines.concat([status + " · " + now]).join("\n"));
+  } catch (e) { /* older sheet */ }
+}
+// pure: "Printing · 21 Dec 2026, 14:05" lines → { Printing: "21 Dec 2026, 14:05" }
+function statusTimes(v) {
+  const out = {};
+  String(v || "").split("\n").forEach((l) => { const i = l.indexOf(" · "); if (i > 0) out[l.slice(0, i).trim()] = l.slice(i + 3).trim(); });
+  return out;
+}
 function markChanged_(sh, row, who, what) {
+  const st = String(what || "").match(/^Status → (.+)$/); if (st) statusTime_(sh, row, st[1].trim());
   if (!who || !who.email) return;
   sh.getRange(row, 22, 1, 3).setValues([[cell(whoLabel(who)), new Date(), cell(clean(what, 200))]]);
   sh.getRange(row, 23).setNumberFormat("dd MMM yyyy, HH:mm");
@@ -1842,6 +1859,20 @@ function galleryItem(m) {
 
 /* ------------------------- Track order ------------------------- */
 // Which step of the tracker a Status is on (works with the dropdown values and similar words)
+// pure: a tracking link for the couriers we use
+function courierLink(courier, number) {
+  const c = String(courier || "").toLowerCase(), n = encodeURIComponent(String(number || "").trim());
+  if (!n) return "";
+  if (/delhivery/.test(c)) return "https://www.delhivery.com/track-v2/package/" + n;
+  if (/dtdc/.test(c)) return "https://www.dtdc.in/trace.asp?strCnno=" + n;
+  if (/blue ?dart/.test(c)) return "https://www.bluedart.com/web/guest/trackdartresult?trackFor=0&trackNo=" + n;
+  if (/india ?post|speed ?post/.test(c)) return "https://www.indiapost.gov.in/_layouts/15/dop.portal.tracking/trackconsignment.aspx";
+  if (/xpress ?bees/.test(c)) return "https://www.xpressbees.com/shipment/tracking?awbNo=" + n;
+  if (/ekart/.test(c)) return "https://ekartlogistics.com/shipmenttrack/" + n;
+  if (/shiprocket/.test(c)) return "https://shiprocket.co/tracking/" + n;
+  if (/professional/.test(c)) return "https://www.tpcindia.com/Tracking2014.aspx?id=" + n;
+  return "https://www.google.com/search?q=" + encodeURIComponent(courier + " tracking " + number);
+}
 function orderStage(status) {
   const t = String(status || "").toLowerCase();
   if (/cancel|refund/.test(t)) return { stage: -1, state: "cancelled" };   // Refunded: stopped, the page still shows "Status: Refunded"
@@ -1896,6 +1927,7 @@ function track_(b) {
     estimate: fmt(row[11]),
     update: fmt(row[15]), courier: fmt(row[16]), tracking: fmt(row[17]), expected: fmt(row[18]),
     photos: photoIds(row[19]).map((id) => ({ thumb: "https://drive.google.com/thumbnail?id=" + id + "&sz=w600", full: "https://lh3.googleusercontent.com/d/" + id + "=w1600" })),
+    times: statusTimes(row[31]), courierUrl: courierLink(fmt(row[16]), fmt(row[17])),
     shop: shopTrack(row),
   };
 }
@@ -2081,7 +2113,8 @@ function productOut_(r) {
     photos: photos, images: photos.map((p) => "https://lh3.googleusercontent.com/d/" + p + "=w1400"), thumbs: photos.map((p) => "https://lh3.googleusercontent.com/d/" + p + "=w600"),
     featured: txt_(v[10]) === "Yes", website: txt_(v[11]) !== "No", position: num(v[12]), size: txt_(v[13]), grams: num(v[14]), hours: num(v[15]),
     ships: txt_(v[16]), personalise: txt_(v[17]), tags: String(v[18] || "").split(",").map((x) => x.trim()).filter(Boolean), orders: num(v[19]),
-    addedBy: txt_(v[20]), added: day_(v[21]) || txt_(v[21]), updated: txt_(v[22]), specs: parseSpecs(v[23]), photoUpload: txt_(v[24]) === "Yes" };
+    addedBy: txt_(v[20]), added: day_(v[21]) || txt_(v[21]), updated: txt_(v[22]), specs: parseSpecs(v[23]), photoUpload: txt_(v[24]) === "Yes",
+    stock: v[25] === "" || v[25] == null ? null : Math.max(0, Math.round(Number(v[25]) || 0)) };
 }
 // pure: featured first, then by position, then newest
 function productOrder(a, b) {
@@ -2093,7 +2126,7 @@ function publicProducts(list) {
     id: p.id, slug: p.slug, title: p.title, category: p.category, description: p.description, price: p.price, was: p.was > p.price ? p.was : 0,
     materials: p.materials, colours: p.colours, options: p.options, images: p.images, thumbs: p.thumbs, featured: p.featured, size: p.size,
     grams: p.grams, hours: p.hours, ships: p.ships, personalise: p.personalise, tags: p.tags, orders: p.orders, added: p.added,
-    specs: p.specs || [], photoUpload: !!p.photoUpload }));
+    specs: p.specs || [], photoUpload: !!p.photoUpload, stock: p.stock == null ? null : p.stock, week: weekOrders_(p.id) }));
 }
 function products_() {
   const cache = CacheService.getScriptCache(), hit = cache.get("products");
@@ -2120,7 +2153,47 @@ function checkProduct(d) {
   return { ok: true, p: { id: clean(d.id, 20), title: title, category: clean(d.category, 40) || "Gifts", description: clean(d.description, 3000), price: price,
     was: num(d.was, 1000000) > price ? num(d.was, 1000000) : 0, materials: list(d.materials, 10, 30), colours: colours, options: options, photos: photos,
     featured: !!d.featured, website: d.website !== false, size: clean(d.size, 60), grams: num(d.grams, 100000), hours: num(d.hours, 1000),
-    ships: clean(d.ships, 40) || "About 10 days", personalise: clean(d.personalise, 60), tags: list(d.tags, 12, 30), specs: specs, photoUpload: !!d.photoUpload } };
+    ships: clean(d.ships, 40) || "About 10 days", personalise: clean(d.personalise, 60), tags: list(d.tags, 12, 30), specs: specs, photoUpload: !!d.photoUpload,
+    stock: d.stock === "" || d.stock == null ? null : Math.max(0, Math.min(9999, Math.round(Number(d.stock) || 0))) } };
+}
+// pure: a price-alert request from the website
+function checkAlert(b) {
+  if (String(b.website || "").trim()) return { ok: false, silent: true };
+  const phone = digits(b.phone).slice(-10);
+  if (!/^[6-9]\d{9}$/.test(phone)) return { ok: false, error: "phone", message: "Please add a valid 10-digit WhatsApp number." };
+  const ids = (Array.isArray(b.products) ? b.products : []).map((x) => clean(x, 30)).filter((x) => /^P-[A-Z0-9]{4,12}$/.test(x)).slice(0, 30);
+  if (!ids.length) return { ok: false, error: "products", message: "Save a design first." };
+  return { ok: true, phone: phone, name: clean(b.name, 40), ids: ids };
+}
+function priceAlert_(b) {
+  const c = checkAlert(b);
+  if (c.silent) return { ok: true, count: 0 };
+  if (!c.ok) return c;
+  const cache = CacheService.getScriptCache(), mk = "pa" + Math.floor(Date.now() / 60000), n = Number(cache.get(mk) || 0);
+  if (n >= 20) return { ok: false, error: "busy", message: "Please try again in a minute." };
+  cache.put(mk, String(n + 1), 120);
+  const ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty("SHEET_ID"));
+  ensureHeaders_(ss);
+  const sh = ss.getSheetByName(ADMIN_TAB_TITLES.alerts), prods = shopProducts_();
+  const have = rows_(ss, ADMIN_TAB_TITLES.alerts, ADMIN_TABS.alerts.length, 5000).filter((r) => digits(r.v[1]).slice(-10) === c.phone && String(r.v[6]) === "Waiting").map((r) => String(r.v[3]));
+  let added = 0;
+  c.ids.forEach((id) => { const p = prods.find((x) => x.id === id); if (!p || have.indexOf(id) >= 0) return; sh.appendRow([stamp_(), c.phone, cell(c.name), id, cell(p.title), p.price, "Waiting"]); added++; });
+  return { ok: true, count: added };
+}
+// a product's price went down: tell the owner who's waiting, with one-tap WhatsApp messages
+function priceDropped_(ss, p, oldPrice) {
+  try {
+    const sh = ss.getSheetByName(ADMIN_TAB_TITLES.alerts); if (!sh) return;
+    const rows = rows_(ss, ADMIN_TAB_TITLES.alerts, ADMIN_TABS.alerts.length, 5000).filter((r) => String(r.v[3]) === p.id && String(r.v[6]) === "Waiting" && Number(r.v[5]) > p.price);
+    if (!rows.length) return;
+    const link = SETTINGS.siteUrl.replace(/\/?$/, "/") + "product.html?id=" + encodeURIComponent(p.id);
+    const lines = rows.map((r) => { const first = String(r.v[2] || "").split(/\s+/)[0];
+      const msg = "Hi" + (first ? " " + first : "") + "! Good news: " + p.title + " is now ₹" + p.price + " (was ₹" + r.v[5] + ") on MakeMeProto. " + link;
+      return (first || "Customer") + " (" + r.v[1] + "): https://wa.me/91" + digits(r.v[1]).slice(-10) + "?text=" + encodeURIComponent(msg); });
+    rows.forEach((r) => sh.getRange(r.row, 7).setValue("Price dropped " + stamp_()));
+    if (SETTINGS.notifyEmail) MailApp.sendEmail(SETTINGS.notifyEmail, "📉 " + p.title + " is now ₹" + p.price + ": " + rows.length + " customer" + (rows.length === 1 ? "" : "s") + " asked to be told",
+      "These customers asked to be told on WhatsApp when the price drops (was ₹" + oldPrice + "). Tap each link to send the message:\n\n" + lines.join("\n\n"));
+  } catch (e) { console.error("price alert", e); }
 }
 function adminSaveProduct_(ss, d, who) {
   const c = checkProduct(d || {});
@@ -2143,13 +2216,14 @@ function adminSaveProduct_(ss, d, who) {
     p.colours.map(colourLine).join("\n"), p.options.map((o) => o.name + (o.add ? " +" + o.add : "")).join("\n"),
     p.photos.join("\n"), p.featured ? "Yes" : "No", p.website ? "Yes" : "No"].map(cell);
   const tail = [p.size, p.grams || "", p.hours || "", p.ships, p.personalise, p.tags.join(", ")].map(cell);
-  const more = [p.specs.map((x) => x.k + ": " + x.v).join("\n"), p.photoUpload ? "Yes" : "No"].map(cell);
+  const more = [p.specs.map((x) => x.k + ": " + x.v).join("\n"), p.photoUpload ? "Yes" : "No", p.stock == null ? "" : p.stock].map(cell);
   let row = p.id ? findRow_(sh, 1, p.id) : 0, id = p.id;
   if (row) {
-    const before = sh.getRange(row, 10).getValue();
+    const before = sh.getRange(row, 10).getValue(), oldPrice = Number(sh.getRange(row, 5).getValue()) || 0;
     sh.getRange(row, 2, 1, 11).setValues([values]);
+    if (oldPrice && p.price < oldPrice) priceDropped_(ss, Object.assign({}, p, { id: p.id }), oldPrice);
     sh.getRange(row, 14, 1, 6).setValues([tail]);
-    sh.getRange(row, 23, 1, 3).setValues([[stamp_() + " · " + who.name].concat(more)]);
+    sh.getRange(row, 23, 1, 4).setValues([[stamp_() + " · " + who.name].concat(more)]);
     // photos taken off the product go to the bin
     photoIds(before).filter((x) => p.photos.indexOf(x) < 0).forEach((x) => { try { DriveApp.getFileById(x).setTrashed(true); } catch (e) { /* gone */ } });
   } else {
@@ -2181,6 +2255,11 @@ function adminMoveProduct_(ss, d) {
   CacheService.getScriptCache().remove("products");
   return { ok: true };
 }
+// how many orders a product got in the last 7 days (for "12 ordered this week" on the website)
+function weekOrders_(id) {
+  try { if (!weekOrders_.w) weekOrders_.w = JSON.parse(PropertiesService.getScriptProperties().getProperty("WEEK_ORDERS") || "{}"); } catch (e) { weekOrders_.w = {}; }
+  return (weekOrders_.w[id] || []).filter((t) => Date.now() - t < 7 * 86400000).length;
+}
 function countProductOrder_(id) {
   try {
     const ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty("SHEET_ID"));
@@ -2188,6 +2267,11 @@ function countProductOrder_(id) {
     if (!row) return;
     const c = sh.getRange(row, 20);
     c.setValue((Number(c.getValue()) || 0) + 1);
+    const st = sh.getRange(row, 26), left = st.getValue();   // a ready-made piece sold: one less in stock
+    if (left !== "" && Number(left) > 0) st.setValue(Number(left) - 1);
+    const props = PropertiesService.getScriptProperties(), w = JSON.parse(props.getProperty("WEEK_ORDERS") || "{}"), now = Date.now();
+    w[id] = (w[id] || []).filter((t) => now - t < 7 * 86400000).concat([now]);
+    props.setProperty("WEEK_ORDERS", JSON.stringify(w));
     CacheService.getScriptCache().remove("products");
   } catch (e) { console.error("product count", e); }
 }
@@ -2240,7 +2324,7 @@ function checkShopSettings(d) {
   const bands = Array.isArray(d.shipBands) ? d.shipBands.slice(0, 10).map((x) => ({ name: clean(x && x.name, 40) || "Band",
     states: (Array.isArray(x && x.states) ? x.states : []).map((st) => clean(st, 60)).filter(Boolean).slice(0, 40), amount: money(x && x.amount, shipCap) }))
     .filter((x) => x.states.length) : undefined;
-  return { ok: true, settings: { shipping: shipCap, packaging: money(d.packaging, 5000), freeShipAbove: money(d.freeShipAbove, 1000000),
+  return { ok: true, settings: { shipping: shipCap, packaging: money(d.packaging, 5000), freeShipAbove: money(d.freeShipAbove, 1000000), giftWrap: d.giftWrap == null ? 49 : money(d.giftWrap, 1000),
     advancePct: adv, salePct: Math.round(sale), couponBox: d.couponBox !== false, shipBands: bands, banner: { on: !!b.on, title: clean(b.title, 40) || SHOP.banner.title, text: clean(b.text, 90) || SHOP.banner.text, code: code } } };
 }
 function adminSaveShop_(d) {
@@ -2258,7 +2342,7 @@ function applySale(list, pct) {
 }
 // pure: what the website may know about offers
 function publicPromo(set) {
-  return { salePct: set.salePct || 0, shipping: set.shipping, packaging: set.packaging, freeShipAbove: set.freeShipAbove || 0,
+  return { salePct: set.salePct || 0, shipping: set.shipping, packaging: set.packaging, freeShipAbove: set.freeShipAbove || 0, giftWrap: set.giftWrap == null ? 49 : set.giftWrap,
     banner: set.banner && set.banner.on ? { title: set.banner.title, text: set.banner.text, code: set.banner.code } : null };
 }
 
@@ -2285,7 +2369,7 @@ function applyCoupon(c, subtotal, today, cartTotal) {
   return { ok: true, off: off, message: c.type === "%" ? c.value + "% off" + (c.max > 0 ? " (up to ₹" + Math.round(c.max) + ")" : "") : "₹" + Math.round(c.value) + " off" };
 }
 // pure: the cart, priced from our product list. items: [{ id, option, size, material, colour, text, note, qty }]
-function priceCart(items, products, coupon, shop, today) {
+function priceCart(items, products, coupon, shop, today, gift) {
   const lines = [], problems = [];
   (Array.isArray(items) ? items : []).slice(0, shop.maxLines).forEach((x) => {
     const p = products.find((y) => y.id === String(x && x.id || ""));
@@ -2315,10 +2399,13 @@ function priceCart(items, products, coupon, shop, today) {
   const couponOff = cp && cp.ok ? cp.off : 0;
   const freeShip = shop.freeShipAbove > 0 && subtotal - couponOff >= shop.freeShipAbove;
   const shipping = lines.length && !freeShip ? shop.shipping : 0, packaging = lines.length ? shop.packaging : 0;
-  const total = Math.max(0, subtotal - couponOff + shipping + packaging);
+  // gift wrap (+₹ from the shop settings) and a free printed message card
+  const g = gift && lines.length ? { wrap: !!gift.wrap, message: clean(gift.message, 160).replace(/https?:\/\/\S+/gi, "") } : { wrap: false, message: "" };
+  const giftWrap = g.wrap ? (shop.giftWrap == null ? 49 : shop.giftWrap) : 0;
+  const total = Math.max(0, subtotal - couponOff + shipping + packaging + giftWrap);
   return { lines: lines, problems: problems, count: lines.reduce((a, l) => a + l.qty, 0), mrp: mrpTotal, subtotal: subtotal, saved: mrpTotal - subtotal,
     coupon: coupon ? { code: coupon.code, ok: !!(cp && cp.ok), off: couponOff, message: cp ? cp.message : "" } : null,
-    shipping: shipping, packaging: packaging, freeShipAbove: shop.freeShipAbove || 0, total: total, advance: Math.ceil(total * shop.advancePct / 100), advancePct: shop.advancePct };
+    shipping: shipping, packaging: packaging, giftWrap: giftWrap, giftWrapPrice: shop.giftWrap == null ? 49 : shop.giftWrap, gift: g, freeShipAbove: shop.freeShipAbove || 0, total: total, advance: Math.ceil(total * shop.advancePct / 100), advancePct: shop.advancePct };
 }
 function photoUrl(id) { return "https://drive.google.com/file/d/" + id + "/view"; }
 /* A customer's photo for a personalised product, sent from the product page before checkout.
@@ -2507,7 +2594,7 @@ function cartQuote_(b) {
     const ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty("SHEET_ID"));
     ensureHeaders_(ss);
     const pay = onlinePay_(b);
-    const priced = priceCart(b.items, shopProducts_(), couponFor_(ss, b.coupon), shipFor_(shopCfg_(pay.test), b.state), new Date());
+    const priced = priceCart(b.items, shopProducts_(), couponFor_(ss, b.coupon), shipFor_(shopCfg_(pay.test), b.state), new Date(), b.gift);
     return Object.assign({ ok: true, online: pay.on, testMode: !!pay.test, couponBox: couponBoxOn_(ss, shopSettings_(), pay.test) }, priced);
   } catch (e) { console.error(e); return { ok: false, error: "server", message: "Couldn't load prices. Please try again." }; }
 }
@@ -2525,7 +2612,7 @@ function checkout_(b) {
   const ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty("SHEET_ID"));
   ensureHeaders_(ss);
   const cp = couponFor_(ss, b.coupon);
-  const priced = priceCart(b.items, shopProducts_(), cp, shipFor_(shopCfg_(pay.test), (c.address || {}).state), new Date());
+  const priced = priceCart(b.items, shopProducts_(), cp, shipFor_(shopCfg_(pay.test), (c.address || {}).state), new Date(), b.gift);
   if (!priced.lines.length) return { ok: false, error: "empty", message: "Your cart is empty or its items are no longer in the shop." };
   if (priced.problems.length) return { ok: false, error: "changed", message: "Some items in your cart changed. Please check your cart again.", problems: priced.problems };
   if (b.coupon && !(priced.coupon && priced.coupon.ok)) return { ok: false, error: "coupon", message: (priced.coupon && priced.coupon.message) || "That coupon can't be used." };
@@ -2543,9 +2630,10 @@ function checkout_(b) {
   const L = priced.lines, uniq = (k) => [...new Set(L.map((l) => l[k]).filter(Boolean))].join(", ");
   const notes = ["🛒 Website checkout, " + L.length + (L.length === 1 ? " item:" : " items:")].concat(L.map((l, i) => (i + 1) + ". " + l.title +
     [l.option, l.size && "Head " + l.size, l.material, l.colour, l.text && (l.textLabel || "Name") + ": " + l.text].filter(Boolean).map((x) => " · " + x).join("") +
-    " × " + l.qty + " = ₹" + l.total + (l.note ? "\n   ✏️ " + l.note : "") + (l.photo ? "\n   📷 Photo: " + photoUrl(l.photo) : ""))).join("\n");
+    " × " + l.qty + " = ₹" + l.total + (l.note ? "\n   ✏️ " + l.note : "") + (l.photo ? "\n   📷 Photo: " + photoUrl(l.photo) : ""))).join("\n") +
+    (priced.gift.wrap ? "\n🎁 Gift wrap (+₹" + priced.giftWrap + ")" : "") + (priced.gift.message ? "\n💌 Message card: “" + priced.gift.message + "”" : "");
   const amounts = { mrp: priced.mrp, subtotal: priced.subtotal, saved: priced.saved, coupon: priced.coupon && priced.coupon.ok ? { code: priced.coupon.code, off: priced.coupon.off } : null,
-    shipping: priced.shipping, packaging: priced.packaging, total: priced.total, payNow: amount, pay: c.pay };
+    shipping: priced.shipping, packaging: priced.packaging, giftWrap: priced.giftWrap, gift: priced.gift.wrap || priced.gift.message ? priced.gift : null, total: priced.total, payNow: amount, pay: c.pay };
   const sh = ss.getSheetByName(TAB_TITLES.quote);
   const row = [when, ref, "New", cell(c.customer.name), cell(c.customer.phone), cell(uniq("material")), "", cell(uniq("colour")), String(priced.count), "", cell(uniq("size")),
     "₹" + priced.total, cell(notes), "", cell(clean(b.source, 80) + " · checkout"), "Waiting for your online payment.", "", "", "", "",
@@ -2586,7 +2674,7 @@ function paymentDone_(b) {
     const due = Math.max(0, (Number(amounts.total) || paid) - paid);
     const now = new Date(), when = Utilities.formatDate(now, "Asia/Kolkata", "dd MMM yyyy, HH:mm");
     const by = new Date(now.getTime() + SHOP.deliveryDays * 86400000);
-    sh.getRange(rowN, 3).setValue("Confirmed");
+    sh.getRange(rowN, 3).setValue("Confirmed"); statusTime_(sh, rowN, "Confirmed");
     sh.getRange(rowN, 16).setValue("Payment of ₹" + paid + " received" + (due ? " (₹" + due + " to pay before dispatch)" : "") + ". Thank you! We'll start printing your order soon.");
     sh.getRange(rowN, 19).setValue(Utilities.formatDate(by, "Asia/Kolkata", "d MMM yyyy"));
     sh.getRange(rowN, 22, 1, 3).setValues([["Website", when, "Paid online ₹" + paid + " (" + method + ")"]]);
@@ -2762,7 +2850,7 @@ function recordLinkPaid_(ss, row, pid) {
     let confirmed = false;
     if (orow) {
       if (/^(New|Quote sent)$/.test(String(o[2]))) {
-        sh.getRange(orow, 3).setValue("Confirmed");
+        sh.getRange(orow, 3).setValue("Confirmed"); statusTime_(sh, orow, "Confirmed");
         sh.getRange(orow, 16).setValue("Payment of ₹" + paid + " received. Thank you! We'll start on your order soon.");
         if (!String(o[18]).trim()) sh.getRange(orow, 19).setValue(expectedBy(new Date(), DELIVERY_DAYS));
         confirmed = true;
@@ -2788,6 +2876,10 @@ function customerEmailText(o, kind, x) {
     text: "We've received your payment of " + rupee(x.paid || 0) + " for order " + o.ref + "." + (x.confirmed ? " Your order is confirmed" + (o.expected ? " and expected by " + o.expected : "") + "." : "") };
   if (kind === "Confirmed") return { subject: "Your MakeMeProto order " + o.ref + " is confirmed 🎉", head: "Your order is confirmed, " + first + "!",
     text: "We'll start on it soon." + (o.expected ? " Expected by " + o.expected + "." : "") };
+  if (kind === "Printing") return { subject: "Your MakeMeProto order " + o.ref + " is on the printer 🖨️", head: "It's printing, " + first + "!",
+    text: "Your order is on the printer now, layer by layer." + (o.expected ? " Still on track for " + o.expected + "." : "") };
+  if (kind === "Ready") return { subject: "Your MakeMeProto order " + o.ref + " passed quality check ✅", head: "Quality checked and packed, " + first + "!",
+    text: "We've cleaned up your print, checked it against your order and packed it with care. It ships next." };
   if (kind === "Shipped") return { subject: "Your MakeMeProto order " + o.ref + " is on its way 🚚", head: "It's on its way, " + first + "!",
     text: o.courier ? "Shipped with " + o.courier + (o.tracking ? ", tracking number " + o.tracking : "") + "." : "Your order has been shipped." };
   if (kind === "Delivered") return { subject: "Your MakeMeProto order " + o.ref + " was delivered 😊", head: "Hope you love it, " + first + "!",
@@ -2825,7 +2917,7 @@ const REVIEW_STATUSES = ["Pending", "Approved", "Hidden"];
 function reviewOut_(r) {
   const v = r.v;
   return { id: txt_(v[0]), received: txt_(v[1]), status: txt_(v[2]) || "Pending", productId: txt_(v[3]), product: txt_(v[4]), name: txt_(v[5]),
-    phone: txt_(v[6]), rating: Number(v[7]) || 0, text: txt_(v[8]), ref: txt_(v[9]), verified: String(v[10]) === "Yes", by: whoName(v[11]) };
+    phone: txt_(v[6]), rating: Number(v[7]) || 0, text: txt_(v[8]), ref: txt_(v[9]), verified: String(v[10]) === "Yes", by: whoName(v[11]), photo: txt_(v[12]) };
 }
 // pure
 function checkReview(b) {
@@ -2837,7 +2929,7 @@ function checkReview(b) {
   if (/https?:\/\/|www\./i.test(text)) return { ok: false, error: "text", message: "Please leave out links." };
   const phone = digits(b.phone).slice(-10), ref = String(b.ref || "").trim().toUpperCase();
   return { ok: true, name: name, text: text, rating: rating, phone: /^[6-9]\d{9}$/.test(phone) ? phone : "",
-    ref: /^Q-\d{4}-[A-Z0-9]{3}$/.test(ref) ? ref : "", productId: clean(b.product, 30) };
+    ref: /^Q-\d{4}-[A-Z0-9]{3}$/.test(ref) ? ref : "", productId: clean(b.product, 30), photo: /^[\w-]{20,80}$/.test(String(b.photo || "")) ? String(b.photo) : "" };
 }
 // pure: "Riya Sharma" → "Riya S."
 function publicName(n) { const p = String(n || "").trim().split(/\s+/).filter(Boolean); return p.length > 1 ? p[0] + " " + p[p.length - 1][0].toUpperCase() + "." : p[0] || "Customer"; }
@@ -2864,7 +2956,7 @@ function reviewSubmit_(b) {
       if (row) { const v = q.getRange(row, 1, 1, 5).getValues()[0]; verified = digits(v[4]).slice(-10) === c.phone && !/^(Cancelled|Refunded)$/.test(String(v[2])); }
     }
     const rs = ss.getSheetByName(ADMIN_TAB_TITLES.reviews);
-    rs.appendRow([shortId_("R"), stamp_(), "Pending", c.productId, cell(title), cell(c.name), c.phone, c.rating, cell(c.text), c.ref, verified ? "Yes" : "", ""]);
+    rs.appendRow([shortId_("R"), stamp_(), "Pending", c.productId, cell(title), cell(c.name), c.phone, c.rating, cell(c.text), c.ref, verified ? "Yes" : "", "", c.photo]);
     try { if (SETTINGS.notifyEmail) MailApp.sendEmail(SETTINGS.notifyEmail, "⭐ New " + c.rating + "-star review" + (title ? " for " + title : "") + ", waiting for approval",
       c.name + (verified ? " (verified buyer, " + c.ref + ")" : "") + " wrote:\n\n" + c.text + "\n\nApprove or hide it in the MakeMeProto Ops app → Inbox → Reviews."); } catch (e) { /* email quota */ }
     return { ok: true };
@@ -2877,8 +2969,10 @@ function reviewsPublic_(b) {
   const all = rows_(ss, ADMIN_TAB_TITLES.reviews, ADMIN_TABS.reviews.length, 2000).map(reviewOut_).filter((r) => r.status === "Approved");
   const list = pid ? all.filter((r) => r.productId === pid) : all;
   const avg = list.length ? Math.round(list.reduce((s, r) => s + r.rating, 0) / list.length * 10) / 10 : 0;
-  const out = { ok: true, count: list.length, average: avg, reviews: list.slice(0, 40).map((r) => ({ name: publicName(r.name), rating: r.rating, text: r.text,
-    date: String(r.received).split(",")[0], verified: r.verified, product: r.product, productId: r.productId })) };
+  const dist = [5, 4, 3, 2, 1].map((n) => list.filter((r) => r.rating === n).length);   // for the rating bars
+  const out = { ok: true, count: list.length, average: avg, dist: dist, reviews: list.slice(-60).reverse().map((r) => ({ name: publicName(r.name), rating: r.rating, text: r.text,
+    date: String(r.received).split(",")[0], verified: r.verified, product: r.product, productId: r.productId,
+    photo: r.photo ? "https://lh3.googleusercontent.com/d/" + r.photo + "=w900" : "" })) };
   try { cache.put(key, JSON.stringify(out), 120); } catch (e) { /* too big to cache */ }
   return out;
 }
@@ -2888,6 +2982,10 @@ function adminReviewStatus_(ss, d, who) {
   if (!row) return { ok: false, error: "notfound", message: "That review wasn't found." };
   rs.getRange(row, 3).setValue(String(d.status));
   rs.getRange(row, 12).setValue(whoLabel(who));
+  // a review photo is private until the review is approved; then anyone with the link can see it (the website shows it)
+  const ph = String(rs.getRange(row, 13).getValue() || "");
+  if (ph) try { DriveApp.getFileById(ph).setSharing(String(d.status) === "Approved" ? DriveApp.Access.ANYONE_WITH_LINK : DriveApp.Access.PRIVATE, DriveApp.Permission.VIEW); } catch (e) { /* gone */ }
+  CacheService.getScriptCache().removeAll(["reviews:all", "reviews:" + String(rs.getRange(row, 4).getValue() || "")]);
   return { ok: true, review: reviewOut_({ row: row, v: rs.getRange(row, 1, 1, ADMIN_TABS.reviews.length).getValues()[0] }) };
 }
 

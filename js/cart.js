@@ -212,10 +212,14 @@
   api.base = () => location.href.split(/[?#]/)[0].replace(/[^/]*$/, "");
   // the state for shipping: the one passed in (checkout), else the one this browser saved last time
   const savedState = () => { try { return (JSON.parse(localStorage.getItem("mmp-address") || "{}").state || ""); } catch (e) { return ""; } };
+  // gift wrap and a printed message card, chosen at checkout (kept in this browser until the order is placed)
+  const GIFT = "mmp-gift";
+  api.gift = () => { const g = read(GIFT, null) || {}; return { wrap: !!g.wrap, message: String(g.message || "").slice(0, 160) }; };
+  api.setGift = (g) => save(GIFT, g && (g.wrap || g.message) ? { wrap: !!g.wrap, message: String(g.message || "").slice(0, 160) } : null);
   api.quote = (coupon, state) => {
     const st = state || savedState();
     return (CONFIG.forms && CONFIG.forms.endpoint)
-      ? postEntry({ form: "cart", items: api.lines(), coupon: coupon == null ? api.coupon() : coupon, state: st, base: api.base() })
+      ? postEntry({ form: "cart", items: api.lines(), coupon: coupon == null ? api.coupon() : coupon, state: st, gift: api.gift(), base: api.base() })
           .then((q) => (q && q.ok ? Object.assign(q, { stateKnown: !!st }) : null)).catch(() => null)
       : Promise.resolve(null);
   };
@@ -232,6 +236,8 @@
       <p class="csum__row"><span>${"Shipping"}</span><span>${q.shipping == null ? "At checkout" : q.stateKnown === false && q.shipping ? `up to ${inr(q.shipping)} · exact at checkout` : money(q.shipping)}</span></p>
       ${q.freeShipAbove > 0 && q.shipping ? `<p class="csum__row csum__row--muted"><span>🚚 Orders above ${inr(q.freeShipAbove)} ship free</span></p>` : ""}
       ${q.packaging ? `<p class="csum__row"><span>${"Packaging"}</span><span>${inr(q.packaging)}</span></p>` : ""}
+      ${q.giftWrap ? `<p class="csum__row"><span>🎁 ${"Gift wrap"}</span><span>${inr(q.giftWrap)}</span></p>` : ""}
+      ${q.gift && q.gift.message ? `<p class="csum__row csum__row--muted"><span>💌 ${"Message card included"}</span><span>Free</span></p>` : ""}
       <p class="csum__row csum__row--total"><span>${"Total amount"}</span><b>${inr(q.total)}</b></p>
       ${q.saved + (q.coupon && q.coupon.ok ? q.coupon.off : 0) > 0 ? `<p class="csave">🎉 ${"You save"} <b>${inr(q.saved + (q.coupon && q.coupon.ok ? q.coupon.off : 0))}</b>${" on this order"}</p>` : ""}
     </div>`;

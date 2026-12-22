@@ -88,6 +88,21 @@
         </div>
         <p class="shop__count" id="wishCount"></p>
         <div class="pgrid pgrid--row" id="wishGrid" aria-busy="true" aria-live="polite"></div>
+        <form class="palert" id="priceAlert" hidden novalidate>
+          <span class="palert__tape" aria-hidden="true"></span>
+          <div class="palert__copy">
+            <p class="palert__kicker mono">🔔 Price-drop alert</p>
+            <h2 data-hi="Price gira toh &lt;span class=&quot;squiggle&quot;&gt;WhatsApp&lt;/span&gt; karenge">Notify me on <span class="squiggle">WhatsApp</span> if the price drops</h2>
+            <p class="palert__sub">We'll message you once if any of your saved designs gets cheaper. No spam, ever.</p>
+          </div>
+          <div class="hp" aria-hidden="true"><label>Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+          <div class="palert__fields">
+            <label class="field"><span>Your name</span><input type="text" name="name" maxlength="40" autocomplete="name" placeholder="Aarav"></label>
+            <label class="field"><span>WhatsApp number</span><input type="tel" name="phone" maxlength="15" inputmode="tel" autocomplete="tel" placeholder="98765 43210" required></label>
+            <button type="submit" class="btn btn--accent">🔔 Notify me</button>
+          </div>
+          <p class="palert__hint" id="priceAlertHint" role="status"></p>
+        </form>
       </div>
     </section>
   </main>

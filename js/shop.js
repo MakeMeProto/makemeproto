@@ -64,7 +64,7 @@
   const card = (p) => `<div class="pcardw">${cardLink(p)}${heart(p, "wish--card")}</div>`;
   function cardLink(p) {
     const pct = off(p), cols = p.colours || [], from = (p.options || []).some((o) => o.add > 0);
-    const meta = p.orders > 0 ? `🔥 ${p.orders} ${p.orders === 1 ? "order" : "orders"}` : `🚚 ${ships(p)}`;
+    const meta = p.stock > 0 && p.stock <= 5 ? `⚡ Only ${p.stock} left` : p.week >= 2 ? `🔥 ${p.week} this week` : p.orders > 0 ? `🔥 ${p.orders} ${p.orders === 1 ? "order" : "orders"}` : p.stock > 0 ? "⚡ Ready to ship" : `🚚 ${ships(p)}`;
     return `<a class="pcard" href="${productUrl(p)}" data-id="${esc(p.id)}">
       <span class="pcard__top">
         ${media(p, "pcard__media pmedia")}
@@ -99,22 +99,22 @@
   function initListing() {
     const grid = $("#shopGrid"), cats = $("#shopCats"), search = $("#shopSearch"), sort = $("#shopSort");
     const panel = $("#shopFilters"), fBtn = $("#shopFiltersBtn");
-    const S = { q: "", cat: "all", mats: new Set(), cols: new Set(), min: "", max: "", sale: false, custom: false, sort: "featured" };
-    const PRESETS = [{ k: "u300", lbl: () => "Under ₹300", min: "", max: 300 }, { k: "300-700", lbl: () => "₹300 – ₹700", min: 300, max: 700 }, { k: "700", lbl: () => "₹700+", min: 700, max: "" }];
+    const S = { q: "", cat: "all", mats: new Set(), cols: new Set(), min: "", max: "", sale: false, custom: false, ready: false, sort: "featured" };
+    const PRESETS = [{ k: "u499", lbl: () => "Under ₹499", min: "", max: 499 }, { k: "u999", lbl: () => "Under ₹999", min: "", max: 999 }, { k: "999-1999", lbl: () => "₹999 – ₹1,999", min: 999, max: 1999 }, { k: "2000", lbl: () => "₹2,000+", min: 2000, max: "" }];
 
     // state ↔ address bar, so a filtered list can be shared
     function readUrl() {
       const u = new URLSearchParams(location.search);
       S.q = u.get("q") || ""; S.cat = u.get("cat") || "all"; S.sort = u.get("sort") || "featured";
       S.mats = new Set((u.get("mat") || "").split(",").filter(Boolean)); S.cols = new Set((u.get("col") || "").split(",").filter(Boolean));
-      S.min = u.get("min") || ""; S.max = u.get("max") || ""; S.sale = u.get("sale") === "1"; S.custom = u.get("custom") === "1";
+      S.min = u.get("min") || ""; S.max = u.get("max") || ""; S.sale = u.get("sale") === "1"; S.custom = u.get("custom") === "1"; S.ready = u.get("ready") === "1";
     }
     function writeUrl() {
       const u = new URLSearchParams();
       if (SAMPLE) u.set("sample", "1");
       if (S.q) u.set("q", S.q); if (S.cat !== "all") u.set("cat", S.cat); if (S.sort !== "featured") u.set("sort", S.sort);
       if (S.mats.size) u.set("mat", [...S.mats].join(",")); if (S.cols.size) u.set("col", [...S.cols].join(","));
-      if (S.min) u.set("min", S.min); if (S.max) u.set("max", S.max); if (S.sale) u.set("sale", "1"); if (S.custom) u.set("custom", "1");
+      if (S.min) u.set("min", S.min); if (S.max) u.set("max", S.max); if (S.sale) u.set("sale", "1"); if (S.custom) u.set("custom", "1"); if (S.ready) u.set("ready", "1");
       history.replaceState(null, "", location.pathname + (u.toString() ? "?" + u : "") + location.hash);
     }
 
@@ -128,6 +128,7 @@
       if (S.max !== "" && priceOf(p) > Number(S.max)) return false;
       if (S.sale && !off(p)) return false;
       if (S.custom && !p.personalise && !p.photoUpload) return false;
+      if (S.ready && !(p.stock > 0)) return false;
       return true;
     }
     const sorters = {
@@ -137,7 +138,7 @@
       low: (a, b) => priceOf(a) - priceOf(b),
       high: (a, b) => priceOf(b) - priceOf(a),
     };
-    const filterCount = () => S.mats.size + S.cols.size + (S.min !== "" || S.max !== "" ? 1 : 0) + (S.sale ? 1 : 0) + (S.custom ? 1 : 0);
+    const filterCount = () => S.mats.size + S.cols.size + (S.min !== "" || S.max !== "" ? 1 : 0) + (S.sale ? 1 : 0) + (S.custom ? 1 : 0) + (S.ready ? 1 : 0);
 
     function buildFilters() {
       const all = products || [];
@@ -155,7 +156,7 @@
       $("#fColour .sfilters__swatches").innerHTML = [...colours].map(([k, c]) => `<button type="button" class="sswatch${S.cols.has(k) ? " is-on" : ""}" data-col="${esc(k)}" aria-pressed="${S.cols.has(k)}" title="${esc(c.name)}"><i class="cdot" style="--c:${esc(c.hex || "#8E8E8E")}"></i><span class="sr-only">${esc(c.name)}</span></button>`).join("");
       $("#fColourPicked").textContent = S.cols.size ? [...S.cols].map((k) => colours.get(k)?.name || k).join(", ") : "Tap a colour";
       $("#fPricePresets").innerHTML = PRESETS.map((x) => { const on = String(S.min) === String(x.min) && String(S.max) === String(x.max); return `<button type="button" class="schip${on ? " is-on" : ""}" data-preset="${x.k}" aria-pressed="${on}">${x.lbl()}</button>`; }).join("");
-      $("#fMin").value = S.min; $("#fMax").value = S.max; $("#fSale").checked = S.sale; $("#fCustom").checked = S.custom;
+      $("#fMin").value = S.min; $("#fMax").value = S.max; $("#fSale").checked = S.sale; $("#fCustom").checked = S.custom; if ($("#fReady")) $("#fReady").checked = S.ready;
       search.value = S.q; sort.value = S.sort;
       const n = filterCount(), badge = $("#shopFilterCount");
       badge.hidden = !n; badge.textContent = n;
@@ -169,6 +170,7 @@
       if (S.min !== "" || S.max !== "") chips.push([`${S.min !== "" ? inr(S.min) : "₹0"} – ${S.max !== "" ? inr(S.max) : "∞"}`, () => { S.min = ""; S.max = ""; }]);
       if (S.sale) chips.push(["On sale", () => { S.sale = false; }]);
       if (S.custom) chips.push(["Personalised", () => { S.custom = false; }]);
+      if (S.ready) chips.push(["Ready to ship", () => { S.ready = false; }]);
       $("#shopActive").innerHTML = chips.map(([l], i) => `<button type="button" class="achip" data-i="${i}">${l} <span aria-hidden="true">✕</span><span class="sr-only">${"remove"}</span></button>`).join("");
       $$("#shopActive .achip").forEach((b) => b.addEventListener("click", () => { chips[+b.dataset.i][1](); update(); }));
     }
@@ -188,7 +190,7 @@
       activeChips();
     }
     function update() { writeUrl(); buildFilters(); render(); }
-    function clearAll() { Object.assign(S, { q: "", mats: new Set(), cols: new Set(), min: "", max: "", sale: false, custom: false }); update(); }
+    function clearAll() { Object.assign(S, { q: "", mats: new Set(), cols: new Set(), min: "", max: "", sale: false, custom: false, ready: false }); update(); }
 
     // events (delegated: the buttons are rebuilt on every change)
     cats.addEventListener("click", (e) => { const b = e.target.closest("[data-cat]"); if (b) { S.cat = b.dataset.cat; update(); } });
@@ -205,6 +207,7 @@
     num($("#fMin"), "min"); num($("#fMax"), "max");
     $("#fSale").addEventListener("change", (e) => { S.sale = e.target.checked; update(); });
     $("#fCustom").addEventListener("change", (e) => { S.custom = e.target.checked; update(); });
+    $("#fReady")?.addEventListener("change", (e) => { S.ready = e.target.checked; update(); });
     $("#shopClear").addEventListener("click", clearAll);
 
     // phones: filters open as a sheet from the bottom
@@ -257,6 +260,45 @@
       const lab = box.querySelector(".ogroup__swatches")?.closest(".ogroup")?.querySelector(".ogroup__label b"); if (lab && sel.colour) lab.textContent = sel.colour.name;
     }
 
+    // honest nudges: real stock and real orders from the last 7 days
+    function nudges() {
+      const n = [];
+      if (p.stock > 0 && p.stock <= 5) n.push(`<span class="pnudge pnudge--hot">⚡ Only ${p.stock} left ready to ship</span>`);
+      else if (p.stock > 5) n.push(`<span class="pnudge pnudge--hot">⚡ Ready to ship</span>`);
+      if (p.week >= 2) n.push(`<span class="pnudge">🔥 ${p.week} people ordered this week</span>`);
+      return n.length ? `<p class="pnudges">${n.join("")}</p>` : "";
+    }
+    // the product's height in cm, from its specs ("Height: 22 cm") or its size ("22 × 14 cm", height first)
+    function sizeCm() {
+      const sp = (p.specs || []).find((x) => /height|tall/i.test(x.k));
+      const m = String(sp ? sp.v : p.size || "").replace(",", ".").match(/(\d+(?:\.\d+)?)\s*(mm|cm)?/i);
+      if (!m) return 0;
+      const v = Number(m[1]) / (/mm/i.test(m[2] || "") ? 10 : 1);
+      return v >= 2 && v <= 200 ? v : 0;
+    }
+    // a 1:1 picture: the product next to a coffee mug (9.5 cm) on a ruler, so people can judge the size
+    function sizeGuide() {
+      const h = sizeCm(); if (!h) return;
+      const max = Math.max(h, 9.5) * 1.15, px = (cm) => Math.round(cm / max * 300);
+      const ticks = Array.from({ length: Math.floor(max) + 1 }, (_, i) => i).map((i) => `<line x1="20" x2="${i % 5 ? 28 : 34}" y1="${330 - px(i)}" y2="${330 - px(i)}"/>${i % 5 === 0 && i ? `<text x="38" y="${334 - px(i)}">${i}</text>` : ""}`).join("");
+      const mug = px(9.5), mw = px(8.2);
+      const d = document.createElement("dialog"); d.className = "sizeg";
+      d.innerHTML = `<form method="dialog" class="sizeg__box">
+        <button class="sizeg__x" aria-label="Close">✕</button>
+        <p class="sizeg__kicker mono">${"Size guide"}</p>
+        <h2>${esc(p.title)} is about <span class="squiggle">${h} cm</span> tall</h2>
+        <div class="sizeg__stage">
+          <svg class="sizeg__ruler" viewBox="0 0 60 340" aria-hidden="true">${ticks}</svg>
+          <div class="sizeg__items">
+            <figure style="height:${px(h)}px"><img src="${esc((p.images || [])[img] || (p.images || [])[0] || "")}" alt="${esc(p.title)}"><figcaption>${h} cm</figcaption></figure>
+            <figure class="sizeg__mug" style="height:${mug}px;width:${mw}px"><svg viewBox="0 0 82 95" preserveAspectRatio="none" aria-hidden="true"><path d="M6 6h58v66a17 17 0 0 1-17 17H23A17 17 0 0 1 6 72V6Z"/><path d="M64 22h6a10 10 0 0 1 0 20h-6" fill="none"/></svg><figcaption>${"Coffee mug"} · 9.5 cm</figcaption></figure>
+          </div>
+        </div>
+        <p class="sizeg__note">${"Drawn to scale. Sizes can vary by a few millimetres between prints."}</p>
+      </form>`;
+      document.body.appendChild(d); d.addEventListener("close", () => d.remove()); d.addEventListener("click", (e) => { if (e.target === d) d.close(); });
+      d.showModal();
+    }
     // the specifications table: what the app filled in, then the basics every product has
     function specRows() {
       const rows = (p.specs || []).map((x) => [x.k, x.v]);
@@ -376,11 +418,13 @@
         <div class="pdp__info">
           <p class="pcard__cat mono">${icon(p.category)} ${esc(p.category)}</p>
           <h1 class="pdp__title">${esc(p.title)}</h1>
-          ${rating ? `<a class="pdp__rating" href="#reviews"><span class="pdp__rate">${rating.average.toFixed(1)} ★</span><span>${rating.count} ${rating.count === 1 ? "review" : "reviews"}</span></a>` : ""}
+          ${rating ? `<a class="pdp__rating" href="#reviews"><span class="pdp__rate">${rating.average.toFixed(1)} ${window.mmpFace ? mmpFace(rating.average) : "★"}</span><span>${rating.count} ${rating.count === 1 ? "review" : "reviews"}</span></a>` : ""}
           ${p.description ? `<div class="pdp__lead${descOpen ? " is-open" : ""}"><p id="pdpDesc">${esc(p.description).replace(/\n/g, "<br>")}</p>${p.description.length > 220 ? `<button type="button" class="pdp__more-btn" id="pdpDescMore" aria-expanded="${descOpen}" aria-controls="pdpDesc">${descOpen ? "Show less" : "Read more"}</button>` : ""}</div>` : ""}
           <p class="pdp__price"><span id="pdpUnit">${inr(unit())}</span>${p.was > p.price ? `<s>${inr(p.was + (sel.option ? sel.option.add || 0 : 0))}</s><span class="pbadge pbadge--sale">−${pct}%</span>` : ""}</p>
           ${pct ? `<p class="pdp__deal hand">${"On sale right now! 🎉"}</p>` : ""}
-          <ul class="pdp__facts">${[p.orders > 0 ? `<li>🔥 ${p.orders} ${p.orders === 1 ? "order so far" : "orders so far"}</li>` : "", `<li>🚚 ${ships(p)}</li>`, `<li>📍 ${"Printed fresh in"} ${esc(CONFIG.city)}</li>`].join("")}</ul>
+          ${nudges()}
+          <ul class="pdp__facts">${[p.orders > 0 ? `<li>🔥 ${p.orders} ${p.orders === 1 ? "order so far" : "orders so far"}</li>` : "", `<li>🚚 ${p.stock > 0 ? "Ready to ship in 1–2 days" : ships(p)}</li>`, `<li>📍 ${"Printed fresh in"} ${esc(CONFIG.city)}</li>`].join("")}</ul>
+          ${sizeCm() ? `<button type="button" class="pdp__sizebtn" id="pdpSize">📏 ${"Size guide: how big is it?"}</button>` : ""}
           ${(p.specs || []).length ? `<div class="pdp__hl"><p class="pdp__hlh mono">${"Highlights"}</p><ul>${p.specs.slice(0, 4).map((x) => `<li><span>${esc(x.k)}</span> ${esc(x.v)}</li>`).join("")}</ul></div>` : ""}
 
           <form class="pdp__form" id="pdpForm" novalidate>
@@ -473,6 +517,7 @@
       f.querySelectorAll("[data-mat]").forEach((b) => b.addEventListener("click", () => { sel.material = p.materials[+b.dataset.mat]; rerender(); }));
       f.querySelectorAll("[data-col]").forEach((b) => b.addEventListener("click", () => { sel.colour = p.colours[+b.dataset.col]; showColour(); paintPick(); }));
       $("#pdpPhoto")?.addEventListener("change", (e) => uploadPhoto(e.target.files && e.target.files[0]));
+      $("#pdpSize")?.addEventListener("click", sizeGuide);
       $("#pdpDescMore")?.addEventListener("click", (e) => {
         descOpen = !descOpen;
         e.currentTarget.closest(".pdp__lead").classList.toggle("is-open", descOpen);
@@ -620,6 +665,29 @@
     addEventListener("mmp:lang", () => render(true));
     render(false);
     load((final) => render(final));
+    // "Notify me on WhatsApp if the price drops": sends the saved ids; the shop tells us when one gets cheaper
+    const form = $("#priceAlert"), hint = $("#priceAlertHint");
+    if (!form) return;
+    const sync = () => { form.hidden = !(window.mmpCart && mmpCart.wish().length); };
+    addEventListener("mmp:cart", sync); sync();
+    const SENT = "mmp_alert_sent";
+    try { const prev = JSON.parse(localStorage.getItem(SENT) || "null"); if (prev && prev.phone) { form.phone.value = prev.phone; form.name.value = prev.name || ""; } } catch (e) {}
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const phone = form.phone.value.trim(), name = form.name.value.trim(), ids = mmpCart.wish();
+      const d = phone.replace(/\D/g, "");
+      if (!/^(91)?[6-9]\d{9}$/.test(d)) { hint.textContent = "Please enter a 10-digit WhatsApp number."; hint.className = "palert__hint is-bad"; form.phone.focus(); return; }
+      const btn = form.querySelector("button[type=submit]"); btn.disabled = true; hint.className = "palert__hint"; hint.textContent = "Saving your alert…";
+      try {
+        const r = await fetch(CONFIG.forms.endpoint, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ form: "pricealert", name, phone, products: ids, website: form.website.value }) }).then((x) => x.json());
+        if (r && r.ok) {
+          hint.textContent = `✅ Done! We'll WhatsApp you if ${ids.length === 1 ? "this design gets" : "any of these " + ids.length + " designs get"} cheaper.`;
+          try { localStorage.setItem(SENT, JSON.stringify({ phone, name })); } catch (e2) {}
+          form.classList.add("is-done");
+        } else { hint.textContent = (r && r.message) || "That didn't work. Please try again."; hint.className = "palert__hint is-bad"; }
+      } catch (err) { hint.textContent = "No internet? Please try again."; hint.className = "palert__hint is-bad"; }
+      btn.disabled = false;
+    });
   }
 
   document.addEventListener("DOMContentLoaded", () => (PAGE === "shop" ? initListing() : PAGE === "wishlist" ? initWishlist() : initProduct()));
