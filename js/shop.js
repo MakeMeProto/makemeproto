@@ -98,7 +98,7 @@
       d.innerHTML = `<div class="qv__box">
         <span class="qv__grab" aria-hidden="true"></span>
         <div class="qv__pics">${imgs.map((u, i) => `<img src="${esc(window.mmpLh ? mmpLh(u, 700) : u)}" alt="${i ? "" : esc(p.title)}" loading="${i ? "lazy" : "eager"}" decoding="async">`).join("") || `<span class="pmedia pmedia--none"><span class="pmedia__emoji">${icon(p.category)}</span></span>`}</div>
-        ${imgs.length > 1 ? `<span class="qv__dots" aria-hidden="true">${imgs.map((_, i) => `<i class="${i === at ? "is-on" : ""}"></i>`).join("")}</span>` : ""}
+        ${imgs.length > 1 ? `<span class="qv__dots" role="group" aria-label="${"Photos"}">${imgs.map((_, i) => `<button type="button" class="${i === at ? "is-on" : ""}" data-qdot="${i}" aria-label="${"Photo"} ${i + 1}"></button>`).join("")}</span>` : ""}
         <div class="qv__body">
           <div class="qv__head"><div>${custom ? `<p class="qv__kicker hand">${"make it yours"} ✏️</p>` : ""}<h2 class="qv__title">${esc(p.title)}</h2>${short && !custom ? `<p class="qv__short">${esc(short)}</p>` : ""}</div>
             <p class="qv__price"><b>${inr(price() * qty)}</b>${p.was > p.price ? `<s>${inr((p.was + (opt && opt.add || 0)) * qty)}</s>` : ""}</p></div>
@@ -117,8 +117,17 @@
           <a class="qv__more" href="${productUrl(p)}">${"See full details"} →</a>
         </div></div>`;
       const pics = $(".qv__pics", d);
-      if (pics) { pics.scrollLeft = at * pics.clientWidth; pics.addEventListener("scroll", () => { const i = Math.round(pics.scrollLeft / pics.clientWidth); if (i !== at) { at = i; d.querySelectorAll(".qv__dots i").forEach((x, k) => x.classList.toggle("is-on", k === at)); } }, { passive: true }); }
+      if (pics) {
+        pics.scrollLeft = at * pics.clientWidth;
+        pics.addEventListener("scroll", () => { const i = Math.round(pics.scrollLeft / pics.clientWidth); if (i !== at) { at = i; d.querySelectorAll(".qv__dots button").forEach((x, k) => x.classList.toggle("is-on", k === at)); } }, { passive: true });
+        // mouse: drag left or right to change photo (fingers already swipe natively)
+        let mx = null;
+        pics.addEventListener("pointerdown", (e) => { if (e.pointerType === "mouse") { mx = e.clientX; e.preventDefault(); } });
+        pics.addEventListener("pointerup", (e) => { if (mx == null) return; const dx = e.clientX - mx; mx = null; if (Math.abs(dx) > 30) goTo(at + (dx < 0 ? 1 : -1)); });
+        pics.addEventListener("pointerleave", () => { mx = null; });
+      }
     };
+    const goTo = (i) => { const pics = $(".qv__pics", d); if (!pics || !imgs.length) return; at = Math.max(0, Math.min(imgs.length - 1, i)); pics.scrollTo({ left: at * pics.clientWidth, behavior: "smooth" }); };
     async function upload(file) {
       if (!file) return;
       if (!/^image\//.test(file.type) && !/\.(heic|heif)$/i.test(file.name)) { err = "Please choose a photo."; draw(); return; }
@@ -155,12 +164,14 @@
     const morph = (open) => {
       const box = $(".qv__box", d), m = !calm && from();
       if (!m || !box.animate) return Promise.resolve();
-      const k = [{ transform: m, borderRadius: "22px", opacity: open ? .6 : .2 }, { transform: "none", borderRadius: "24px 24px 0 0", opacity: 1 }];
+      const r = getComputedStyle(box).borderRadius || "24px";
+      const k = [{ transform: m, borderRadius: "22px", opacity: open ? .6 : .2 }, { transform: "none", borderRadius: r, opacity: 1 }];
       if (!open) k.reverse();
       const body = $(".qv__body", d);
-      body && body.animate([{ opacity: open ? 0 : 1 }, { opacity: open ? 1 : 0 }], { duration: open ? 260 : 140, delay: open ? 140 : 0, fill: "both" });
+      body && body.animate([{ opacity: open ? 0 : 1 }, { opacity: open ? 1 : 0 }], { duration: open ? 260 : 140, delay: open ? 140 : 0, fill: open ? "backwards" : "forwards" });
       if (card) card.style.visibility = "hidden";
-      return box.animate(k, { duration: open ? 380 : 260, easing: open ? "cubic-bezier(.2,.9,.25,1)" : "cubic-bezier(.4,0,.8,.4)", fill: "both" }).finished.catch(() => {});
+      const an = box.animate(k, { duration: open ? 380 : 260, easing: open ? "cubic-bezier(.2,.9,.25,1)" : "cubic-bezier(.4,0,.8,.4)", fill: open ? "none" : "forwards" });
+      return an.finished.catch(() => {});
     };
     let closing = false;
     const shut = async () => { if (closing) return; closing = true; d.classList.add("is-closing"); await morph(false); d.close(); };
@@ -173,6 +184,7 @@
     d.addEventListener("change", (e) => { if (e.target.matches("[data-qphoto]")) upload(e.target.files && e.target.files[0]); });
     d.addEventListener("click", (e) => {
       if (e.target === d) { shut(); return; }
+      const dot = e.target.closest("[data-qdot]"); if (dot) { goTo(+dot.dataset.qdot); return; }
       const o = e.target.closest("[data-qopt]"), c = e.target.closest("[data-qcol]"), q = e.target.closest("[data-qqty]"), h = e.target.closest("[data-qhead]"), go = e.target.closest("[data-qgo]");
       if (o) { opt = p.options[+o.dataset.qopt]; draw(); }
       if (c) { col = p.colours[+c.dataset.qcol]; if (col && col.photo > 0 && imgs[col.photo - 1]) at = col.photo - 1; draw(); }
@@ -806,7 +818,7 @@
             ${p.featured ? `<span class="pcard__sticker pcard__sticker--big hand">${"Crowd favourite ⭐"}</span>` : ""}
             ${heart(p, "wish--photo")}
           </div>
-          ${imgs.length > 1 ? `<span class="pdp__dots" aria-hidden="true">${imgs.map((_, i) => `<i class="pdp__dot${i === img ? " is-on" : ""}"></i>`).join("")}</span>` : ""}
+          ${imgs.length > 1 ? `<span class="pdp__dots" role="group" aria-label="${"Photos"}">${imgs.map((_, i) => `<button type="button" class="pdp__dot${i === img ? " is-on" : ""}" data-dot="${i}" aria-label="${"Photo"} ${i + 1}"></button>`).join("")}</span>` : ""}
           ${imgs.length > 1 ? `<div class="pdp__thumbs" role="group" aria-label="${"Photos"}">${(p.thumbs || imgs).map((t, i) => `<button type="button" class="pdp__thumb${i === img ? " is-on" : ""}" data-img="${i}" aria-label="${"Photo"} ${i + 1}"><img src="${esc(t)}" alt="" loading="lazy"></button>`).join("")}</div>` : ""}
         </div>
 
@@ -979,10 +991,20 @@
       $("#pdpNote")?.addEventListener("input", (e) => { sel.note = e.target.value; $("#pdpNoteN").textContent = e.target.value.length; });
       // swipe between photos on phones
       const main = $(".pdp__main", box);
-      let x0 = null;
-      main.addEventListener("touchstart", (e) => { x0 = e.touches[0].clientX; }, { passive: true });
-      main.querySelector("img")?.addEventListener("click", () => viewer(img));
-      main.addEventListener("touchend", (e) => { if (x0 == null || (p.images || []).length < 2) return; const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 40) goImg(img + (dx < 0 ? 1 : -1)); x0 = null; });
+      let x0 = null, y0 = null, dragged = false;
+      const startAt = (x, y) => { x0 = x; y0 = y; dragged = false; };
+      const endAt = (x, y) => {
+        if (x0 == null) return; const dx = x - x0, dy = y - y0; x0 = null;
+        if ((p.images || []).length > 1 && Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) { dragged = true; slide(dx < 0 ? 1 : -1); goImg(img + (dx < 0 ? 1 : -1)); }
+      };
+      main.addEventListener("touchstart", (e) => startAt(e.touches[0].clientX, e.touches[0].clientY), { passive: true });
+      main.addEventListener("touchend", (e) => endAt(e.changedTouches[0].clientX, e.changedTouches[0].clientY));
+      main.addEventListener("pointerdown", (e) => { if (e.pointerType === "mouse") { startAt(e.clientX, e.clientY); e.preventDefault(); } });
+      main.addEventListener("pointerup", (e) => { if (e.pointerType === "mouse") endAt(e.clientX, e.clientY); });
+      main.querySelector("img")?.addEventListener("click", () => { if (dragged) { dragged = false; return; } viewer(img); });
+      // a little slide so the change of photo is visible
+      const slide = (dir) => { const im = $("#pdpImg"); if (!im || !im.animate || matchMedia("(prefers-reduced-motion: reduce)").matches) return; im.animate([{ transform: `translateX(${dir * 40}px)`, opacity: .35 }, { transform: "none", opacity: 1 }], { duration: 260, easing: "cubic-bezier(.2,.9,.25,1)" }); };
+      box.querySelectorAll("[data-dot]").forEach((b) => b.addEventListener("click", () => { const i = +b.dataset.dot; if (i !== img) { slide(i > img ? 1 : -1); goImg(i); } }));
       $("#pdpShare").addEventListener("click", async () => {
         const url = location.href.split("#")[0];
         try { if (navigator.share) await navigator.share({ title: p.title, text: `${p.title} · MakeMeProto`, url }); else { await navigator.clipboard.writeText(url); toast({ icon: "🔗", title: "Link copied", timeout: 2500 }); } } catch (e) { /* cancelled */ }

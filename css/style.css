@@ -4512,7 +4512,6 @@ dialog button:focus:not(:focus-visible), [role="dialog"] button:focus:not(:focus
 .pdp__gallery > .pdp__dots { position: static; transform: none; display: flex; justify-content: center; gap: 6px; margin: 12px auto 0; padding: 0; background: none; }
 .pdp__gallery > .pdp__dots .pdp__dot { background: var(--line); }
 .pdp__gallery > .pdp__dots .pdp__dot.is-on { background: var(--ink); }
-@media (min-width: 761px) { .pdp__gallery > .pdp__dots { display: none; } }   /* laptops have the thumbnails instead */
 /* quick look / customise sheet: dots under the photos, and no scrollbar on the side */
 .qv__dots { margin: 12px 0 0; height: auto; position: static; }
 .qv__dots i { background: var(--line); box-shadow: none; }
@@ -4522,3 +4521,17 @@ dialog button:focus:not(:focus-visible), [role="dialog"] button:focus:not(:focus
 /* full-screen photo: always opens at normal size, the whole photo visible */
 .pview__img { width: auto; height: auto; max-width: 100vw; max-height: 100dvh; transform: none; }
 .pview__x:focus, .pview__x:focus-visible { outline: none; box-shadow: 0 0 0 2px rgba(255,255,255,.3); }
+
+/* photo dots (product page and quick card): small buttons under the photo, tap one to jump to that photo */
+.pdp__gallery > .pdp__dots, .qv__dots { display: flex; justify-content: center; align-items: center; gap: 2px; margin: 10px auto 0; }
+.pdp__dots .pdp__dot, .qv__dots button { position: relative; width: 22px; height: 18px; padding: 0; border: 0; background: none; cursor: pointer; }
+.pdp__dots .pdp__dot::before, .qv__dots button::before { content: ""; position: absolute; left: 50%; top: 50%; width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; border-radius: 4px; background: var(--line); transition: width .2s, margin .2s, background .2s; }
+.pdp__dots .pdp__dot.is-on::before, .qv__dots button.is-on::before { width: 18px; margin-left: -9px; background: var(--ink); }
+.pdp__gallery > .pdp__dots .pdp__dot, .pdp__gallery > .pdp__dots .pdp__dot.is-on { background: none; width: 22px; border-radius: 0; }
+.pdp__main { touch-action: pan-y; cursor: grab; }
+.qv__pics { cursor: grab; }
+/* the quick card floats with all four corners rounded, also on phones */
+@media (max-width: 560px) {
+  .qv { width: calc(100vw - 16px); margin: auto 8px calc(8px + env(safe-area-inset-bottom)); }
+  .qv__box { border-radius: 24px; padding-bottom: 0; }
+}
