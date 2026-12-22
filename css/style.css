@@ -3955,3 +3955,4 @@ body[data-page="track"] .navicon--track { color: var(--accent-ink); }
 .tx__retdone b { display: block; font: 700 1.4rem/1.1 var(--f-hand); color: #0e8f69; }
 .pdp__cta--two .pdp__add, .pdp__cta--two .pdp__now { padding: 0 .8em; white-space: nowrap; font-size: .98rem; gap: .45em; }
 @media (max-width: 380px) { .pdp__cta--two .pdp__add svg { display: none; } }
+.clater .btn { white-space: nowrap; }
