@@ -1622,7 +1622,7 @@ function initTrack() {
         ${r.expected && stage < 6 && !stopped ? `<p class="tp__eta">${"Arrives by"} <b>${escHtml(r.expected)}</b></p>` : ""}
       </div>
       ${stopped ? `<p class="trackres__banner">${escHtml(trackNext(r))}</p>` : `<ol class="ts">${story}</ol><p class="tp__next">${escHtml(trackNext(r))}</p>`}
-      ${stage >= 5 && r.courier ? `<a class="tp__courier" href="${escHtml(r.courierUrl || "#")}" target="_blank" rel="noopener"><span class="tp__truck" aria-hidden="true">🚚</span><span><small class="mono">${"Courier"}</small><b>${escHtml(r.courier)}</b>${r.tracking ? `<small class="mono">${escHtml(r.tracking)}</small>` : ""}</span><span class="tp__go">${"Track"} →</span></a>` : ""}
+      ${stage >= 5 && r.courier ? `<a class="tp__courier" href="${escHtml(r.courierUrl || "#")}" target="_blank" rel="noopener"><span class="tp__truck" aria-hidden="true">${doodle("shipped")}</span><span><small class="mono">${"Courier"}</small><b>${escHtml(r.courier)}</b>${r.tracking ? `<small class="mono">${escHtml(r.tracking)}</small>` : ""}</span><span class="tp__go">${"Track"} →</span></a>` : ""}
       ${r.update ? `<div class="tp__update"><span class="tp__tape" aria-hidden="true"></span><b class="mono">${"Note from us"}</b><p>${escHtml(r.update)}</p></div>` : ""}
       ${(r.photos || []).length ? `<div class="trackres__photos"><b>${"Photos of your print"}</b><div>${r.photos.map((ph) => `<a href="${escHtml(ph.full)}" target="_blank" rel="noopener"><img src="${escHtml(ph.thumb)}" alt="${"Order photo"}" loading="lazy"></a>`).join("")}</div></div>` : ""}
       ${sh ? `<details class="tp__more">
