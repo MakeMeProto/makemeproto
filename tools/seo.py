@@ -18,13 +18,19 @@ START, END = "<!-- @seo -->", "<!-- @end-seo -->"
 SKIP = {"404.html"}
 NO_INDEX = {"404.html", "product.html", "cart.html", "wishlist.html", "checkout.html", "order-success.html"}   # product.html only works with a product in the address
 
+# Google Maps listing of MakeMeProto (the Business Profile's map link; g.page is its short link).
+MAPS = "https://maps.google.com/?cid=7007942026395775734"
+GPAGE = "https://g.page/r/Cfby2bEkNkFhEAI"
+# Cities we deliver to: named in the business details and on the Ahmedabad page, for "3D printing in <city>" searches.
+CITIES = ["Ahmedabad", "Gandhinagar", "Vadodara", "Surat", "Rajkot", "Mehsana", "Anand", "Bhavnagar"]
+
 # What Google shows about the business. Keep it the same as the Google Business Profile.
 BUSINESS = {
     "@context": "https://schema.org",
     "@type": "LocalBusiness",
     "@id": SITE + "#business",
     "name": "MakeMeProto",
-    "alternateName": ["Make Me Proto", "MakeMeProto 3D Printing", "makemeproto.com", "MakeMyProto"],
+    "alternateName": ["makemeproto", "Make Me Proto", "MakeMeProto 3D Printing", "MakeMeProto Ahmedabad", "makemeproto.com", "MakeMyProto"],
     "description": "3D design and 3D printing in Ahmedabad: prototypes, replacement parts, custom gifts, student projects and ready-made prints, delivered across India.",
     "url": SITE,
     "logo": SITE + "assets/brand/makemeproto-icon-4k.png",
@@ -32,11 +38,17 @@ BUSINESS = {
     "telephone": "+91-84870-72210",
     "email": "contact@makemeproto.com",
     "address": {"@type": "PostalAddress", "addressLocality": "Ahmedabad", "addressRegion": "Gujarat", "addressCountry": "IN"},
-    "areaServed": [{"@type": "City", "name": "Ahmedabad"}, {"@type": "Country", "name": "India"}],
+    # the Google Maps listing (Business Profile), so Google ties the website to the map pin and the reviews
+    "hasMap": MAPS,
+    "areaServed": [{"@type": "City", "name": c, "containedInPlace": {"@type": "State", "name": "Gujarat"}} for c in CITIES]
+                  + [{"@type": "State", "name": "Gujarat"}, {"@type": "Country", "name": "India"}],
+    "parentOrganization": {"@id": SITE + "#org"},
     "priceRange": "₹300+",
     # Every public profile of the business, so Google links them to this one business.
     # Add the IndiaMART and TradeIndia company pages here once those sites publish them.
     "sameAs": [
+        MAPS,
+        GPAGE,
         "https://www.instagram.com/makemeproto",
         "https://www.linkedin.com/company/makemeproto",
         "https://www.facebook.com/makemeproto",
@@ -55,9 +67,24 @@ BUSINESS = {
     ]},
 }
 LD_PAGES = {"index", "contact"}
+GEO_PAGES = {"index", "contact", "3d-printing-ahmedabad"}
 
-# Tells Google the site's name, so results show "MakeMeProto" above the address (home page only).
-WEBSITE = {"@context": "https://schema.org", "@type": "WebSite", "name": "MakeMeProto", "alternateName": ["Make Me Proto", "makemeproto.com", "MakeMyProto"], "url": SITE}
+# The brand itself (logo, founders, profiles): what Google uses for the brand panel when someone searches "makemeproto".
+ORG = {"@context": "https://schema.org", "@type": "Organization", "@id": SITE + "#org", "name": "MakeMeProto",
+       "alternateName": ["makemeproto", "Make Me Proto", "MakeMyProto"], "url": SITE,
+       "logo": {"@type": "ImageObject", "url": SITE + "assets/brand/makemeproto-icon-4k.png"},
+       "description": "MakeMeProto is a 3D design and 3D printing studio in Ahmedabad, Gujarat, India.",
+       "email": "contact@makemeproto.com", "foundingLocation": {"@type": "Place", "name": "Ahmedabad, Gujarat, India"},
+       "founder": [{"@type": "Person", "name": "Deepak Dadheech"}, {"@type": "Person", "name": "Bal Krishan Swami"}],
+       "contactPoint": [{"@type": "ContactPoint", "telephone": "+91-84870-72210", "contactType": "customer service", "areaServed": "IN",
+                         "availableLanguage": ["English", "Hindi", "Gujarati"]}],
+       "sameAs": [MAPS, GPAGE, "https://www.instagram.com/makemeproto", "https://www.linkedin.com/company/makemeproto", "https://www.facebook.com/makemeproto"]}
+
+# Tells Google the site's name, so results show "MakeMeProto" above the address (home page only), plus a search box for the shop.
+WEBSITE = {"@context": "https://schema.org", "@type": "WebSite", "name": "MakeMeProto", "alternateName": ["makemeproto", "Make Me Proto", "makemeproto.com", "MakeMyProto"],
+           "url": SITE, "publisher": {"@id": SITE + "#org"},
+           "potentialAction": {"@type": "SearchAction", "target": {"@type": "EntryPoint", "urlTemplate": SITE + "shop.html?q={search_term_string}"},
+                               "query-input": "required name=search_term_string"}}
 
 
 # Pages that answer questions get FAQ structured data, read from their own <details><summary> blocks.
@@ -68,7 +95,7 @@ ARTICLES = {"3d-printing-cost-india": "2026-12-15", "how-to-get-a-prototype-made
 # Landing pages also say what the service is, who offers it and where.
 SERVICE = {
     "custom-3d-printing": ("Custom 3D printing", {"@type": "Country", "name": "India"}),
-    "3d-printing-ahmedabad": ("3D printing service in Ahmedabad", {"@type": "City", "name": "Ahmedabad"}),
+    "3d-printing-ahmedabad": ("3D printing service in Ahmedabad and Gujarat", [{"@type": "City", "name": c} for c in CITIES] + [{"@type": "State", "name": "Gujarat"}]),
 }
 
 
@@ -124,7 +151,9 @@ def block(page, page_html):
         '  <meta name="twitter:card" content="summary_large_image">',
         f'  <meta name="twitter:image" content="{SITE}assets/og/{img}.png">',
         '  <meta name="theme-color" content="#FF5A1F">',
-    ] + ([f'  <script type="application/ld+json">{json.dumps(BUSINESS, ensure_ascii=False)}</script>'] if key in LD_PAGES else [])
+    ] + (['  <meta name="geo.region" content="IN-GJ">', '  <meta name="geo.placename" content="Ahmedabad, Gujarat, India">'] if key in GEO_PAGES else [])
+      + ([f'  <script type="application/ld+json">{json.dumps(ORG, ensure_ascii=False)}</script>'] if key == "index" else [])
+      + ([f'  <script type="application/ld+json">{json.dumps(BUSINESS, ensure_ascii=False)}</script>'] if key in LD_PAGES else [])
       + ([f'  <script type="application/ld+json">{json.dumps(WEBSITE, ensure_ascii=False)}</script>'] if key == "index" else [])
       + ([f'  <script type="application/ld+json">{json.dumps(service_ld(key, html.unescape(desc)), ensure_ascii=False)}</script>'] if key in SERVICE else [])
       + ([f'  <script type="application/ld+json">{json.dumps(article_ld(key, title, html.unescape(desc)), ensure_ascii=False)}</script>'] if key in ARTICLES else [])

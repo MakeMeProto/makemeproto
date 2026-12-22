@@ -180,7 +180,7 @@
   });
   function cardLink(p) {
     const pct = off(p), cols = p.colours || [], from = (p.options || []).some((o) => o.add > 0);
-    const meta = p.stock > 0 && p.stock <= 5 ? `⚡ Only ${p.stock} left` : p.week >= 2 ? `🔥 ${p.week} this week` : p.orders > 0 ? `🔥 ${p.orders} ${p.orders === 1 ? "order" : "orders"}` : p.stock > 0 ? "⚡ Ready to ship" : `🚚 ${ships(p)}`;
+    const meta = p.stock > 0 && p.stock <= 5 ? `⚡ Only ${p.stock} left` : p.week >= 2 ? `🔥 ${p.week} this week` : p.orders > 0 ? `🔥 ${p.orders} ${p.orders === 1 ? "order" : "orders"}` : p.stock > 0 ? "⚡ Ready to ship" : p.stock === 0 ? "🖨️ Made to order" : `🚚 ${ships(p)}`;
     return `<a class="pcard" draggable="false" href="${productUrl(p)}" data-id="${esc(p.id)}">
       <span class="pcard__top">
         ${media(p, "pcard__media pmedia")}
@@ -235,9 +235,50 @@
     }
 
     const words = (p) => [p.title, p.category, p.description, ...(p.tags || []), ...(p.materials || []), ...(p.colours || []).map((c) => c.name)].join(" ").toLowerCase();
+    // search that forgives typos and understands Hinglish: "lamp ke liye gift", "kichain", "ganpati murti"
+    const FILLER = new Set("ke ka ki ko liye lie ek wala wali wale chahiye chaiye mujhe mere mera meri hai h kuch koi aur and for a an the of to my me with in mein se please pls plz".split(" "));
+    const SYN = {
+      keychain: "keychain key chain keyring kichain keychan keychian kechain chabi chaabi chabhi challa",
+      lamp: "lamp lamps batti lampshade nightlamp lithophane",
+      ganesh: "ganesh ganesha ganpati ganapati ganeshji vinayak bappa murti idol idols moorti",
+      gift: "gift gifts tohfa tohfaa uphaar present surprise",
+      mask: "mask masks mukhota helmet cowl",
+      planter: "planter planters pot gamla gamle plant",
+      stand: "stand holder rack organiser organizer",
+      phone: "phone mobile smartphone",
+      name: "name naam personalised personalized custom",
+      photo: "photo pic picture tasveer tasvir photograph",
+      toy: "toy toys khilona khilone dino dinosaur",
+      decor: "decor decoration sajawat showpiece home",
+      cheap: "cheap sasta saste sasti budget",
+    };
+    const SYNMAP = new Map();
+    Object.entries(SYN).forEach(([k, v]) => v.split(" ").forEach((w) => SYNMAP.set(w, k === "cheap" ? "" : v)));
+    const near = (a, b) => {   // typo distance, capped: 1 for short words, 2 for long ones
+      if (Math.abs(a.length - b.length) > 2) return 9;
+      let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+      for (let i = 1; i <= a.length; i++) { const cur = [i]; for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = cur; }
+      return prev[b.length];
+    };
+    const terms = (q) => q.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter((w) => w && !FILLER.has(w));
+    const cheap = (q) => terms(q).some((w) => SYN.cheap.split(" ").includes(w));
+    function hit(w, text, toks) {
+      const alts = (SYNMAP.has(w) ? SYNMAP.get(w) : w).split(" ").filter(Boolean);
+      if (!alts.length) return true;   // a word like "sasta" only changes the order
+      // whole words (or their start, for plurals like lamp → lamps), so "lamp" doesn't find "planter"
+      if (alts.some((a) => toks.some((t) => t === a || (a.length >= 4 && t.startsWith(a))))) return true;
+      if (w.length >= 5 && text.includes(w)) return true;
+      const lim = w.length >= 7 ? 2 : w.length >= 3 ? 1 : 0;
+      return lim > 0 && toks.some((t) => t.length >= Math.max(3, w.length) - 1 && (w.length > 3 || t.length === 4) && near(w, t) <= lim);
+    }
+    function qMatch(p, q) {
+      const ws = terms(q); if (!ws.length) return true;
+      const text = words(p), toks = text.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+      return ws.every((w) => hit(w, text, toks));
+    }
     function matches(p, skipCat) {
       if (!skipCat && S.cat !== "all" && p.category !== S.cat) return false;
-      if (S.q && !S.q.toLowerCase().split(/\s+/).every((w) => words(p).includes(w))) return false;
+      if (S.q && !qMatch(p, S.q)) return false;
       if (S.mats.size && !(p.materials || []).some((m) => S.mats.has(m))) return false;
       if (S.cols.size && !(p.colours || []).some((c) => S.cols.has(colourKey(c)))) return false;
       if (S.min !== "" && priceOf(p) < Number(S.min)) return false;
@@ -305,7 +346,7 @@
 
     function render() {
       grid.setAttribute("aria-busy", "false");
-      const list = (products || []).filter((p) => matches(p)).slice().sort(sorters[S.sort] || sorters.featured);
+      const list = (products || []).filter((p) => matches(p)).slice().sort(S.q && cheap(S.q) && S.sort === "featured" ? sorters.low : sorters[S.sort] || sorters.featured);
       $("#shopCount").innerHTML = products ? `<b>${list.length}</b> ${LANG === "en" ? (list.length === 1 ? "design" : "designs") : (list.length === 1 ? "design mila" : "designs mile")}` : "";
       if (!products) { grid.innerHTML = skeletons(8); return; }
       if (!products.length) {
@@ -427,7 +468,7 @@
       const q = search.value.trim();
       if (q.length < 2 || !products) { sugBox.hidden = true; search.setAttribute("aria-expanded", "false"); return; }
       const ql = q.toLowerCase();
-      const score = (p) => { const t = p.title.toLowerCase(); return t.startsWith(ql) ? 3 : t.split(/\s+/).some((w) => w.startsWith(ql)) ? 2 : t.includes(ql) ? 1.5 : [p.category, ...(p.tags || [])].join(" ").toLowerCase().includes(ql) ? 1 : 0; };
+      const score = (p) => { const t = p.title.toLowerCase(); return t.startsWith(ql) ? 3 : t.split(/\s+/).some((w) => w.startsWith(ql)) ? 2 : t.includes(ql) ? 1.5 : [p.category, ...(p.tags || [])].join(" ").toLowerCase().includes(ql) ? 1 : qMatch(p, q) ? .8 : 0; };
       sugList = products.map((p) => [p, score(p)]).filter((x) => x[1] > 0).sort((a, b) => b[1] - a[1] || (b[0].orders || 0) - (a[0].orders || 0)).slice(0, 6).map((x) => x[0]);
       sugAt = -1;
       sugBox.innerHTML = sugList.map((p, i) => `<li role="option" id="ssug${i}"><a href="${productUrl(p)}" class="ssug__item"><img src="${esc((p.thumbs || p.images || [])[0] || "")}" alt="" loading="lazy"><span class="ssug__t"><span>${mark(p.title, q)}</span><small>${esc(p.category || "")}</small></span><b class="ssug__p">${inr(p.price)}</b></a></li>`).join("")
@@ -559,6 +600,7 @@
       const n = [];
       if (p.stock > 0 && p.stock <= 5) n.push(`<span class="pnudge pnudge--hot">⚡ Only ${p.stock} left ready to ship</span>`);
       else if (p.stock > 5) n.push(`<span class="pnudge pnudge--hot">⚡ Ready to ship</span>`);
+      else if (p.stock === 0) n.push(`<span class="pnudge">🖨️ ${"Made to order: we print yours fresh"}</span>`);
       if (p.week >= 2) n.push(`<span class="pnudge">🔥 ${p.week} people ordered this week</span>`);
       return n.length ? `<p class="pnudges">${n.join("")}</p>` : "";
     }
@@ -763,7 +805,7 @@
           </form>
           <div class="pdp__about">
           ${p.description ? `<h2 class="pdp__abouth">${"About this design"}</h2><div class="pdp__lead${descOpen ? " is-open" : ""}"><p id="pdpDesc">${esc(p.description).replace(/\n/g, "<br>")}</p>${p.description.length > 220 ? `<button type="button" class="pdp__more-btn" id="pdpDescMore" aria-expanded="${descOpen}" aria-controls="pdpDesc">${descOpen ? "Show less" : "Read more"}</button>` : ""}</div>` : ""}
-          <ul class="pdp__facts">${[p.orders > 0 ? `<li>🔥 ${p.orders} ${p.orders === 1 ? "order so far" : "orders so far"}</li>` : "", `<li>🚚 ${p.stock > 0 ? "Ready to ship in 1–2 days" : ships(p)}</li>`, `<li>📍 ${"Printed fresh in"} ${esc(CONFIG.city)}</li>`].join("")}</ul>
+          <ul class="pdp__facts">${[p.orders > 0 ? `<li>🔥 ${p.orders} ${p.orders === 1 ? "order so far" : "orders so far"}</li>` : "", `<li>🚚 ${p.stock > 0 ? "Ready to ship in 1–2 days" : p.stock === 0 ? `${"Made to order"} · ${ships(p)}` : ships(p)}</li>`, `<li>📍 ${"Printed fresh in"} ${esc(CONFIG.city)}</li>`].join("")}</ul>
           ${(p.specs || []).length ? `<div class="pdp__hl"><p class="pdp__hlh mono">${"Highlights"}</p><ul>${p.specs.slice(0, 4).map((x) => `<li><span>${esc(x.k)}</span> ${esc(x.v)}</li>`).join("")}</ul></div>` : ""}
           </div>
 
@@ -995,10 +1037,38 @@
      ========================================================= */
   function initWishlist() {
     const grid = $("#wishGrid");
+    // a wishlist someone shared: wishlist.html?list=ID1,ID2&by=Riya (read-only, with "save these to mine")
+    const U = new URLSearchParams(location.search);
+    const shared = (U.get("list") || "").split(",").map((x) => x.trim()).filter(Boolean).slice(0, 40);
+    const by = (U.get("by") || "").replace(/[<>]/g, "").slice(0, 30);
+    const top = document.createElement("div"); top.className = "wshare"; $("#wishCount").before(top);
+    function paintTop(ids) {
+      if (shared.length) {
+        top.innerHTML = `<div class="wshare__card"><p class="wshare__h">${by ? `${esc(by)}'s wishlist` : "A friend's wishlist"} 💛</p><p class="wshare__p">${"Planning a gift? Any of these will make them smile."}</p>
+          <div class="wshare__btns"><button type="button" class="btn btn--ink" data-wsave>${"Save these to my wishlist"}</button><a class="btn btn--ghost" href="wishlist.html">${"See my own wishlist"}</a></div></div>`;
+        return;
+      }
+      top.innerHTML = ids.length ? `<button type="button" class="btn btn--ghost wshare__go" data-wshare><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3m0 0L7 8m5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>${"Share my wishlist"}</button>` : "";
+    }
+    top.addEventListener("click", async (e) => {
+      if (e.target.closest("[data-wsave]") && window.mmpCart) {
+        const mine = mmpCart.wish(); shared.filter((id) => !mine.includes(id)).forEach((id) => mmpCart.toggleWish(id));
+        e.target.closest("[data-wsave]").textContent = "Saved ✓";
+      }
+      if (e.target.closest("[data-wshare]")) {
+        let name = ""; try { name = (JSON.parse(localStorage.getItem("mmp-me") || "{}").name || "").split(" ")[0]; } catch (x) {}
+        const url = new URL("wishlist.html", location.href); url.search = "";
+        url.searchParams.set("list", mmpCart.wish().join(",")); if (name) url.searchParams.set("by", name);
+        const text = "My MakeMeProto wishlist 💛 3D printed gifts I'd love:";
+        try { if (navigator.share) { await navigator.share({ title: "My wishlist", text, url: url.href }); return; } } catch (x) { if (x && x.name === "AbortError") return; }
+        open("https://wa.me/?text=" + encodeURIComponent(text + " " + url.href), "_blank", "noopener");
+      }
+    });
     function render(final) {
-      const ids = window.mmpCart ? mmpCart.wish() : [];
+      const ids = shared.length ? shared : window.mmpCart ? mmpCart.wish() : [];
+      paintTop(ids);
       const list = ids.map((id) => (products || []).find((p) => p.id === id)).filter(Boolean);
-      $("#wishCount").textContent = ids.length ? `${ids.length} ${ids.length === 1 ? "saved design" : "saved designs"}` : "";
+      $("#wishCount").textContent = ids.length ? `${ids.length} ${ids.length === 1 ? (shared.length ? "design" : "saved design") : (shared.length ? "designs" : "saved designs")}` : "";
       grid.setAttribute("aria-busy", "false");
       if (!products && ids.length) { grid.innerHTML = skeletons(Math.min(ids.length, 4)); return; }
       if (!list.length) {
@@ -1014,7 +1084,7 @@
     // "Notify me on WhatsApp if the price drops": sends the saved ids; the shop tells us when one gets cheaper
     const form = $("#priceAlert"), hint = $("#priceAlertHint");
     if (!form) return;
-    const sync = () => { form.hidden = !(window.mmpCart && mmpCart.wish().length); };
+    const sync = () => { form.hidden = !!shared.length || !(window.mmpCart && mmpCart.wish().length); };
     addEventListener("mmp:cart", sync); sync();
     const SENT = "mmp_alert_sent";
     try { const prev = JSON.parse(localStorage.getItem(SENT) || "null"); if (prev && prev.phone) { form.phone.value = prev.phone; form.name.value = prev.name || ""; } } catch (e) {}

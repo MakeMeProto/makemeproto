@@ -405,7 +405,7 @@ p { margin: 0 0 1em; }
 
 .field { display: flex; flex-direction: column; gap: 8px; margin-bottom: 18px; }
 .field > span { font-weight: 600; font-size: .92rem; display: flex; justify-content: space-between; }
-.field input[type="number"], .field input[type="text"], .field input[type="tel"], .field input[type="email"], .field input[type="url"], .field select, .field textarea {
+.field input[type="number"], .field input[type="date"], .field input[type="text"], .field input[type="tel"], .field input[type="email"], .field input[type="url"], .field select, .field textarea {
   font: inherit; font-size: 1rem; color: var(--ink);
   border: 1.5px solid var(--line); border-radius: 10px; padding: 12px 14px; background: var(--white);
   transition: border-color .2s, box-shadow .2s; width: 100%;
@@ -4245,3 +4245,30 @@ body[data-page="product"] .appcard { bottom: calc(96px + env(safe-area-inset-bot
 .guide.calm.tucked { translate: -58% 0; }
 .guide.calm.tucked .guide__bot { opacity: .7; }
 .guide.calm .guide__bubble { max-width: min(250px, calc(100vw - 80px)); margin-bottom: 18px; }
+
+/* ---- footer: the cities we deliver to (plain text, helps people searching from those cities) ---- */
+.footer__area { grid-column: 1 / -1; margin: 0 0 14px; font-size: .82rem; line-height: 1.6; color: #8f8a80; }
+.footer__area a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---- wishlist: share mine, or open a friend's ---- */
+.wshare { margin: 0 0 18px; }
+.wshare:empty { display: none; }
+.wshare__go { gap: 10px; }
+.wshare__go svg { width: 20px; height: 20px; }
+.wshare__card { padding: 22px; border-radius: 22px; border: 1.5px solid var(--line); background: #fff1a8; box-shadow: 0 10px 24px -18px rgba(0,0,0,.35); }
+.wshare__h { margin: 0 0 6px; font: 800 1.4rem/1.15 var(--f-display); }
+.wshare__p { margin: 0 0 16px; color: var(--ink-2); }
+.wshare__btns { display: flex; flex-wrap: wrap; gap: 10px; }
+
+/* ---- pricing: bulk & corporate orders ---- */
+.bulk { display: grid; grid-template-columns: 1fr minmax(0, 480px); gap: 48px; align-items: start; }
+.bulk .section__head { margin-bottom: 24px; }
+.bulk__uses { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.bulk__uses li { display: grid; gap: 4px; padding: 16px; border-radius: 18px; border: 1.5px solid var(--line); background: var(--white); }
+.bulk__uses b { font-size: 1rem; }
+.bulk__uses span { font-size: .88rem; color: var(--ink-2); line-height: 1.4; }
+.bulk__note { margin: 20px 0 0; font-size: 1.3rem; color: var(--accent-ink); }
+.bulk__form { border: 1.5px solid var(--line); background: var(--white); }
+.field-row--even { grid-template-columns: 1fr 1fr; }
+@media (max-width: 900px) { .bulk { grid-template-columns: 1fr; gap: 28px; } }
+@media (max-width: 560px) { .bulk__uses { grid-template-columns: 1fr; } .field-row--even { grid-template-columns: 1fr; gap: 0; } }

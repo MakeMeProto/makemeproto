@@ -98,6 +98,7 @@ function doPost(e) {
     if (body && body.form === "waupdates") return json_(waUpdates_(body));
     if (body && body.form === "returnreq") return json_(returnRequest_(body));
     if (body && body.form === "invoice") return json_(invoice_(body));          // Track page: the order's invoice, drawn as the same PDF the app makes   // Track page: return / replacement request, lands in the app's Inbox   // Track page: "Send me updates on WhatsApp" on / off
+    if (body && body.form === "visit") return json_(visit_(body));           // a page view from the live site (counts only), for the app's Visitors screen
     if (body && body.form === "gallery") return json_(gallery_());           // the website's Gallery page
     if (body && body.form === "pricing") return json_(pricing_());           // the website's price calculator and material cards
     if (body && body.form === "products") return json_(products_());         // the website's Shop
@@ -693,6 +694,7 @@ function adminAction_(ss, action, d, who) {
     case "team": return adminTeam_();
     case "saveTeam": return adminSaveTeam_(d);
     case "summary": return adminSummary_(ss);
+    case "visits": return adminVisits_(ss);
     case "orders": { const orders = rows_(ss, TAB_TITLES.quote, TABS.quote.length, 400).map(orderOut_); return { ok: true, orders: orders, money: orderMoney_(ss, orders) }; }
     case "updateOrder": return adminUpdateOrder_(ss, d, who);
     case "deleteOrder": return adminDeleteOrder_(ss, d);
@@ -925,6 +927,9 @@ function adminSummary_(ss) {
   const delivered = {};
   orderRows.forEach((r) => { if (String(r.v[2]) === "Delivered" && /^Status → Delivered/.test(String(r.v[23])) && r.v[22] instanceof Date) delivered[txt_(r.v[1])] = (Date.now() - r.v[22].getTime()) / 86400000; });
   const reminders = buildReminders({ orders: orders, ages: ages, money: money, tasks: tasks, spools: spools, today: today, soon: soon, supplies: supplies, service: service, jobs: jobs, delivered: delivered });
+  // ready-made stock ran out: the website now says "Made to order"; nudge us to print a few more (once per sell-out)
+  try { (products_().products || []).filter((p) => p.stock === 0).slice(0, 5).forEach((p) => reminders.push({ key: "soldout:" + p.id + ":" + (p.orders || 0), kind: "shop", ref: p.id,
+    title: p.title + " is sold out", text: "No ready pieces left, so the website shows Made to order (about 10 days). Print a few more to sell them ready to ship." })); } catch (e) { /* shop not set up */ }
   // what changed on orders in the last 3 days, and who did it: the app notifies the other person
   const activity = orderRows.filter((r) => r.v[22] instanceof Date && Date.now() - r.v[22].getTime() < 3 * 86400000)
     .map((r) => ({ key: txt_(r.v[1]) + ":" + r.v[22].getTime(), ref: txt_(r.v[1]), name: txt_(r.v[3]), status: txt_(r.v[2]),
@@ -944,7 +949,9 @@ function adminSummary_(ss) {
     queued: jobs.filter((j) => j.status === "Queued").length,
     reminders: reminders,
     activity: activity,
-    recentOrders: orders.slice(0, 10).map((o) => ({ ref: o.ref, name: o.name, received: o.received, estimate: o.estimate, status: o.status })) };
+    recentOrders: orders.slice(0, 10).map((o) => ({ ref: o.ref, name: o.name, received: o.received, estimate: o.estimate, status: o.status })),
+    // the newest messages (incl. bulk order enquiries), so the app can ring for new ones too
+    recentMessages: msgs.slice(0, 10).map((m) => ({ ref: m.ref, name: m.name, service: m.service, status: m.status })) };
 }
 
 /* Money per order: the latest invoice (or quote, or the website estimate) against payments received */
@@ -986,9 +993,9 @@ function buildReminders(x) {
     if (due < x.today) out.push({ key: "late:" + o.ref + ":" + due, kind: "order", ref: o.ref, title: "Late: " + first(o.name) + "'s order", text: o.ref + " was promised for " + o.expected + " and is still " + o.status.toLowerCase() + "." });
     else if (x.soon && due <= x.soon && o.status !== "Ready") out.push({ key: "soon:" + o.ref + ":" + due, kind: "order", ref: o.ref, title: "Due " + (due === x.today ? "today" : "soon") + ": " + first(o.name) + "'s order", text: o.ref + " is promised for " + o.expected + " and is still " + o.status.toLowerCase() + "." });
   });
-  x.orders.forEach((o) => {   // 2 days after delivery: ask for a Google review and a photo (once, within 2 weeks)
+  x.orders.forEach((o) => {   // 5 days after delivery (they've used it by then): one tap opens WhatsApp with the Google review link (once, within 3 weeks)
     const d = (x.delivered || {})[o.ref];
-    if (o.status === "Delivered" && d >= 2 && d < 14) out.push({ key: "review:" + o.ref, kind: "order", ref: o.ref, title: "Ask " + first(o.name) + " for a review", text: o.ref + " was delivered " + Math.floor(d) + " days ago. Ask for a Google review and a photo for your gallery." });
+    if (o.status === "Delivered" && d >= 5 && d < 21) out.push({ key: "review:" + o.ref, kind: "review", ref: o.ref, title: "Ask " + first(o.name) + " for a Google review", text: o.ref + " was delivered " + Math.floor(d) + " days ago. Tap to send the review link on WhatsApp." });
   });
   filamentShort(x.spools, x.jobs || []).forEach((n) => out.push({ key: "short:" + n.spool.id + ":" + n.needed, kind: "stock", ref: n.spool.id,
     title: "Not enough " + n.spool.material + " " + n.spool.colour + " for the queue", text: "Queued prints need " + n.needed + " g, only " + n.spool.remaining + " g left. Buy more before it runs out mid-print." }));
@@ -3153,4 +3160,45 @@ function protectTabs_(ss) {
     const sh = ss.getSheetByName(t);
     if (sh && !sh.getProtections(SpreadsheetApp.ProtectionType.SHEET).length) sh.protect().setDescription("Change orders and money in the MakeMeProto Ops app").setWarningOnly(true);
   });
+}
+
+
+/* ---------- Visitors: one row per day in the "Visits" tab, counts only (no names, no IPs) ---------- */
+const VISITS_TAB = "Visits";
+const VISITS_HEAD = ["Date", "Page views", "Visitors", "Phone visitors", "Pages", "Sources"];
+// pure: add one page view to a day's counts
+function addVisit(day, v) {
+  const out = { views: (day.views || 0) + 1, visitors: (day.visitors || 0) + (v.fresh ? 1 : 0), phone: (day.phone || 0) + (v.fresh && v.phone ? 1 : 0),
+    pages: Object.assign({}, day.pages || {}), sources: Object.assign({}, day.sources || {}) };
+  if (Object.keys(out.pages).length < 80 || out.pages[v.page]) out.pages[v.page] = (out.pages[v.page] || 0) + 1;
+  if (v.src && (Object.keys(out.sources).length < 40 || out.sources[v.src])) out.sources[v.src] = (out.sources[v.src] || 0) + 1;
+  return out;
+}
+function cleanKey_(x, n) { return String(x || "").toLowerCase().replace(/[^a-z0-9._-]/g, "").slice(0, n); }
+function visit_(b) {
+  const v = { page: cleanKey_(b.page, 60) || "index", src: cleanKey_(b.src, 30), fresh: b.fresh === true, phone: b.phone === true };
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(4000)) return { ok: true };   // busy: dropping one count is fine
+  try {
+    const ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty("SHEET_ID"));
+    let sh = ss.getSheetByName(VISITS_TAB);
+    if (!sh) { sh = ss.insertSheet(VISITS_TAB); sh.getRange(1, 1, 1, VISITS_HEAD.length).setValues([VISITS_HEAD]).setFontWeight("bold"); sh.setFrozenRows(1); }
+    const today = Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd"), last = sh.getLastRow();
+    let row = last >= 2 && String(sh.getRange(last, 1).getDisplayValue()) === today ? last : 0;
+    let day = {};
+    if (row) { const r = sh.getRange(row, 1, 1, VISITS_HEAD.length).getValues()[0]; day = { views: Number(r[1]) || 0, visitors: Number(r[2]) || 0, phone: Number(r[3]) || 0, pages: parseJson_(r[4]), sources: parseJson_(r[5]) }; }
+    else row = last + 1;
+    const d = addVisit(day, v);
+    sh.getRange(row, 1, 1, VISITS_HEAD.length).setNumberFormat("@").setValues([[today, String(d.views), String(d.visitors), String(d.phone), JSON.stringify(d.pages), JSON.stringify(d.sources)]]);
+  } catch (e) { console.error("visit", e); } finally { lock.releaseLock(); }
+  return { ok: true };
+}
+function parseJson_(x) { try { const o = JSON.parse(String(x || "{}")); return o && typeof o === "object" ? o : {}; } catch (e) { return {}; } }
+function adminVisits_(ss) {
+  const sh = ss.getSheetByName(VISITS_TAB), last = sh ? sh.getLastRow() : 0;
+  if (last < 2) return { ok: true, days: [] };
+  const first = Math.max(2, last - 59);
+  const days = sh.getRange(first, 1, last - first + 1, VISITS_HEAD.length).getDisplayValues().map((r) => ({ date: r[0], views: Number(r[1]) || 0, visitors: Number(r[2]) || 0,
+    phone: Number(r[3]) || 0, pages: parseJson_(r[4]), sources: parseJson_(r[5]) })).reverse();
+  return { ok: true, days: days };
 }
