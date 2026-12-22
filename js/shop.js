@@ -145,7 +145,7 @@
       if (!card || e.button > 0 || e.target.closest(".wish, [data-quick]")) return;
       const p = CARD_P.get(card.dataset.id); if (!p) return;
       fired = false; x0 = e.clientX; y0 = e.clientY; held = card;
-      t = setTimeout(() => { card.classList.remove("is-press"); fired = true; t = null; held = null; navigator.vibrate && navigator.vibrate(12); quickView(p, card); }, 480);
+      t = setTimeout(() => { card.classList.remove("is-press"); fired = true; t = null; held = null; if (document.querySelector("dialog.qv")) return; navigator.vibrate && navigator.vibrate(12); quickView(p, card); }, 450);
       setTimeout(() => held === card && card.classList.add("is-press"), 120);
     });
     document.addEventListener("pointermove", (e) => { if (t && Math.hypot(e.clientX - x0, e.clientY - y0) > 10) stop(); }, { passive: true });
@@ -153,7 +153,16 @@
     addEventListener("pointerup", () => { if (fired) setTimeout(() => { fired = false; }, 350); }, { passive: true, capture: true });
     // the tap that ends a long-press must not open the page
     document.addEventListener("click", (e) => { if (fired && e.target.closest(".pcardw .pcard")) { e.preventDefault(); e.stopPropagation(); fired = false; } }, true);
-    document.addEventListener("contextmenu", (e) => { if (e.target.closest(".pcardw .pcard")) e.preventDefault(); });
+    // Chrome on Android turns a long-press into its own link menu: take that same moment to open the quick look instead
+    addEventListener("contextmenu", (e) => {
+      const card = e.target.closest && e.target.closest(".pcardw .pcard");
+      if (!card) return;
+      e.preventDefault(); e.stopPropagation();
+      if (document.querySelector("dialog.qv")) return;
+      const p = CARD_P.get(card.dataset.id); if (!p) return;
+      clearTimeout(t); t = null; card.classList.remove("is-press"); held = null; fired = true;
+      navigator.vibrate && navigator.vibrate(12); quickView(p, card);
+    }, true);
   })();
   document.addEventListener("click", (e) => {
     const b = e.target.closest("[data-quick]");
@@ -172,7 +181,7 @@
   function cardLink(p) {
     const pct = off(p), cols = p.colours || [], from = (p.options || []).some((o) => o.add > 0);
     const meta = p.stock > 0 && p.stock <= 5 ? `⚡ Only ${p.stock} left` : p.week >= 2 ? `🔥 ${p.week} this week` : p.orders > 0 ? `🔥 ${p.orders} ${p.orders === 1 ? "order" : "orders"}` : p.stock > 0 ? "⚡ Ready to ship" : `🚚 ${ships(p)}`;
-    return `<a class="pcard" href="${productUrl(p)}" data-id="${esc(p.id)}">
+    return `<a class="pcard" draggable="false" href="${productUrl(p)}" data-id="${esc(p.id)}">
       <span class="pcard__top">
         ${media(p, "pcard__media pmedia")}
         ${p.featured ? `<span class="pcard__sticker hand"><span class="pcard__stickerpre">${T("Sabka ", "Crowd ")}</span>favourite ⭐</span>` : ""}
