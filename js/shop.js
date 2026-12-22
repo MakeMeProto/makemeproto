@@ -50,11 +50,17 @@
   }
 
   /* ---------- shared bits ---------- */
+  // Google photo links can be asked for at any width, as WebP: small phones get small, light pictures
+  const lh = (u, w) => /^https:\/\/lh3\.googleusercontent\.com\//.test(u || "") ? String(u).replace(/=w\d+(-rw)?$/, "") + "=w" + w + "-rw" : u;
+  const srcset = (u, ws) => /^https:\/\/lh3\.googleusercontent\.com\//.test(u || "") ? ` srcset="${ws.map((w) => esc(lh(u, w)) + " " + w + "w").join(", ")}"` : "";
+  window.mmpLh = lh;
+  let eager = 0;   // the first few cards on screen load right away; the rest wait until scrolled to
   function media(p, cls, big) {
     const list = big ? p.images : p.thumbs;
     if (!list || !list.length) return `<span class="${cls} pmedia--none"><span class="pmedia__emoji" aria-hidden="true">${icon(p.category)}</span></span>`;
-    const second = !big && list[1] ? `<img class="pmedia__alt" src="${esc(list[1])}" alt="" loading="lazy" decoding="async">` : "";
-    return `<span class="${cls}"><img src="${esc(list[0])}" alt="${esc(p.title)}" loading="lazy" decoding="async">${second}</span>`;
+    const first = eager++ < 4;
+    const second = !big && list[1] ? `<img class="pmedia__alt" src="${esc(lh(list[1], 400))}" alt="" loading="lazy" decoding="async">` : "";
+    return `<span class="${cls}"><img src="${esc(lh(list[0], 400))}"${srcset(list[0], [300, 400, 600])} sizes="(max-width: 560px) 46vw, (max-width: 1000px) 30vw, 280px" alt="${esc(p.title)}" loading="${first ? "eager" : "lazy"}"${first ? ' fetchpriority="high"' : ""} decoding="async" onload="this.classList.add('is-in')">${second}</span>`;
   }
   function dot(c) {
     return `<i class="cdot" style="--c:${esc(c.hex || "#8E8E8E")}" title="${esc(c.name)}"></i>`;
@@ -67,7 +73,54 @@
   const needsChoice = (p) => !!(p.photoUpload || p.personalise || /\b(mask|helmet|cowl|headgear|crown)\b/i.test([p.title, p.category, ...(p.tags || [])].join(" ")));
   const cardBtns = (p) => `<span class="pcard__btns"><button type="button" class="pcard__add" data-quick="add" data-id="${esc(p.id)}" aria-label="${"Add"} ${esc(p.title)} ${"to cart"}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 8h14l-1.2 11.1a2 2 0 0 1-2 1.9H8.2a2 2 0 0 1-2-1.9L5 8Z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/><path d="M12 12.5v4M10 14.5h4" stroke-linecap="round"/></svg></button><button type="button" class="pcard__buy" data-quick="buy" data-id="${esc(p.id)}">${needsChoice(p) ? "Choose & buy" : "Buy now"}</button></span>`;
   const card = (p) => { CARD_P.set(p.id, p); return `<div class="pcardw has-btns">${cardLink(p)}${heart(p, "wish--card")}${cardBtns(p)}</div>`; };
+  // quick view: tap a card's photo for a sheet with photos, size, colour, quantity and the buttons, without leaving the shop
+  function quickView(p) {
+    let opt = (p.options || [])[0] || null, col = (p.colours || [])[0] || null, qty = 1, at = 0;
+    const imgs = p.images && p.images.length ? p.images : p.thumbs || [];
+    const d = document.createElement("dialog"); d.className = "qv";
+    const price = () => p.price + (opt && opt.add || 0);
+    const draw = () => {
+      d.innerHTML = `<div class="qv__box">
+        <button type="button" class="qv__x" aria-label="${"Close"}">✕</button>
+        <div class="qv__pics">${imgs.map((u, i) => `<img src="${esc(window.mmpLh ? mmpLh(u, 700) : u)}" alt="${i ? "" : esc(p.title)}" loading="${i ? "lazy" : "eager"}" decoding="async">`).join("") || `<span class="pmedia pmedia--none"><span class="pmedia__emoji">${icon(p.category)}</span></span>`}</div>
+        ${imgs.length > 1 ? `<span class="qv__dots" aria-hidden="true">${imgs.map((_, i) => `<i class="${i === at ? "is-on" : ""}"></i>`).join("")}</span>` : ""}
+        <div class="qv__body">
+          <p class="pcard__cat mono">${esc(p.category)}</p>
+          <h2 class="qv__title">${esc(p.title)}</h2>
+          <p class="qv__price"><b>${inr(price() * qty)}</b>${p.was > p.price ? `<s>${inr((p.was + (opt && opt.add || 0)) * qty)}</s>` : ""}</p>
+          ${needsChoice(p) ? `<p class="qv__note">${p.photoUpload ? "Add your photo on the next page." : p.personalise ? `Add your ${esc(p.personalise.toLowerCase())} on the next page.` : "Pick your head size on the next page."}</p>` : `
+          ${(p.options || []).length > 1 ? `<p class="qv__lab">${"Size"}</p><div class="ogroup__chips">${p.options.map((o, i) => `<button type="button" class="ochip${o === opt ? " is-on" : ""}" data-qopt="${i}" aria-pressed="${o === opt}">${esc(o.name)}${o.add ? ` <small>+${inr(o.add)}</small>` : ""}</button>`).join("")}</div>` : ""}
+          ${(p.colours || []).length > 1 ? `<p class="qv__lab">${"Colour"}: <b>${esc(col ? col.name : "")}</b></p><div class="ogroup__swatches">${p.colours.map((c, i) => `<button type="button" class="oswatch${c === col ? " is-on" : ""}" data-qcol="${i}" aria-pressed="${c === col}" title="${esc(c.name)}"><i class="cdot" style="--c:${esc(c.hex || "#8E8E8E")}"></i><span class="sr-only">${esc(c.name)}</span></button>`).join("")}</div>` : ""}
+          <div class="qv__row"><p class="qv__lab">${"Quantity"}</p><span class="qty"><button type="button" data-qqty="-1" aria-label="${"Less"}">−</button><output>${qty}</output><button type="button" data-qqty="1" aria-label="${"More"}">+</button></span></div>`}
+          <div class="qv__cta">${needsChoice(p) ? `<a class="btn btn--accent btn--block" href="${productUrl(p)}">${"Choose & buy"} →</a>` : `<button type="button" class="btn btn--ghost" data-qgo="add">${"Add to cart"}</button><button type="button" class="btn btn--accent" data-qgo="buy">${"Buy now"}</button>`}</div>
+          <a class="qv__more" href="${productUrl(p)}">${"See full details"} →</a>
+        </div></div>`;
+      const pics = $(".qv__pics", d);
+      if (pics) { pics.scrollLeft = at * pics.clientWidth; pics.addEventListener("scroll", () => { const i = Math.round(pics.scrollLeft / pics.clientWidth); if (i !== at) { at = i; d.querySelectorAll(".qv__dots i").forEach((x, k) => x.classList.toggle("is-on", k === at)); } }, { passive: true }); }
+    };
+    draw();
+    d.addEventListener("click", (e) => {
+      if (e.target === d || e.target.closest(".qv__x")) { d.close(); return; }
+      const o = e.target.closest("[data-qopt]"), c = e.target.closest("[data-qcol]"), q = e.target.closest("[data-qqty]"), go = e.target.closest("[data-qgo]");
+      if (o) { opt = p.options[+o.dataset.qopt]; draw(); }
+      if (c) { col = p.colours[+c.dataset.qcol]; if (col && col.photo > 0 && imgs[col.photo - 1]) at = col.photo - 1; draw(); }
+      if (q) { qty = Math.min(99, Math.max(1, qty + +q.dataset.qqty)); draw(); }
+      if (go && window.mmpCart) {
+        mmpCart.add({ id: p.id, slug: p.slug || "", title: p.title, category: p.category, thumb: (p.thumbs || p.images || [])[0] || "", price: price(),
+          option: opt ? opt.name : "", material: (p.materials || []).length > 1 ? p.materials[0] : "", colour: col ? col.name : "", hex: col ? col.hex || "" : "", text: "", textLabel: "", size: "", note: "", photo: "", photoName: "", qty });
+        if (go.dataset.qgo === "buy") { location.href = "checkout.html"; return; }
+        d.close(); mmpCart.openDrawer();
+      }
+    });
+    d.addEventListener("close", () => d.remove());
+    document.body.appendChild(d); d.showModal();
+  }
   document.addEventListener("click", (e) => {
+    const top = e.target.closest(".pcardw .pcard__top");
+    if (top && !e.target.closest(".wish, [data-quick]")) {
+      const id = top.closest(".pcard")?.dataset.id, p = id && CARD_P.get(id);
+      if (p) { e.preventDefault(); quickView(p); return; }
+    }
     const b = e.target.closest("[data-quick]");
     if (!b) return;
     e.preventDefault();
@@ -347,11 +400,14 @@
     // photo + colour change in place (no full redraw, so nothing flickers or jumps)
     function paintPick() {
       const el = $("#pdpImg"), imgs = p.images || [];
-      if (el && imgs[img] && el.getAttribute("src") !== imgs[img]) {
+      const want = imgs[img] ? lh(imgs[img], 900) : "";
+      if (el && want && el.getAttribute("src") !== want) {
         el.classList.add("is-swap");
-        const next = new Image(); next.onload = next.onerror = () => { el.src = imgs[img]; el.classList.remove("is-swap"); }; next.src = imgs[img];
+        const next = new Image(); next.onload = next.onerror = () => { el.removeAttribute("srcset"); el.src = want; el.classList.remove("is-swap"); }; next.src = want;
       }
       box.querySelectorAll(".pdp__thumb").forEach((t, i) => t.classList.toggle("is-on", i === img));
+      box.querySelectorAll(".pdp__dot").forEach((t, i) => t.classList.toggle("is-on", i === img));
+      paintBar();
       box.querySelectorAll("[data-col]").forEach((b) => { const on = p.colours[+b.dataset.col] === sel.colour; b.classList.toggle("is-on", on); b.setAttribute("aria-pressed", String(on)); });
       const lab = box.querySelector(".ogroup__swatches")?.closest(".ogroup")?.querySelector(".ogroup__label b"); if (lab && sel.colour) lab.textContent = sel.colour.name;
     }
@@ -502,8 +558,9 @@
       box.innerHTML = `
         <div class="pdp__gallery">
           <div class="pdp__main">
-            ${imgs.length ? `<img id="pdpImg" src="${esc(imgs[img] || imgs[0])}" alt="${esc(p.title)}">` : `<span class="pmedia pmedia--none pdp__none"><span class="pmedia__emoji" aria-hidden="true">${icon(p.category)}</span></span>`}
-            ${imgs.length > 1 ? `<button type="button" class="pdp__nav pdp__nav--prev" data-step="-1" aria-label="${"Previous photo"}">‹</button><button type="button" class="pdp__nav pdp__nav--next" data-step="1" aria-label="${"Next photo"}">›</button>` : ""}
+            ${imgs.length ? `<img id="pdpImg" src="${esc(lh(imgs[img] || imgs[0], 900))}"${srcset(imgs[img] || imgs[0], [600, 900, 1400])} sizes="(max-width: 760px) 100vw, 50vw" alt="${esc(p.title)}" fetchpriority="high" decoding="async">` : `<span class="pmedia pmedia--none pdp__none"><span class="pmedia__emoji" aria-hidden="true">${icon(p.category)}</span></span>`}
+            ${imgs.length > 1 ? `<button type="button" class="pdp__nav pdp__nav--prev" data-step="-1" aria-label="${"Previous photo"}">‹</button><button type="button" class="pdp__nav pdp__nav--next" data-step="1" aria-label="${"Next photo"}">›</button><span class="pdp__dots" aria-hidden="true">${imgs.map((_, i) => `<i class="pdp__dot${i === img ? " is-on" : ""}"></i>`).join("")}</span>` : ""}
+            ${imgs.length ? `<button type="button" class="pdp__zoom" id="pdpZoom" aria-label="${"Zoom photo"}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5M11 8.5v5M8.5 11h5"/></svg></button>` : ""}
             ${p.featured ? `<span class="pcard__sticker pcard__sticker--big hand">${"Crowd favourite ⭐"}</span>` : ""}
             ${heart(p, "wish--photo")}
           </div>
@@ -581,7 +638,13 @@
       // phones: a bar with the total and the order button, while the real button is off screen
       let bar = $("#pdpBar");
       if (!bar) { bar = document.createElement("div"); bar.id = "pdpBar"; bar.className = "pdpbar"; document.body.appendChild(bar); }
-      bar.innerHTML = `<div class="pdpbar__price"><span class="mono">${"Total"}</span><b id="pdpBarTotal">${inr(total())}</b></div><button type="button" class="btn btn--ghost pdpbar__add" aria-label="${"Add to cart"}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 8h14l-1.2 11.1a2 2 0 0 1-2 1.9H8.2a2 2 0 0 1-2-1.9L5 8Z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/></svg></button><button type="button" class="btn btn--accent pdpbar__go">${"Buy now"}</button>`;
+      bar.innerHTML = `<div class="pdpbar__pick" id="pdpBarPick"></div><div class="pdpbar__price"><span class="mono">${"Total"}</span><b id="pdpBarTotal">${inr(total())}</b></div><button type="button" class="btn btn--ghost pdpbar__add" aria-label="${"Add to cart"}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 8h14l-1.2 11.1a2 2 0 0 1-2 1.9H8.2a2 2 0 0 1-2-1.9L5 8Z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/></svg></button><button type="button" class="btn btn--accent pdpbar__go">${"Buy now"}</button>`;
+      paintBar();
+      $("#pdpBarPick", bar).addEventListener("click", (e) => {
+        const c = e.target.closest("[data-bcol]"), q = e.target.closest("[data-bqty]");
+        if (c) { sel.colour = p.colours[+c.dataset.bcol]; showColour(); paintPick(); }
+        if (q) { sel.qty = Math.min(99, Math.max(1, sel.qty + +q.dataset.bqty)); refreshTotals(); }
+      });
       $(".pdpbar__add", bar).addEventListener("click", () => addToCart(false));
       $(".pdpbar__go", bar).addEventListener("click", () => addToCart(true));
       if ("IntersectionObserver" in window) {
@@ -591,6 +654,58 @@
       }
       $("#pdpAsk").href = waLink(waFormat("Shop question", [["Product", `${p.title} (${p.id})`], ["Link", location.href.split("#")[0]], ["Question", ""]]));
       bind();
+    }
+
+    // the phone bar's own choices: colour swatches and quantity, so nobody scrolls back up to change them
+    function paintBar() {
+      const pick = $("#pdpBarPick");
+      if (!pick) return;
+      const cols = p.colours || [];
+      pick.innerHTML = `${cols.length > 1 ? `<span class="pdpbar__cols" role="group" aria-label="${"Colour"}">${cols.slice(0, 6).map((c, i) => `<button type="button" class="pdpbar__col${sel.colour === c ? " is-on" : ""}" data-bcol="${i}" aria-pressed="${sel.colour === c}" title="${esc(c.name)}"><i class="cdot" style="--c:${esc(c.hex || "#8E8E8E")}"></i><span class="sr-only">${esc(c.name)}</span></button>`).join("")}</span>` : `<span class="pdpbar__name">${esc(sel.option ? sel.option.name : p.title)}</span>`}
+        <span class="qty qty--sm"><button type="button" data-bqty="-1" aria-label="${"Less"}">−</button><output>${sel.qty}</output><button type="button" data-bqty="1" aria-label="${"More"}">+</button></span>`;
+    }
+    // full-screen photo viewer: swipe between photos, tap (or pinch) to zoom in, drag to look around
+    function viewer(start) {
+      const imgs = p.images || []; if (!imgs.length) return;
+      let at = start, zoom = 1, ox = 0, oy = 0;
+      const d = document.createElement("dialog"); d.className = "pview";
+      d.innerHTML = `<button class="pview__x" aria-label="${"Close"}">✕</button><div class="pview__stage"><img class="pview__img" alt="${esc(p.title)}"></div>
+        ${imgs.length > 1 ? `<button class="pview__nav pview__nav--prev" aria-label="${"Previous photo"}">‹</button><button class="pview__nav pview__nav--next" aria-label="${"Next photo"}">›</button>` : ""}
+        <p class="pview__count mono"></p><p class="pview__hint hand">${"Tap to zoom"}</p>`;
+      document.body.appendChild(d);
+      const im = $(".pview__img", d), stage = $(".pview__stage", d);
+      const apply = () => { im.style.transform = `translate(${ox}px, ${oy}px) scale(${zoom})`; d.classList.toggle("is-zoomed", zoom > 1); };
+      const show = (i) => { at = (i + imgs.length) % imgs.length; zoom = 1; ox = oy = 0; apply(); im.src = lh(imgs[at], 1600); $(".pview__count", d).textContent = imgs.length > 1 ? `${at + 1} / ${imgs.length}` : ""; };
+      show(at);
+      $(".pview__x", d).addEventListener("click", () => d.close());
+      $(".pview__nav--prev", d)?.addEventListener("click", () => show(at - 1));
+      $(".pview__nav--next", d)?.addEventListener("click", () => show(at + 1));
+      d.addEventListener("close", () => { d.remove(); goImg(at); });
+      d.addEventListener("keydown", (e) => { if (e.key === "ArrowLeft") show(at - 1); if (e.key === "ArrowRight") show(at + 1); });
+      // pointers: one finger drags (or swipes when not zoomed), two fingers pinch, a tap toggles zoom
+      const pts = new Map(); let pinch0 = 0, zoom0 = 1, down = null, moved = false;
+      stage.addEventListener("pointerdown", (e) => { stage.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); down = { x: e.clientX, y: e.clientY, ox, oy }; moved = false;
+        if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y); zoom0 = zoom; } });
+      stage.addEventListener("pointermove", (e) => {
+        if (!pts.has(e.pointerId)) return;
+        pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (pts.size === 2) { const [a, b] = [...pts.values()]; zoom = Math.min(4, Math.max(1, zoom0 * Math.hypot(a.x - b.x, a.y - b.y) / (pinch0 || 1))); if (zoom === 1) { ox = oy = 0; } apply(); moved = true; return; }
+        const dx = e.clientX - down.x, dy = e.clientY - down.y;
+        if (Math.abs(dx) + Math.abs(dy) > 6) moved = true;
+        if (zoom > 1) { ox = down.ox + dx; oy = down.oy + dy; apply(); }
+      });
+      const up = (e) => {
+        if (!pts.has(e.pointerId)) return;
+        const single = pts.size === 1; pts.delete(e.pointerId);
+        if (!single || !down) return;
+        const dx = e.clientX - down.x;
+        if (!moved) { // tap: zoom in where tapped, or back out
+          if (zoom > 1) { zoom = 1; ox = oy = 0; } else { const r = stage.getBoundingClientRect(); zoom = 2.5; ox = (r.left + r.width / 2 - e.clientX) * 1.5; oy = (r.top + r.height / 2 - e.clientY) * 1.5; }
+          apply(); $(".pview__hint", d).hidden = true;
+        } else if (zoom === 1 && Math.abs(dx) > 50 && imgs.length > 1) show(at + (dx < 0 ? 1 : -1));
+      };
+      stage.addEventListener("pointerup", up); stage.addEventListener("pointercancel", up);
+      d.showModal();
     }
 
     // re-draw, keeping what the visitor already typed
@@ -605,6 +720,7 @@
       $("#pdpTotal").textContent = inr(total());
       if ($("#pdpBarTotal")) $("#pdpBarTotal").textContent = inr(total());
       $("#pdpQty").textContent = sel.qty;
+      paintBar();
     }
 
     function bind() {
@@ -631,6 +747,8 @@
       const main = $(".pdp__main", box);
       let x0 = null;
       main.addEventListener("touchstart", (e) => { x0 = e.touches[0].clientX; }, { passive: true });
+      $("#pdpZoom")?.addEventListener("click", () => viewer(img));
+      main.querySelector("img")?.addEventListener("click", () => viewer(img));
       main.addEventListener("touchend", (e) => { if (x0 == null || (p.images || []).length < 2) return; const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 40) goImg(img + (dx < 0 ? 1 : -1)); x0 = null; });
       $("#pdpShare").addEventListener("click", async () => {
         const url = location.href.split("#")[0];

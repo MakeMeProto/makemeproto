@@ -29,10 +29,35 @@
     let quote = null, couponMsg = null, pay = "full", busyPay = false, pending = null, asked = 0;
     // "idle" | "open" (Razorpay window open) | "verifying" (payment taken, confirming it): leaving is blocked unless idle
     let payState = "idle", rzInstance = null;
+    const ADDRS = "mmp-addresses";
     const me = read("mmp-me", {}) || {}, saved = read(ADDR, {}) || {};
     const f = { name: saved.name || me.name || "", phone: saved.phone || me.phone || "", email: saved.email || "", line1: saved.line1 || "", line2: saved.line2 || "", landmark: saved.landmark || "",
       city: saved.city || "", state: saved.state || "", pincode: saved.pincode || "", agree: false };
 
+    // saved addresses (people who ordered before this list existed have their last one)
+    const allAddrs = () => { const l = (read(ADDRS, []) || []).filter((a) => a && a.line1 && a.pincode); return l.length ? l : saved.line1 && saved.pincode ? [saved] : []; };
+    // one tap to use a saved address
+    function addrChips() {
+      const list = allAddrs();
+      if (!list.length) return "";
+      const same = (a) => a.line1 === f.line1 && a.pincode === f.pincode;
+      return `<div class="coaddr"><p class="coaddr__h">${"Your saved addresses"}</p><div class="coaddr__list">${list.map((a, i) => `<button type="button" class="coaddr__item${same(a) ? " is-on" : ""}" data-addr="${i}" aria-pressed="${same(a)}">
+          <b>${esc(a.name || "")}</b><span>${esc([a.line1, a.line2].filter(Boolean).join(", "))}</span><small>${esc([a.city, a.pincode].filter(Boolean).join(" "))}</small></button>`).join("")}
+        <button type="button" class="coaddr__item coaddr__new" data-addr="new"><b>+ ${"New address"}</b><span>${"Type a different one"}</span></button></div></div>`;
+    }
+    box.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-addr]");
+      if (!b) return;
+      grab();
+      const list = allAddrs();
+      const a = b.dataset.addr === "new" ? { line1: "", line2: "", landmark: "", city: "", state: f.state, pincode: "" } : list[+b.dataset.addr];
+      if (!a) return;
+      ["name", "phone", "email", "line1", "line2", "landmark", "city", "state", "pincode"].forEach((k) => {
+        if (!(k in a)) return; f[k] = a[k] || ""; const el = $(`[data-f="${k}"]`, box); if (el) el.value = f[k];
+      });
+      $$("[data-addr]", box).forEach((x) => { const on = x === b && b.dataset.addr !== "new"; x.classList.toggle("is-on", on); x.setAttribute("aria-pressed", on); });
+      pending = null; if (b.dataset.addr === "new") $("#coPin", box)?.focus(); else ask();
+    });
     function grab() {
       $$("[data-f]", box).forEach((el) => { f[el.dataset.f] = el.type === "checkbox" ? el.checked : el.value; });
       const r = $('input[name="pay"]:checked', box); if (r) pay = r.value;
@@ -85,6 +110,7 @@
             </section>
             <section class="cocard">
               <h2 class="cocard__h"><span class="cocard__n hand" aria-hidden="true">2</span>Delivery address<span class="cocard__hint hand" aria-hidden="true">${T("kahan bhejna hai? 📦", "where is it headed? 📦")}</span></h2>
+              ${addrChips()}
               <div class="field-row">
                 <label class="field"><span>Pincode <em id="pinNote"></em></span><input type="text" data-f="pincode" id="coPin" autocomplete="postal-code" inputmode="numeric" maxlength="6" pattern="[1-9][0-9]{5}" required value="${esc(f.pincode)}" placeholder="380058"></label>
                 <label class="field"><span>City</span><input type="text" data-f="city" id="coCity" autocomplete="address-level2" maxlength="60" required value="${esc(f.city)}"></label>
@@ -198,6 +224,9 @@
       const customer = { name: f.name.trim(), phone: f.phone.trim(), email: f.email.trim() };
       const address = { line1: f.line1.trim(), line2: f.line2.trim(), landmark: f.landmark.trim(), city: f.city.trim(), state: f.state, pincode: f.pincode };
       keep(ADDR, { ...customer, ...address }); keep("mmp-me", { name: customer.name, phone: customer.phone });
+      // saved addresses: up to 5, newest first, kept only in this browser
+      const k = (a) => (a.line1 + "|" + a.pincode).toLowerCase().replace(/\s+/g, " ");
+      keep(ADDRS, [{ ...customer, ...address }, ...(read(ADDRS, []) || []).filter((a) => a && k(a) !== k(address))].slice(0, 5));
       // the same order can be retried after closing the payment window, as long as nothing changed
       const sig = JSON.stringify([api.lines(), api.coupon(), customer, address, pay, api.gift()]);
       setBusy(true, "Opening payment…");

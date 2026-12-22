@@ -12,7 +12,8 @@ SHA="$(git -C "$SITE" rev-parse --short HEAD)"
 OUT="$PREVIEW/$SLUG"
 
 rm -rf "$OUT" && mkdir -p "$OUT"
-cp -r "$SITE"/*.html "$SITE/css" "$SITE/js" "$SITE/assets" "$OUT/"     # no CNAME: a preview can never take the domain
+cp -r "$SITE"/*.html "$SITE/css" "$SITE/js" "$SITE/assets" "$OUT/"
+for f in sw.js manifest.webmanifest; do [ -f "$SITE/$f" ] && cp "$SITE/$f" "$OUT/"; done     # no CNAME: a preview can never take the domain
 
 # every page: hidden from Google + a TEST SITE banner
 for f in "$OUT"/*.html; do

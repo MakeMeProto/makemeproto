@@ -2727,6 +2727,9 @@ function initBirth() {
   try { seen = localStorage.getItem("mmp-born") === "1"; } catch (e) {}
   const force = /[?&]intro\b/.test(location.search);
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // only on the home page: shop, product and other pages open straight away (and count as seen)
+  const home = !document.body.dataset.page || document.body.dataset.page === "index";
+  if (!home && !force) { try { localStorage.setItem("mmp-born", "1"); } catch (e) {} return false; }
   if ((seen && !force) || (reduce && !force) || !Element.prototype.animate) return false;
   const remember = () => { try { localStorage.setItem("mmp-born", "1"); } catch (e) {} };
 
@@ -2842,6 +2845,7 @@ function initBirth() {
     window.dispatchEvent(new Event("mmp:born"));
   }
   $o(".born__skip").addEventListener("click", () => finish(true));
+  setTimeout(() => finish(true), 5000);   // never longer than 5 seconds
   ov.addEventListener("click", (e) => { if (e.target === ov) finish(true); });
   addEventListener("keydown", function k(e) { if (e.key === "Escape") { removeEventListener("keydown", k); finish(true); } });
 
@@ -3128,4 +3132,30 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   const start = () => { scan(document.body); obs.observe(document.body, { childList: true, subtree: true, characterData: true }); };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
+})();
+
+/* install as an app: works offline, and a small "add to home screen" card once the visitor has come back */
+(() => {
+  if (!("serviceWorker" in navigator) || location.protocol === "file:") return;
+  addEventListener("load", () => { navigator.serviceWorker.register("sw.js").catch(() => {}); });
+  const KEY = "mmp-install", store = (k, v) => { try { v === undefined ? (v = localStorage.getItem(k)) : localStorage.setItem(k, v); return v; } catch (e) { return null; } };
+  const visits = +(store("mmp-visits") || 0) + 1; store("mmp-visits", String(visits));
+  const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  if (standalone || store(KEY) || visits < 2) return;
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) && !/crios|fxios/i.test(navigator.userAgent);
+  let ev = null;
+  const show = () => {
+    if (document.querySelector(".appcard")) return;
+    const d = document.createElement("div"); d.className = "appcard"; d.setAttribute("role", "dialog"); d.setAttribute("aria-label", "Add to home screen");
+    d.innerHTML = `<img src="assets/app/icon-192.png" alt="" width="44" height="44"><div class="appcard__t"><b>Get the MakeMeProto app</b><span>${ios ? "Tap <b>Share</b> then <b>Add to Home Screen</b>." : "One tap to shop and track orders. Works offline."}</span></div>
+      ${ios ? "" : `<button type="button" class="btn btn--accent appcard__go">Install</button>`}<button type="button" class="appcard__x" aria-label="Not now">✕</button>`;
+    d.addEventListener("click", async (e) => {
+      if (e.target.closest(".appcard__go") && ev) { ev.prompt(); const r = await ev.userChoice.catch(() => null); ev = null; store(KEY, r && r.outcome === "accepted" ? "yes" : "no"); d.remove(); }
+      if (e.target.closest(".appcard__x")) { store(KEY, "no"); d.remove(); }
+    });
+    document.body.appendChild(d);
+  };
+  addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); ev = e; setTimeout(show, 6000); });
+  addEventListener("appinstalled", () => { store(KEY, "yes"); document.querySelector(".appcard")?.remove(); });
+  if (ios) setTimeout(show, 8000);
 })();
