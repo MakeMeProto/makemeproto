@@ -74,29 +74,13 @@
   };
   window.mmpCart = api;
 
-  /* one playful empty state for cart, drawer, checkout and wishlist: taped card, drawn icon, squiggle title, a handwritten nudge,
-     two distinct buttons and (when the shop list is known) three crowd favourites to start from */
+  /* one playful empty state for the cart page, checkout and wishlist: taped card, drawn icon, handwritten squiggle title,
+     a handwritten nudge and two distinct buttons (the shop's own "Crowd favourites" cards show below it on cart and wishlist) */
   const EMPTY_ICONS = {
     bag: '<path d="M5 8h14l-1.2 11.1a2 2 0 0 1-2 1.9H8.2a2 2 0 0 1-2-1.9L5 8Z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/>',
     heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z"/>',
   };
-  const picksHtml = (skip) => {
-    let list = [];
-    try { const c = read(SHOP, null); list = (c && c.d && c.d.products) || window.MMP_SHOP_SAMPLE && window.MMP_SHOP_SAMPLE.products || []; } catch (e) { list = []; }
-    list = list.filter((p) => p && p.id && !(skip || []).includes(p.id) && ((p.thumbs || p.images || [])[0])).sort((a, b) => (b.orders || 0) - (a.orders || 0)).slice(0, 3);
-    if (list.length < 2) return "";
-    const rs = (n) => "₹" + Math.round(n).toLocaleString("en-IN");
-    return `<div class="mempty__picks"><p class="mempty__pickh hand">${"crowd favourites, start here"} <svg viewBox="0 0 40 24" aria-hidden="true"><path d="M2 6c10 0 20 2 30 12m0 0-1-8m1 8-8-1"/></svg></p>
-      <div class="mempty__pickrow">${list.map((p) => `<a class="mempty__pick" href="${productUrl(p)}"><img src="${esc((p.thumbs || p.images)[0])}" alt="" loading="lazy" decoding="async"><b>${esc(p.title)}</b><span>${rs(p.price || 0)}</span></a>`).join("")}</div></div>`;
-  };
-  // a first-time visitor has no shop list saved yet: fetch it once and add the favourites when it arrives
-  const fillPicks = () => {
-    const box = document.querySelector(".mempty:not(.mempty--small)");
-    if (!box || box.querySelector(".mempty__picks")) return;
-    products().then(() => { const b = document.querySelector(".mempty:not(.mempty--small)"); if (b && !b.querySelector(".mempty__picks")) b.insertAdjacentHTML("beforeend", picksHtml()); });
-  };
   api.empty = ({ icon = "bag", title, word = "empty", text = "", small = false, tilt = "", wish = true }) => {
-    if (!small) setTimeout(fillPicks, 0);
     const w = api.wish().length;
     const second = icon === "heart"
       ? `<a href="shop.html?gift=1" class="btn btn--ghost">${"Try the gift finder"}</a>`
@@ -110,7 +94,6 @@
       <h2 class="mempty__title">${head}</h2>${text ? `<p class="mempty__text">${text}</p>` : ""}
       ${tilt ? `<p class="mempty__note hand">${tilt}</p>` : ""}
       <div class="mempty__btns"><a href="shop.html" class="btn btn--accent">${"Browse the shop"}</a>${small ? "" : second}</div>
-      ${small ? "" : picksHtml()}
     </div>`;
   };
 
@@ -267,7 +250,7 @@
         <p class="csum__row csum__row--muted"><span>${"Shipping"}</span><span>${shipNote()}</span></p>
         <a href="${CONFIG.checkout ? "checkout.html" : "cart.html"}" class="btn btn--accent btn--block">${CONFIG.checkout ? "Checkout" : "View cart & order"} →</a>
         ${CONFIG.checkout ? `<a href="cart.html" class="btn btn--ghost btn--block">${"View cart"}</a>` : `<button type="button" class="btn btn--ghost btn--block" data-close>${"Keep shopping"}</button>`}
-      </div>` : api.empty({ title: "Your cart is empty", text: "Tap \"Add to cart\" on any design and it shows up here.", small: true })}
+      </div>` : `<div class="cempty cempty--small"><p class="cempty__emoji" aria-hidden="true">🛒</p><p class="cempty__title hand">${"Your cart is empty"}</p><a href="shop.html" class="btn btn--accent">🛍️ ${"Browse the shop"}</a></div>`}
     </div>`;
   }
   function openDrawer() {

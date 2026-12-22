@@ -8,7 +8,7 @@
 (() => {
   const KEY = "mmp-shop";
   const PAGE = document.body.dataset.page;
-  if (PAGE !== "shop" && PAGE !== "product" && PAGE !== "wishlist") return;
+  if (PAGE !== "shop" && PAGE !== "product" && PAGE !== "wishlist" && PAGE !== "cart") return;
 
   const CAT_ICON = { "Home decor": "🏠", Lamps: "💡", Gifts: "🎁", "Desk & office": "🖊️", Keychains: "🔑", Planters: "🪴", "Toys & games": "🧩", "Tools & parts": "🔧" };
   const icon = (cat) => CAT_ICON[cat] || "✨";
@@ -1072,12 +1072,14 @@
       grid.setAttribute("aria-busy", "false");
       if (!products && ids.length) { grid.innerHTML = skeletons(Math.min(ids.length, 4)); return; }
       if (!list.length) {
+        if (!shared.length) favourites();
         grid.innerHTML = window.mmpCart ? mmpCart.empty({ icon: "heart", title: ids.length && final ? "Your saved designs are no longer in the shop" : "Your wishlist is empty",
           text: "Tap the heart on any design to save it here for later.", tilt: "saved here, just for you 💛" })
           : `<div class="pgrid__empty"><h3>${"Your wishlist is empty"}</h3><a href="shop.html" class="btn btn--accent">${"Browse the shop"}</a></div>`;
         return;
       }
       grid.innerHTML = list.map(card).join("");
+      if ($("#related")) $("#related").hidden = true;
     }
     addEventListener("mmp:cart", () => render(true));
     addEventListener("mmp:lang", () => render(true));
@@ -1108,5 +1110,18 @@
     });
   }
 
-  document.addEventListener("DOMContentLoaded", () => (PAGE === "shop" ? initListing() : PAGE === "wishlist" ? initWishlist() : initProduct()));
+  // cart and wishlist: when they're empty, the shop's own cards ("Crowd favourites") show below, the same as on a product page
+  function favourites(skip) {
+    const sec = $("#related"), grid = $("#relatedGrid");
+    if (!sec || !grid) return;
+    const list = (products || []).filter((p) => !(skip || []).includes(p.id)).slice().sort((a, b) => (b.orders || 0) - (a.orders || 0)).slice(0, 4);
+    sec.hidden = !list.length;
+    if (list.length) { eager = 4; grid.innerHTML = list.map(card).join(""); }
+  }
+  function initCart() {
+    const sync = () => { const empty = !(window.mmpCart && mmpCart.items().filter((x) => !x.gone).length); if (empty) favourites(); else if ($("#related")) $("#related").hidden = true; };
+    addEventListener("mmp:cart", sync);
+    load(() => sync());
+  }
+  document.addEventListener("DOMContentLoaded", () => (PAGE === "shop" ? initListing() : PAGE === "wishlist" ? initWishlist() : PAGE === "cart" ? initCart() : initProduct()));
 })();
