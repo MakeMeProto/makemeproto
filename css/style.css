@@ -3970,3 +3970,4 @@ body[data-page="track"] .navicon--track { color: var(--accent-ink); }
 }
 .ssug { border: 1.5px solid var(--line); box-shadow: 0 18px 40px -18px rgba(20,20,20,.35); padding: 8px; }
 .ssug__item { padding: 10px; gap: 14px; }
+.dealslot--shop { margin: 22px 0 22px; }
