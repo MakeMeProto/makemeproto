@@ -80,15 +80,16 @@
     bag: '<path d="M5 8h14l-1.2 11.1a2 2 0 0 1-2 1.9H8.2a2 2 0 0 1-2-1.9L5 8Z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/>',
     heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z"/>',
   };
-  api.empty = ({ icon = "bag", title, text = "", wish = true }) => {
+  api.empty = ({ icon = "bag", title, word = "empty", text = "", wish = true, compact = false }) => {
     const w = api.wish().length;
     const second = icon === "heart"
       ? `<a href="shop.html?gift=1" class="btn btn--ghost">🎁 ${"Try the gift finder"}</a>`
       : wish && w ? `<a href="wishlist.html" class="btn btn--ghost">💛 ${"See your wishlist"} (${w})</a>`
       : `<a href="pricing.html#quote" class="btn btn--ghost">✏️ ${"Get a custom print"}</a>`;
-    // the same card as the cart side sheet: dashed paper card, big emoji, handwritten title, two buttons
-    return `<div class="cempty cempty--page"><p class="cempty__emoji" aria-hidden="true">${icon === "heart" ? "💛" : "🛒"}</p>
-      <h2 class="cempty__title hand">${esc(title)}</h2>${text ? `<p>${text}</p>` : ""}
+    const t = String(title), i = t.lastIndexOf(word), head = i >= 0 ? `${esc(t.slice(0, i))}<span>${esc(word)}</span>${esc(t.slice(i + word.length))}` : esc(t);
+    // the same card in the cart side sheet, on the cart page, at checkout and on the wishlist
+    return `<div class="cempty ${compact ? "cempty--small" : "cempty--page"}"><span class="cempty__badge" aria-hidden="true"><span class="cempty__emoji">${icon === "heart" ? "💛" : "🛒"}</span></span>
+      <${compact ? "p" : "h2"} class="cempty__title hand">${head}</${compact ? "p" : "h2"}>${text ? `<p class="cempty__text">${text}</p>` : ""}
       <div class="cempty__actions"><a href="shop.html" class="btn btn--accent">🛍️ ${"Browse the shop"}</a>${second}</div></div>`;
   };
 
@@ -245,7 +246,7 @@
         <p class="csum__row csum__row--muted"><span>${"Shipping"}</span><span>${shipNote()}</span></p>
         <a href="${CONFIG.checkout ? "checkout.html" : "cart.html"}" class="btn btn--accent btn--block">${CONFIG.checkout ? "Checkout" : "View cart & order"} →</a>
         ${CONFIG.checkout ? `<a href="cart.html" class="btn btn--ghost btn--block">${"View cart"}</a>` : `<button type="button" class="btn btn--ghost btn--block" data-close>${"Keep shopping"}</button>`}
-      </div>` : `<div class="cempty cempty--small"><p class="cempty__emoji" aria-hidden="true">🛒</p><p class="cempty__title hand">${"Your cart is empty"}</p><a href="shop.html" class="btn btn--accent">🛍️ ${"Browse the shop"}</a></div>`}
+      </div>` : api.empty({ title: "Your cart is empty", text: "Tap \"Add to cart\" on any design and it shows up here.", compact: true })}
     </div>`;
   }
   function openDrawer() {
@@ -382,7 +383,7 @@
       if ($("#cpName")) { name = $("#cpName").value; phone = $("#cpPhone").value; }
       box.setAttribute("aria-busy", "false");
       if (!items.length) {
-        box.innerHTML = api.empty({ title: "Your cart is empty", text: "Found something you like in the Shop? Tap \"Add to cart\" and it shows up here.", tilt: "printed fresh, just for you ✌️" }) + laterHtml();
+        box.innerHTML = api.empty({ title: "Your cart is empty", text: "Tap \"Add to cart\" on any design and it shows up here." }) + laterHtml();
         return;
       }
       const online = !!(quote && quote.online);

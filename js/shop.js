@@ -71,32 +71,81 @@
   // product cards: Add to cart + Buy now right on the card. Products that need a choice first (a name, a photo, a head size) open their page.
   const CARD_P = new Map();
   const needsChoice = (p) => !!(p.photoUpload || p.personalise || /\b(mask|helmet|cowl|headgear|crown)\b/i.test([p.title, p.category, ...(p.tags || [])].join(" ")));
-  const cardBtns = (p) => `<span class="pcard__btns"><button type="button" class="pcard__add" data-quick="add" data-id="${esc(p.id)}" aria-label="${"Add"} ${esc(p.title)} ${"to cart"}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 8h14l-1.2 11.1a2 2 0 0 1-2 1.9H8.2a2 2 0 0 1-2-1.9L5 8Z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/><path d="M12 12.5v4M10 14.5h4" stroke-linecap="round"/></svg></button><button type="button" class="pcard__buy" data-quick="buy" data-id="${esc(p.id)}">${needsChoice(p) ? "Customise" : "Buy now"}</button></span>`;
+  const CART_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 8h14l-1.2 11.1a2 2 0 0 1-2 1.9H8.2a2 2 0 0 1-2-1.9L5 8Z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/></svg>`;
+  const BOLT_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12L13 2Z"/></svg>`;
+  const PEN_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/></svg>`;
+  // big black "Add to cart" (adds straight away, or opens the customise sheet when a name, photo or head size is needed)
+  // + a small orange button: Buy now, or Customise for made-to-order designs
+  const cardBtns = (p) => `<span class="pcard__btns"><button type="button" class="pcard__add" data-quick="add" data-id="${esc(p.id)}">${CART_SVG}<span>${"Add to cart"}</span></button>${needsChoice(p)
+    ? `<button type="button" class="pcard__buy" data-quick="custom" data-id="${esc(p.id)}" aria-label="${"Customise"} ${esc(p.title)}" title="${"Customise"}">${PEN_SVG}</button>`
+    : `<button type="button" class="pcard__buy" data-quick="buy" data-id="${esc(p.id)}" aria-label="${"Buy now"}: ${esc(p.title)}" title="${"Buy now"}">${BOLT_SVG}</button>`}</span>`;
   const card = (p) => { CARD_P.set(p.id, p); return `<div class="pcardw has-btns">${cardLink(p)}${heart(p, "wish--card")}${cardBtns(p)}</div>`; };
   // quick look: long-press a card and it grows into a small sheet (photo, price, colour, add to cart). A normal tap opens the page.
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  function quickView(p, card) {
-    let opt = (p.options || [])[0] || null, col = (p.colours || [])[0] || null, at = 0;
+  // the customise / quick-look sheet: photos, price, size, colour and, when the design needs it, the name, photo or head size.
+  // Opens from a card's "Add to cart" when a choice is needed, from the small pen button, or by long-pressing a card.
+  const isWearable = (x) => /\b(mask|helmet|cowl|headgear|crown)\b/i.test([x.title, x.category, ...(x.tags || [])].join(" "));
+  function quickView(p, card, how) {
+    let opt = (p.options || [])[0] || null, col = (p.colours || [])[0] || null, at = 0, qty = 1, txt = "", photo = null, head = "", headCm = "", err = "";
     const imgs = p.images && p.images.length ? p.images : p.thumbs || [];
+    const SIZES = (window.CONFIG && CONFIG.headSizes) || (typeof CONFIG !== "undefined" ? CONFIG.headSizes : []) || [];
+    const wear = isWearable(p) && SIZES.length;
     const d = document.createElement("dialog"); d.className = "qv" + (calm ? "" : " is-morph");
     const price = () => p.price + (opt && opt.add || 0);
     const short = (p.description || "").replace(/\s+/g, " ").trim();
+    const custom = !!(p.personalise || p.photoUpload || wear);
     const draw = () => {
       d.innerHTML = `<div class="qv__box">
         <span class="qv__grab" aria-hidden="true"></span>
         <div class="qv__pics">${imgs.map((u, i) => `<img src="${esc(window.mmpLh ? mmpLh(u, 700) : u)}" alt="${i ? "" : esc(p.title)}" loading="${i ? "lazy" : "eager"}" decoding="async">`).join("") || `<span class="pmedia pmedia--none"><span class="pmedia__emoji">${icon(p.category)}</span></span>`}</div>
         ${imgs.length > 1 ? `<span class="qv__dots" aria-hidden="true">${imgs.map((_, i) => `<i class="${i === at ? "is-on" : ""}"></i>`).join("")}</span>` : ""}
         <div class="qv__body">
-          <div class="qv__head"><div><h2 class="qv__title">${esc(p.title)}</h2>${short ? `<p class="qv__short">${esc(short)}</p>` : ""}</div>
-            <p class="qv__price"><b>${inr(price())}</b>${p.was > p.price ? `<s>${inr(p.was + (opt && opt.add || 0))}</s>` : ""}</p></div>
-          ${!needsChoice(p) && (p.options || []).length > 1 ? `<div class="qv__opts" role="group" aria-label="${"Size"}">${p.options.map((o, i) => `<button type="button" class="ochip${o === opt ? " is-on" : ""}" data-qopt="${i}" aria-pressed="${o === opt}">${esc(o.name)}</button>`).join("")}</div>` : ""}
-          ${!needsChoice(p) && (p.colours || []).length > 1 ? `<div class="qv__cols" role="group" aria-label="${"Colour"}">${p.colours.map((c, i) => `<button type="button" class="oswatch${c === col ? " is-on" : ""}" data-qcol="${i}" aria-pressed="${c === col}" title="${esc(c.name)}"><i class="cdot" style="--c:${esc(c.hex || "#8E8E8E")}"></i><span class="sr-only">${esc(c.name)}</span></button>`).join("")}<span class="qv__colname">${esc(col ? col.name : "")}</span></div>` : ""}
-          <div class="qv__cta">${needsChoice(p) ? `<a class="btn btn--accent" href="${productUrl(p)}">${"Choose & buy"} →</a>` : `<button type="button" class="btn btn--ink" data-qgo="add">${"Add to cart"}</button><button type="button" class="btn btn--accent" data-qgo="buy">${"Buy now"}</button>`}</div>
+          <div class="qv__head"><div>${custom ? `<p class="qv__kicker hand">${"make it yours"} ✏️</p>` : ""}<h2 class="qv__title">${esc(p.title)}</h2>${short && !custom ? `<p class="qv__short">${esc(short)}</p>` : ""}</div>
+            <p class="qv__price"><b>${inr(price() * qty)}</b>${p.was > p.price ? `<s>${inr((p.was + (opt && opt.add || 0)) * qty)}</s>` : ""}</p></div>
+          ${(p.options || []).length > 1 ? `<div class="qv__field"><p class="qv__lab">${"Size"}</p><div class="qv__opts" role="group" aria-label="${"Size"}">${p.options.map((o, i) => `<button type="button" class="ochip${o === opt ? " is-on" : ""}" data-qopt="${i}" aria-pressed="${o === opt}">${esc(o.name)}${o.add ? ` <small>+${inr(o.add)}</small>` : ""}</button>`).join("")}</div></div>` : ""}
+          ${(p.colours || []).length > 1 ? `<div class="qv__field"><p class="qv__lab">${"Colour"}: <b>${esc(col ? col.name : "")}</b></p><div class="qv__cols" role="group" aria-label="${"Colour"}">${p.colours.map((c, i) => `<button type="button" class="oswatch${c === col ? " is-on" : ""}" data-qcol="${i}" aria-pressed="${c === col}" title="${esc(c.name)}"><i class="cdot" style="--c:${esc(c.hex || "#8E8E8E")}"></i><span class="sr-only">${esc(c.name)}</span></button>`).join("")}</div></div>` : ""}
+          ${p.personalise ? `<label class="field qv__field"><span class="qv__lab">${esc(p.personalise)}</span><input type="text" data-qtext maxlength="40" value="${esc(txt)}" placeholder="${"e.g. Aarav"}" autocomplete="off"></label>` : ""}
+          ${p.photoUpload ? `<div class="qv__field"><p class="qv__lab">${"Your photo"}</p>
+            <label class="qv__photo${photo && photo.id ? " is-done" : ""}">${photo && photo.thumb ? `<img src="${photo.thumb}" alt="">` : `<span class="qv__photoicon" aria-hidden="true">📷</span>`}
+              <span>${photo && photo.busy ? "Uploading…" : photo && photo.id ? `${"Added"} ✓ <small>${esc(photo.name || "")}</small>` : `${"Choose a photo"}<small>${"JPG or PNG · we check it before printing"}</small>`}</span>
+              <input type="file" accept="image/*" data-qphoto hidden></label></div>` : ""}
+          ${wear ? `<div class="qv__field"><p class="qv__lab">${"Head size"}</p><div class="qv__opts" role="radiogroup" aria-label="${"Head size"}">${SIZES.map((h) => `<button type="button" class="ochip${head === h.k ? " is-on" : ""}" data-qhead="${esc(h.k)}" role="radio" aria-checked="${head === h.k}">${esc(h.k)} <small>${esc(h.cm)}</small></button>`).join("")}<button type="button" class="ochip${head === "custom" ? " is-on" : ""}" data-qhead="custom" role="radio" aria-checked="${head === "custom"}">${"Custom cm"}</button></div>
+            ${head === "custom" ? `<label class="field"><span class="sr-only">${"Head circumference (cm)"}</span><input type="number" data-qcm inputmode="decimal" min="40" max="75" step="0.5" value="${esc(headCm)}" placeholder="${"Head size in cm, e.g. 57"}"></label>` : ""}</div>` : ""}
+          <div class="qv__row"><p class="qv__lab">${"Quantity"}</p><span class="qty"><button type="button" data-qqty="-1" aria-label="${"Less"}">−</button><output>${qty}</output><button type="button" data-qqty="1" aria-label="${"More"}">+</button></span></div>
+          ${err ? `<p class="qv__err" role="alert">${esc(err)}</p>` : ""}
+          <div class="qv__cta"><button type="button" class="btn btn--ink" data-qgo="add">${"Add to cart"}</button><button type="button" class="btn btn--accent" data-qgo="buy">${"Buy now"}</button></div>
           <a class="qv__more" href="${productUrl(p)}">${"See full details"} →</a>
         </div></div>`;
       const pics = $(".qv__pics", d);
       if (pics) { pics.scrollLeft = at * pics.clientWidth; pics.addEventListener("scroll", () => { const i = Math.round(pics.scrollLeft / pics.clientWidth); if (i !== at) { at = i; d.querySelectorAll(".qv__dots i").forEach((x, k) => x.classList.toggle("is-on", k === at)); } }, { passive: true }); }
     };
+    async function upload(file) {
+      if (!file) return;
+      if (!/^image\//.test(file.type) && !/\.(heic|heif)$/i.test(file.name)) { err = "Please choose a photo."; draw(); return; }
+      photo = { busy: true, name: file.name }; err = ""; draw();
+      try {
+        let blob = file, name = file.name, thumb = "";
+        try {
+          const bmp = await createImageBitmap(file), k = Math.min(1, 2400 / Math.max(bmp.width, bmp.height));
+          const c = document.createElement("canvas"); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k); c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+          blob = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.9)); name = name.replace(/\.[^.]+$/, "") + ".jpg";
+          const t = document.createElement("canvas"), tk = 160 / Math.max(c.width, c.height); t.width = Math.round(c.width * tk); t.height = Math.round(c.height * tk);
+          t.getContext("2d").drawImage(c, 0, 0, t.width, t.height); thumb = t.toDataURL("image/jpeg", 0.75);
+        } catch (e) { /* the browser can't read it: send the original */ }
+        if (blob.size > 12 * 1048576) throw new Error("That photo is bigger than 12 MB. Please choose a smaller one.");
+        const res = SAMPLE ? { ok: true, id: "sample-photo-0000000000000000" } : await postEntry({ form: "photo", name, data: await toBase64(blob), product: p.id, website: "" });
+        if (!res || !res.ok) throw new Error((res && res.message) || "The photo didn't upload. Please try again.");
+        photo = { id: res.id, name: file.name, thumb };
+      } catch (e) { photo = null; err = e.message || "The photo didn't upload. Please try again."; }
+      draw();
+    }
+    const check = () => {
+      if (p.personalise && !txt.trim()) return `Please fill in "${p.personalise}".`;
+      if (p.photoUpload && !(photo && photo.id)) return photo && photo.busy ? "Your photo is still uploading. One moment…" : "Please add your photo.";
+      if (wear) { const cm = Number(headCm); if (!head || (head === "custom" && !(cm >= 40 && cm <= 75))) return head === "custom" ? "Please enter your head size in cm (40 to 75)." : "Please choose your head size."; }
+      return "";
+    };
+    const headLabel = () => head === "custom" ? (headCm ? `${headCm} cm` : "") : (() => { const h = SIZES.find((x) => x.k === head); return h ? `${h.k} (${h.cm})` : ""; })();
     // the card grows into the sheet, and shrinks back into it on close
     const from = () => {
       const c = card && card.getBoundingClientRect(), t = $(".qv__box", d).getBoundingClientRect();
@@ -117,24 +166,34 @@
     const shut = async () => { if (closing) return; closing = true; d.classList.add("is-closing"); await morph(false); d.close(); };
     draw();
     d.addEventListener("cancel", (e) => { e.preventDefault(); shut(); });
+    d.addEventListener("input", (e) => {
+      if (e.target.matches("[data-qtext]")) txt = e.target.value;
+      if (e.target.matches("[data-qcm]")) headCm = e.target.value;
+    });
+    d.addEventListener("change", (e) => { if (e.target.matches("[data-qphoto]")) upload(e.target.files && e.target.files[0]); });
     d.addEventListener("click", (e) => {
       if (e.target === d) { shut(); return; }
-      const o = e.target.closest("[data-qopt]"), c = e.target.closest("[data-qcol]"), go = e.target.closest("[data-qgo]");
+      const o = e.target.closest("[data-qopt]"), c = e.target.closest("[data-qcol]"), q = e.target.closest("[data-qqty]"), h = e.target.closest("[data-qhead]"), go = e.target.closest("[data-qgo]");
       if (o) { opt = p.options[+o.dataset.qopt]; draw(); }
       if (c) { col = p.colours[+c.dataset.qcol]; if (col && col.photo > 0 && imgs[col.photo - 1]) at = col.photo - 1; draw(); }
+      if (q) { qty = Math.min(99, Math.max(1, qty + +q.dataset.qqty)); draw(); }
+      if (h) { head = h.dataset.qhead; err = ""; draw(); if (head === "custom") $("[data-qcm]", d)?.focus(); }
       if (go && window.mmpCart) {
+        err = check();
+        if (err) { draw(); const el = $(".qv__err", d); el && el.scrollIntoView({ block: "center", behavior: "smooth" }); return; }
         mmpCart.add({ id: p.id, slug: p.slug || "", title: p.title, category: p.category, thumb: (p.thumbs || p.images || [])[0] || "", price: price(),
-          option: opt ? opt.name : "", material: (p.materials || []).length > 1 ? p.materials[0] : "", colour: col ? col.name : "", hex: col ? col.hex || "" : "", text: "", textLabel: "", size: "", note: "", photo: "", photoName: "", qty: 1 });
+          option: opt ? opt.name : "", material: (p.materials || []).length > 1 ? p.materials[0] : "", colour: col ? col.name : "", hex: col ? col.hex || "" : "",
+          text: txt.trim(), textLabel: p.personalise || "", size: wear ? headLabel() : "", note: "", photo: photo && photo.id || "", photoName: photo && photo.name || "", qty });
         if (go.dataset.qgo === "buy") { location.href = "checkout.html"; return; }
         d.close(); mmpCart.openDrawer();
       }
     });
     // swipe the sheet down to close it
     let y0 = null;
-    d.addEventListener("touchstart", (e) => { y0 = e.target.closest(".qv__pics") ? null : e.touches[0].clientY; }, { passive: true });
-    d.addEventListener("touchend", (e) => { if (y0 != null && e.changedTouches[0].clientY - y0 > 80 && d.scrollTop <= 0) shut(); y0 = null; }, { passive: true });
+    d.addEventListener("touchstart", (e) => { y0 = e.target.closest(".qv__pics, input, label") ? null : e.touches[0].clientY; }, { passive: true });
+    d.addEventListener("touchend", (e) => { if (y0 != null && e.changedTouches[0].clientY - y0 > 80 && $(".qv__box", d).scrollTop <= 0) shut(); y0 = null; }, { passive: true });
     d.addEventListener("close", () => { if (card) card.style.visibility = ""; d.remove(); });
-    document.body.appendChild(d); d.showModal(); morph(true).then(() => d.classList.remove("is-morph"));
+    document.body.appendChild(d); d.showModal(); morph(true).then(() => { d.classList.remove("is-morph"); if (custom) $("[data-qtext]", d)?.focus({ preventScroll: true }); });
   }
   // long-press: hold a card for about half a second (no menu, no text selection); moving or scrolling cancels it
   (() => {
@@ -170,7 +229,8 @@
     e.preventDefault();
     const p = CARD_P.get(b.dataset.id);
     if (!p) return;
-    if (needsChoice(p) || !window.mmpCart) { location.href = productUrl(p); return; }
+    if (!window.mmpCart) { location.href = productUrl(p); return; }
+    if (needsChoice(p) || b.dataset.quick === "custom") { quickView(p, b.closest(".pcardw")?.querySelector(".pcard"), { buy: false }); return; }
     const opt = (p.options || [])[0], col = (p.colours || [])[0];
     mmpCart.add({ id: p.id, slug: p.slug || "", title: p.title, category: p.category, thumb: (p.thumbs || p.images || [])[0] || "", price: p.price + (opt && opt.add || 0),
       option: opt ? opt.name : "", material: (p.materials || []).length > 1 ? p.materials[0] : "", colour: col ? col.name : "", hex: col ? col.hex || "" : "", text: "", textLabel: "", size: "", note: "", photo: "", photoName: "", qty: 1 });
@@ -1075,7 +1135,7 @@
       if (!list.length) {
         if (!shared.length) favourites();
         grid.innerHTML = window.mmpCart ? mmpCart.empty({ icon: "heart", title: ids.length && final ? "Your saved designs are no longer in the shop" : "Your wishlist is empty",
-          text: "Tap the heart on any design to save it here for later.", tilt: "saved here, just for you 💛" })
+          text: "Tap the ♡ on any design and it shows up here." })
           : `<div class="pgrid__empty"><h3>${"Your wishlist is empty"}</h3><a href="shop.html" class="btn btn--accent">${"Browse the shop"}</a></div>`;
         return;
       }

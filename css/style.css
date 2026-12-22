@@ -4457,3 +4457,51 @@ dialog button:focus:not(:focus-visible), [role="dialog"] button:focus:not(:focus
 .cempty--page p { max-width: 36ch; margin-left: auto; margin-right: auto; }
 .pgrid > .cempty { grid-column: 1 / -1; }
 .cempty--page + .clater { max-width: 620px; }
+
+/* ---- shop cards: big black "Add to cart", small orange round button (Buy now ⚡ or Customise ✎) ---- */
+.pcard__btns .pcard__add { flex: 1; width: auto; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 0 12px; border: 0;
+  background: var(--ink); color: var(--paper); font: 700 .9rem/1 var(--f-body); white-space: nowrap; }
+.pcard__btns .pcard__add span { overflow: hidden; text-overflow: ellipsis; }
+.pcard__btns .pcard__add svg { width: 18px; height: 18px; flex: none; }
+.pcard__btns .pcard__add:hover { background: #2b2b2b; color: var(--paper); }
+.pcard__btns .pcard__add.is-done { background: var(--mint); }
+.pcard__btns .pcard__buy { flex: none; width: 40px; padding: 0; display: grid; place-items: center; border-radius: 50%; background: var(--accent); color: #fff; }
+.pcard__btns .pcard__buy svg { width: 18px; height: 18px; }
+.pcard__btns .pcard__buy:hover { background: var(--accent-ink); }
+@media (max-width: 560px) { .pcard__btns .pcard__add { padding: 0 8px; font-size: .84rem; gap: 5px; } }
+@media (max-width: 430px) { .pcard__btns .pcard__add svg { display: none; } }
+
+/* ---- the customise sheet ---- */
+.qv__kicker { margin: 0 0 2px; font-size: 1.2rem; color: var(--accent-ink); transform: rotate(-2deg); transform-origin: left; }
+.qv__field { margin: 0; }
+.qv__field.field { gap: 8px; }
+.qv__lab { margin: 0 0 8px; font-weight: 700; font-size: .92rem; color: var(--ink); }
+.qv__lab b { font-weight: 500; color: var(--muted); }
+.qv__body .qv__opts { flex-wrap: wrap; }
+.qv__photo { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1.5px dashed var(--line); border-radius: 16px; background: var(--paper); cursor: pointer; transition: border-color .2s; }
+.qv__photo:hover { border-color: var(--ink); }
+.qv__photo.is-done { border-style: solid; border-color: #1FBF8F; background: color-mix(in srgb, #1FBF8F 8%, var(--white)); }
+.qv__photo img { width: 48px; height: 48px; border-radius: 10px; object-fit: cover; }
+.qv__photoicon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 12px; background: var(--white); font-size: 1.4rem; }
+.qv__photo > span:not(.qv__photoicon) { display: grid; gap: 2px; font-weight: 700; color: var(--ink); }
+.qv__photo small { font-weight: 500; color: var(--muted); font-size: .8rem; }
+.qv__err { margin: 0; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent-ink); font-weight: 600; font-size: .9rem; }
+.qv__row { display: flex; align-items: center; justify-content: space-between; }
+.qv__row .qv__lab { margin: 0; }
+
+/* ---- empty cart / wishlist / side sheet: one card, same everywhere ---- */
+.cempty { text-align: center; background: var(--white); border: 1.5px dashed var(--line); border-radius: 22px; }
+.cempty--page { width: 100%; max-width: 560px; margin: 32px auto 0; padding: 48px 28px 40px; }
+.cempty--small { margin: 22px 20px; padding: 34px 20px 26px; }
+.cempty__badge { position: relative; display: inline-grid; place-items: center; width: 96px; height: 96px; margin: 0 0 16px; border-radius: 50%; background: #fff1a8; border: 1.5px solid var(--ink); transform: rotate(-6deg); box-shadow: 4px 5px 0 rgba(20,20,20,.08); }
+.cempty__badge::after { content: "✦"; position: absolute; top: -8px; right: -10px; color: var(--accent); font-size: 1.3rem; transform: rotate(14deg); }
+.cempty__badge .cempty__emoji { margin: 0; font-size: 2.6rem; line-height: 1; }
+.cempty--small .cempty__badge { width: 80px; height: 80px; }
+.cempty--small .cempty__badge .cempty__emoji { font-size: 2.2rem; }
+.cempty .cempty__title { margin: 0 0 8px; font-family: var(--f-logo); font-weight: 700; font-size: clamp(1.9rem, 6vw, 2.3rem); line-height: 1.1; color: var(--ink); transform: rotate(-2deg); }
+.cempty .cempty__title span { color: var(--accent); }
+.cempty--small .cempty__title { font-size: 1.75rem; }
+.cempty .cempty__text { max-width: 32ch; margin: 0 auto; color: var(--muted); line-height: 1.5; }
+.cempty .cempty__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 22px; }
+.cempty--small .cempty__actions { flex-direction: column; align-items: stretch; }
+@media (max-width: 560px) { .cempty--page .cempty__actions { flex-direction: column; align-items: stretch; } }
