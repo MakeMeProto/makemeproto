@@ -79,15 +79,16 @@
       <div class="wrap">
         <div class="section__head">
           <h2 data-hi="Kitna lagega? &lt;span class=&quot;squiggle&quot;&gt;Abhi&lt;/span&gt; pata karo.">How much? Find out <span class="squiggle">now</span>.</h2>
-          <p class="section__sub">Upload an STL file or enter an approximate weight. You get an estimate in seconds, and <span class="hl">nothing is sent until you press Send</span>.</p>
+          <p class="section__sub">Upload an STL file or enter an approximate weight. You get an estimate in seconds. No STL? Upload a photo instead and we'll price it for you. <span class="hl">Nothing is sent until you press Send</span>.</p>
         </div>
 
         <div class="quote">
           <form class="quote__form" id="quoteForm" novalidate>
             <div class="drop" id="drop">
-              <input type="file" id="stlFile" accept=".stl" hidden>
+              <input type="file" id="stlFile" accept=".stl,image/jpeg,image/png,image/webp,image/heic,.heic" hidden>
               <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 32V10M15 19l9-9 9 9"/><path d="M8 30v8h32v-8"/></svg>
-              <p><b>Drop your STL file here</b><br><span>or <label for="stlFile" class="link">browse</label> · up to 500 MB</span></p>
+              <p><b>Drop your STL file or a photo here</b><br><span>or <label for="stlFile" class="link">browse</label> · STL up to 500 MB</span></p>
+              <p class="drop__alt">📷 No STL? <label for="stlFile" class="link">Upload a photo</label> of the part, sketch or idea</p>
               <p class="drop__file mono" id="fileInfo" hidden></p>
               <p class="drop__note hand" aria-hidden="true" data-hi="Bas drag karo, ho gaya! ✨">Just drag it in, done! ✨</p>
             </div>
