@@ -225,7 +225,8 @@
   function initProduct() {
     const box = $("#pdp"), params = new URLSearchParams(location.search), id = params.get("id") || "";
     $$('#navLinks a[href="shop.html"]').forEach((a) => a.setAttribute("aria-current", "page"));
-    let p = null, sel = {}, img = 0, shown = false, barIo = null;
+    let p = null, sel = {}, img = 0, shown = false, barIo = null, rating = null, descOpen = false;
+    addEventListener("mmp:rating", (e) => { if (p && e.detail.product === p.id) { rating = e.detail; rerender(); } });
 
     function choose() {
       sel = { option: (p.options || [])[0] || null, material: (p.materials || [])[0] || "", colour: (p.colours || [])[0] || null, qty: 1, text: "", head: "", headCm: "", note: "", photo: null };
@@ -235,6 +236,14 @@
     function showColour() {
       const n = sel.colour && sel.colour.photo, imgs = p.images || [];
       if (n && imgs[n - 1]) img = n - 1;
+    }
+    // …and the other way: a photo that belongs to a colour picks that colour
+    function goImg(i) {
+      const n = (p.images || []).length; if (!n) return;
+      img = (i + n) % n;
+      const c = (p.colours || []).find((x) => x.photo === img + 1);
+      if (c) sel.colour = c;
+      rerender();
     }
 
     // the specifications table: what the app filled in, then the basics every product has
@@ -356,6 +365,8 @@
         <div class="pdp__info">
           <p class="pcard__cat mono">${icon(p.category)} ${esc(p.category)}</p>
           <h1 class="pdp__title">${esc(p.title)}</h1>
+          ${rating ? `<a class="pdp__rating" href="#reviews"><span class="pdp__rate">${rating.average.toFixed(1)} ★</span><span>${rating.count} ${rating.count === 1 ? "review" : "reviews"}</span></a>` : ""}
+          ${p.description ? `<div class="pdp__lead${descOpen ? " is-open" : ""}"><p id="pdpDesc">${esc(p.description).replace(/\n/g, "<br>")}</p>${p.description.length > 220 ? `<button type="button" class="pdp__more-btn" id="pdpDescMore" aria-expanded="${descOpen}" aria-controls="pdpDesc">${descOpen ? "Show less" : "Read more"}</button>` : ""}</div>` : ""}
           <p class="pdp__price"><span id="pdpUnit">${inr(unit())}</span>${p.was > p.price ? `<s>${inr(p.was + (sel.option ? sel.option.add || 0 : 0))}</s><span class="pbadge pbadge--sale">−${pct}%</span>` : ""}</p>
           ${pct ? `<p class="pdp__deal hand">${"On sale right now! 🎉"}</p>` : ""}
           <ul class="pdp__facts">${[p.orders > 0 ? `<li>🔥 ${p.orders} ${p.orders === 1 ? "order so far" : "orders so far"}</li>` : "", `<li>🚚 ${ships(p)}</li>`, `<li>📍 ${"Printed fresh in"} ${esc(CONFIG.city)}</li>`].join("")}</ul>
@@ -406,7 +417,6 @@
           </form>
 
           <div class="pdp__more">
-            ${p.description ? `<section class="pdp__sec"><h2 class="pdp__h">${"Product description"}</h2><div class="pdp__desc">${esc(p.description).replace(/\n/g, "<br>")}</div></section>` : ""}
             <section class="pdp__sec"><h2 class="pdp__h">${"Specifications"}</h2>
               <table class="pspec"><tbody>${specRows().map(([k, v]) => `<tr><th scope="row">${esc(k)}</th><td>${esc(v)}</td></tr>`).join("")}</tbody></table>
             </section>
@@ -446,12 +456,13 @@
 
     function bind() {
       const f = $("#pdpForm");
-      box.querySelectorAll("[data-step]").forEach((b) => b.addEventListener("click", () => { img = (img + +b.dataset.step + p.images.length) % p.images.length; rerender(); }));
-      box.querySelectorAll("[data-img]").forEach((b) => b.addEventListener("click", () => { img = +b.dataset.img; rerender(); }));
+      box.querySelectorAll("[data-step]").forEach((b) => b.addEventListener("click", () => goImg(img + +b.dataset.step)));
+      box.querySelectorAll("[data-img]").forEach((b) => b.addEventListener("click", () => goImg(+b.dataset.img)));
       f.querySelectorAll("[data-opt]").forEach((b) => b.addEventListener("click", () => { sel.option = p.options[+b.dataset.opt]; rerender(); }));
       f.querySelectorAll("[data-mat]").forEach((b) => b.addEventListener("click", () => { sel.material = p.materials[+b.dataset.mat]; rerender(); }));
       f.querySelectorAll("[data-col]").forEach((b) => b.addEventListener("click", () => { sel.colour = p.colours[+b.dataset.col]; showColour(); rerender(); }));
       $("#pdpPhoto")?.addEventListener("change", (e) => uploadPhoto(e.target.files && e.target.files[0]));
+      $("#pdpDescMore")?.addEventListener("click", () => { descOpen = !descOpen; rerender(); });
       f.querySelectorAll("[data-qty]").forEach((b) => b.addEventListener("click", () => { sel.qty = Math.min(99, Math.max(1, sel.qty + +b.dataset.qty)); refreshTotals(); }));
       $("#pdpText")?.addEventListener("input", (e) => { sel.text = e.target.value; });
       f.querySelectorAll("[data-head]").forEach((b) => b.addEventListener("click", () => { sel.head = b.dataset.head; rerender(); if (sel.head === "custom") $("#pdpHeadCm")?.focus(); }));
@@ -462,7 +473,7 @@
       const main = $(".pdp__main", box);
       let x0 = null;
       main.addEventListener("touchstart", (e) => { x0 = e.touches[0].clientX; }, { passive: true });
-      main.addEventListener("touchend", (e) => { if (x0 == null || (p.images || []).length < 2) return; const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 40) { img = (img + (dx < 0 ? 1 : -1) + p.images.length) % p.images.length; rerender(); } x0 = null; });
+      main.addEventListener("touchend", (e) => { if (x0 == null || (p.images || []).length < 2) return; const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 40) goImg(img + (dx < 0 ? 1 : -1)); x0 = null; });
       $("#pdpShare").addEventListener("click", async () => {
         const url = location.href.split("#")[0];
         try { if (navigator.share) await navigator.share({ title: p.title, text: `${p.title} · MakeMeProto`, url }); else { await navigator.clipboard.writeText(url); toast({ icon: "🔗", title: "Link copied", timeout: 2500 }); } } catch (e) { /* cancelled */ }
@@ -564,6 +575,7 @@
         sel.option = (p.options || []).find((o) => sel.option && o.name === sel.option.name) || (p.options || [])[0] || null;
         sel.colour = (p.colours || []).find((c) => sel.colour && c.name === sel.colour.name) || (p.colours || [])[0] || null;
         if (!(p.materials || []).includes(sel.material)) sel.material = (p.materials || [])[0] || "";
+        showColour();   // fresh data may carry the colour's photo
       }
       img = Math.min(img, Math.max(0, (p.images || []).length - 1));
       shown = true; seo(); rerender(); related();

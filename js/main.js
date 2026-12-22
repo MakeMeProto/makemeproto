@@ -236,13 +236,14 @@ function initNav() {
   const nav = $(".nav");
   const toggle = $("#navToggle");
   const links = $("#navLinks");
-  const onScroll = () => nav.classList.toggle("is-scrolled", window.scrollY > 8);
+  const onScroll = () => { nav.classList.toggle("is-scrolled", window.scrollY > 8); nav.classList.toggle("is-compact", window.scrollY > 64); };
   window.addEventListener("scroll", onScroll, { passive: true });
   onScroll();
 
   toggle.addEventListener("click", () => {
     const open = links.classList.toggle("is-open");
     toggle.setAttribute("aria-expanded", String(open));
+    nav.classList.toggle("is-menu", open);
   });
   // mark the page you're on
   const here = (location.pathname.split("/").pop() || "index.html").toLowerCase();
@@ -254,6 +255,7 @@ function initNav() {
     a.addEventListener("click", () => {
       links.classList.remove("is-open");
       toggle.setAttribute("aria-expanded", "false");
+      nav.classList.remove("is-menu");
     })
   );
 }
@@ -1058,9 +1060,24 @@ function initQuote() {
     if (cheer && !cheer.classList.contains("show")) { cheer.classList.add("show"); }
   }
 
+  // a photo instead of an STL: it goes with the request below, and we price it by hand
+  async function loadPhoto(f) {
+    const err = await checkFile(f, "photo");
+    if (err) { showFileMsg(err, true); return; }
+    const op = $("#oPhoto");
+    if (op) { const dt = new DataTransfer(); dt.items.add(f); op.files = dt.files; op.dispatchEvent(new Event("change", { bubbles: true })); }
+    model = null; fileName = ""; stlFile = null; file.value = "";
+    drop.classList.add("has-file");
+    showFileMsg(`📷 ${f.name} added · ${T("Neeche naam aur number daal ke bhejo, hum photo dekh ke price batayenge.", "Add your name and number below and send. We'll check the photo and WhatsApp you a price.")}`);
+    calc();
+    $("#orderForm")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    setTimeout(() => $("#oName")?.focus({ preventScroll: true }), 600);
+  }
+
   async function loadFile(f) {
     if (!f) return;
-    if (!/\.stl$/i.test(f.name)) { showFileMsg("Please choose an .stl file", true); return; }
+    if (/^image\//.test(f.type) || /\.(jpe?g|png|webp|heic)$/i.test(f.name)) { loadPhoto(f); return; }
+    if (!/\.stl$/i.test(f.name)) { showFileMsg("Please choose an .stl file or a photo", true); return; }
     const mb = f.size / 1048576;
     if (mb > CONFIG.maxFileMb) { showFileMsg(`File is over ${CONFIG.maxFileMb} MB. Send it on WhatsApp instead.`, true); return; }
     showFileMsg(mb > 50 ? `Reading ${f.name} (${Math.round(mb)} MB)… ${T("Badi file hai, thoda time lagega ☕", "Big file, this may take a moment ☕")}` : "Reading " + f.name + "…");
@@ -1655,7 +1672,7 @@ function initReviews() {
       list.innerHTML = items.length
         ? items.map((x, i) => `<article class="rv__card" style="--n:${NOTES[i % NOTES.length]};--tilt:${TILTS[i % TILTS.length]}deg">
             <p class="rv__head"><span class="rv__stars" aria-label="${x.rating} out of 5">${stars(x.rating)}</span>${x.verified ? `<span class="rv__badge">✓ Verified buyer</span>` : ""}</p>
-            <p class="rv__text">${escHtml(x.text)}</p>
+            <p class="rv__text"><span class="rv__q rv__q--open" aria-hidden="true">“</span>${escHtml(x.text)}<span class="rv__q rv__q--close" aria-hidden="true">”</span></p>
             <p class="rv__by"><span class="hand">— ${escHtml(x.name)}</span><span class="mono">${escHtml(x.date)}</span></p>
             ${!product && x.product ? `<a class="rv__product" href="product.html?id=${encodeURIComponent(x.productId)}">${escHtml(x.product)} →</a>` : ""}
           </article>`).join("")
@@ -1664,6 +1681,41 @@ function initReviews() {
             <p class="rv__text">${product ? "Bought this? Tell others how it turned out. It takes a minute." : "Ordered from us? Tell others how it went. It takes a minute."}</p>
           </article>`;
       box.hidden = false;
+      slider(items.length);
+      // the product page shows the rating under the title, like the big shops
+      if (product && items.length) window.dispatchEvent(new CustomEvent("mmp:rating", { detail: { product, average: r.average, count: r.count } }));
+    }
+    // reviews swipe sideways like a carousel: arrows, dots, and snap to each note
+    function slider(n) {
+      let nav = $("[data-rv-nav]", box);
+      if (n < 2) { if (nav) nav.hidden = true; list.classList.remove("is-slider"); return; }
+      list.classList.add("is-slider");
+      if (!nav) {
+        nav = document.createElement("div"); nav.className = "rv__nav"; nav.setAttribute("data-rv-nav", "");
+        nav.innerHTML = `<button type="button" class="rv__arrow" data-rv-go="-1" aria-label="Previous reviews">‹</button><div class="rv__dots" data-rv-dots></div><button type="button" class="rv__arrow" data-rv-go="1" aria-label="More reviews">›</button>`;
+        list.after(nav);
+        $$("[data-rv-go]", nav).forEach((b) => b.addEventListener("click", () => {
+          const card = list.querySelector(".rv__card"), step = card ? card.getBoundingClientRect().width + 24 : list.clientWidth;
+          list.scrollBy({ left: step * Number(b.dataset.rvGo), behavior: "smooth" });
+        }));
+        list.addEventListener("scroll", () => requestAnimationFrame(paint), { passive: true });
+        addEventListener("resize", () => paint(), { passive: true });
+      }
+      nav.hidden = false;
+      const dots = $("[data-rv-dots]", nav);
+      dots.innerHTML = Array.from({ length: n }, (_, i) => `<button type="button" class="rv__dot" aria-label="Review ${i + 1}" data-rv-dot="${i}"></button>`).join("");
+      $$("[data-rv-dot]", dots).forEach((d) => d.addEventListener("click", () => {
+        const c = list.children[Number(d.dataset.rvDot)]; if (c) list.scrollTo({ left: c.offsetLeft - list.offsetLeft - 8, behavior: "smooth" });
+      }));
+      paint();
+      function paint() {
+        const cards = [...list.children], mid = list.scrollLeft + list.clientWidth / 2;
+        let on = 0, best = Infinity;
+        cards.forEach((c, i) => { const d = Math.abs(c.offsetLeft - list.offsetLeft + c.offsetWidth / 2 - mid); if (d < best) { best = d; on = i; } });
+        $$("[data-rv-dot]", dots).forEach((d, i) => d.classList.toggle("is-on", i === on));
+        const [prev, next] = $$("[data-rv-go]", nav);
+        prev.disabled = list.scrollLeft < 8; next.disabled = list.scrollLeft + list.clientWidth >= list.scrollWidth - 8;
+      }
     }
     if (formsOn()) {
       fetch(CONFIG.forms.endpoint, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ form: "reviews", product }) })
