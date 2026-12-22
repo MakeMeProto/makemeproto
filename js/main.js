@@ -1618,7 +1618,7 @@ function initTrack() {
     const stage = Math.max(0, Math.min(6, r.stage)), W = 1080, H = 1350;
     const c = document.createElement("canvas"); c.width = W; c.height = H;
     const g = c.getContext("2d");
-    try { await Promise.all(["700 150px Caveat", "800 60px 'Red Hat Display'", "500 34px 'Red Hat Mono'", "700 70px Caveat"].map((f) => document.fonts.load(f))); } catch (e) { /* fonts may be missing */ }
+    try { await Promise.all(["700 150px Caveat", "800 60px 'Red Hat Display'", "500 34px 'Google Sans'", "700 70px Caveat"].map((f) => document.fonts.load(f))); } catch (e) { /* fonts may be missing */ }
     g.fillStyle = "#141414"; g.fillRect(0, 0, W, H);
     g.fillStyle = "rgba(255,255,255,.07)"; for (let x = 18; x < W; x += 36) for (let y = 18; y < H; y += 36) { g.beginPath(); g.arc(x, y, 2.4, 0, 7); g.fill(); }
     const glow = g.createRadialGradient(W * .85, H * .2, 0, W * .85, H * .2, 600); glow.addColorStop(0, stage === 6 ? "rgba(31,191,143,.45)" : "rgba(255,90,31,.45)"); glow.addColorStop(1, "rgba(0,0,0,0)");
@@ -1651,7 +1651,7 @@ function initTrack() {
       g.fillStyle = on ? "#fff" : "#9a968c"; g.font = "700 56px Caveat, cursive"; g.textAlign = "center"; g.fillText(String(i + 1), x, y + 18);
       g.fillStyle = on ? "#e9e4d8" : "#77736a"; g.font = "700 26px 'Red Hat Display', sans-serif"; g.fillText(t, x, y + 90);
     });
-    g.fillStyle = "#FF5A1F"; g.font = "500 34px 'Red Hat Mono', monospace"; g.textAlign = "center"; g.fillText("makemeproto.com", W / 2, H - 60);
+    g.fillStyle = "#FF5A1F"; g.font = "500 34px 'Google Sans', monospace"; g.textAlign = "center"; g.fillText("makemeproto.com", W / 2, H - 60);
     const blob = await new Promise((res) => { try { c.toBlob(res, "image/png"); } catch (e) { res(null); } });
     if (!blob) { toast({ kind: "error", title: "Couldn't make the picture", text: "Please try again.", timeout: 4000 }); return; }
     const file = new File([blob], "my-makemeproto-order.png", { type: "image/png" });
@@ -1713,7 +1713,7 @@ function initTrack() {
         <p class="tx__h hand">${"How did it turn out?"}</p>
         <div class="tx__faces">${[1, 2, 3, 4, 5].map((n) => `<a href="${escHtml(reviewUrl(r, n))}" aria-label="${n} out of 5">${mmpFace(n)}</a>`).join("")}</div>
         <p class="tx__lovesub">${"Tap a face to leave a review. A photo makes our day!"} <a href="https://g.page/r/Cfby2bEkNkFhEAI/review" target="_blank" rel="noopener">${"Review us on Google"}</a></p>
-        ${sh && (sh.items || []).some((x) => x.id) ? `<div class="tx__again"><button type="button" class="btn btn--accent" data-reorder>${"Order this again"}</button>${sh.items[0].id ? `<a class="btn btn--ghost" href="product.html?id=${encodeURIComponent(sh.items[0].id)}&n=${encodeURIComponent(sh.items[0].slug || "")}">${"Get it in another colour"}</a>` : ""}</div>` : ""}
+        ${sh && (sh.items || []).some((x) => x.id) ? `<div class="tx__again"><button type="button" class="xbtn xbtn--accent" data-reorder>${"Order this again"}</button>${sh.items[0].id ? `<a class="xbtn xbtn--swatch" href="product.html?id=${encodeURIComponent(sh.items[0].id)}&n=${encodeURIComponent(sh.items[0].slug || "")}"><span class="xbtn__dots" aria-hidden="true"><i></i><i></i><i></i></span>${"Another colour"}</a>` : ""}</div>` : ""}
       </div>` : ""}
       ${!stopped && stage < 6 ? `<label class="tx__wa"><input type="checkbox" data-wa${r.waUpdates ? " checked" : ""}><span class="tx__switch" aria-hidden="true"></span><span><b>${"Send me updates on WhatsApp"}</b><small>${"We'll message you when it moves to the next step."}</small></span></label>` : ""}
       ${sh ? `<details class="tp__more">
@@ -1727,9 +1727,9 @@ function initTrack() {
       ${sh.address ? `<details class="tp__more"><summary><span>📍 ${"Delivering to"}</span><b class="tp__short">${escHtml(String(sh.address).split("\n")[0])}</b></summary><p class="tp__addr">${escHtml(sh.address).replace(/\n/g, "<br>")}</p></details>` : ""}` : ""}
       ${!sh && rows.length ? `<dl class="trackres__info">${rows.map(([k, v]) => `<div><dt class="mono">${escHtml(k)}</dt><dd>${escHtml(v)}</dd></div>`).join("")}</dl>` : ""}
       <div class="trackres__actions">
-        <a class="btn btn--ink" href="${waLink(waFormat("Order status 🔍", [["Reference", r.ref], ["Status shown", r.status]], "Hi! I have a question about my order."))}" target="_blank" rel="noopener">${"Ask on WhatsApp"}</a>
-        <button type="button" class="btn btn--ghost" data-share>${"Share my order story"}</button>
-        <button type="button" class="btn btn--ghost" data-another>${"Track another order"}</button>
+        <button type="button" class="xbtn xbtn--sticker" data-share><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 8 5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg><span>${"Share my order story"}</span></button>
+        <a class="xbtn xbtn--wa" href="${waLink(waFormat("Order status 🔍", [["Reference", r.ref], ["Status shown", r.status]], "Hi! I have a question about my order."))}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.3-.4.8-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.8 11.9 11.9 0 0 0 4.6 4c1.7.7 2.4.8 3.2.7.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3Z"/></svg><span>${"Ask us on WhatsApp"}</span></a>
+        <button type="button" class="xbtn xbtn--link" data-another>${"Track another order"} <span aria-hidden="true">→</span></button>
       </div>
     </div>`;
     if (stage === 6) confetti(out.querySelector(".tx"), r.ref);
@@ -1780,10 +1780,15 @@ function initTrack() {
     if (!myBox) return;
     const list = mine();
     myBox.hidden = !list.length;
-    myBox.innerHTML = list.length ? `<p class="myorders__h hand">${list.length === 1 ? "Your order" : "Your orders"}</p><div class="myorders__list">${list.map((x) => `<div class="myord${last && last.ref === x.ref ? " is-on" : ""}">
-        <button type="button" class="myord__go" data-mine="${escHtml(x.ref)}">${x.thumb ? `<img src="${escHtml(x.thumb)}" alt="" loading="lazy">` : `<span class="myord__ph mono">${escHtml(x.ref.slice(-3))}</span>`}
-        <span class="myord__txt"><b>${escHtml(x.title || "Order " + x.ref)}</b><small class="mono">${escHtml(x.ref)}${x.status ? " · " + escHtml(x.status) : ""}</small></span></button>
-        <button type="button" class="myord__x" data-forget="${escHtml(x.ref)}" aria-label="Remove ${escHtml(x.ref)} from this list">×</button></div>`).join("")}</div><p class="myorders__or mono">${"or track another"}</p>` : "";
+    myBox.innerHTML = list.length ? `<p class="myorders__h hand">${list.length === 1 ? "Your order" : "Your orders"}</p><ul class="clines myorders__list">${list.map((x, i) => `<li class="cline${last && last.ref === x.ref ? " is-on" : ""}" style="--tilt:${[-3, 2, -1.5, 3][i % 4]}deg">
+        <button type="button" class="cline__media" data-mine="${escHtml(x.ref)}" tabindex="-1" aria-hidden="true">${x.thumb ? `<img class="cline__img" src="${escHtml(x.thumb)}" alt="" loading="lazy">` : `<span class="cline__img cline__img--none">📦</span>`}</button>
+        <div class="cline__info">
+          <button type="button" class="cline__title myord__title" data-mine="${escHtml(x.ref)}">${escHtml(x.title || "Order " + x.ref)}</button>
+          <p class="cline__opts"><span class="mono">${escHtml(x.ref)}</span>${x.status ? ` · ${escHtml(x.status)}` : ""}</p>
+          <div class="cline__row"><button type="button" class="cline__remove" data-forget="${escHtml(x.ref)}">${"Remove"}</button></div>
+        </div>
+        <div class="cline__end"><button type="button" class="myord__open" data-mine="${escHtml(x.ref)}">${"Track"} →</button></div>
+      </li>`).join("")}</ul><p class="myorders__or mono">${"or track another"}</p>` : "";
   }
   myBox?.addEventListener("click", (e) => {
     const go = e.target.closest("[data-mine]"), x = e.target.closest("[data-forget]");
