@@ -4078,3 +4078,4 @@ body.ssort-on::after { content: ""; position: fixed; inset: 0; z-index: 59; back
 .pdp__about .pdp__hl { display: none; }   /* the same lines are in the Specifications table just below */
 .pdp__askbtn, .pdp__sharebtn { white-space: nowrap; padding-left: 1em; padding-right: 1em; font-size: .95rem; }
 .pdp__askbtn svg { width: 1.35em; height: 1.35em; }
+.pdp__actions .pdp__askbtn svg { width: 22px !important; height: 22px !important; flex: none; } .pdp__actions .pdp__sharebtn svg { width: 20px !important; height: 20px !important; flex: none; }
