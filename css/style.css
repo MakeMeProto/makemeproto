@@ -3739,3 +3739,10 @@ body[data-page="track"] .navicon--track { color: var(--accent-ink); }
 .nav__track { font-weight: 700; }
 /* the order story: no underline on finished steps */
 .ts__step.is-done .ts__txt b { text-decoration: none; }
+/* phones: make room for the Track icon without squeezing the logo */
+@media (max-width: 420px) {
+  .logo { flex-shrink: 0; }
+  .navicons { gap: 0; }
+  .navicon { width: 36px; height: 36px; }
+  .navicon svg { width: 21px; height: 21px; }
+}
