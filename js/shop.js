@@ -217,7 +217,7 @@
       const score = (p) => { const t = p.title.toLowerCase(); return t.startsWith(ql) ? 3 : t.split(/\s+/).some((w) => w.startsWith(ql)) ? 2 : t.includes(ql) ? 1.5 : [p.category, ...(p.tags || [])].join(" ").toLowerCase().includes(ql) ? 1 : 0; };
       sugList = products.map((p) => [p, score(p)]).filter((x) => x[1] > 0).sort((a, b) => b[1] - a[1] || (b[0].orders || 0) - (a[0].orders || 0)).slice(0, 6).map((x) => x[0]);
       sugAt = -1;
-      sugBox.innerHTML = sugList.map((p, i) => `<li role="option" id="ssug${i}"><a href="${productUrl(p)}" class="ssug__item"><img src="${esc((p.thumbs || p.images || [])[0] || "")}" alt="" loading="lazy"><span class="ssug__t">${mark(p.title, q)}<small>${esc(p.category || "")}</small></span><b class="ssug__p">${inr(p.price)}</b></a></li>`).join("")
+      sugBox.innerHTML = sugList.map((p, i) => `<li role="option" id="ssug${i}"><a href="${productUrl(p)}" class="ssug__item"><img src="${esc((p.thumbs || p.images || [])[0] || "")}" alt="" loading="lazy"><span class="ssug__t"><span>${mark(p.title, q)}</span><small>${esc(p.category || "")}</small></span><b class="ssug__p">${inr(p.price)}</b></a></li>`).join("")
         + `<li role="option" id="ssug${sugList.length}"><button type="button" class="ssug__all">${sugList.length ? "See all results for" : "No match yet. Search all for"} “${esc(q)}” →</button></li>`;
       sugBox.hidden = false; search.setAttribute("aria-expanded", "true");
     }
