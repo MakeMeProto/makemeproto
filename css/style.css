@@ -3951,7 +3951,7 @@ body[data-page="track"] .navicon--track { color: var(--accent-ink); }
 .tx__retdone { margin: 4px 0 6px; padding: 14px 16px; border-radius: 14px; background: #DDF5EA; }
 .tx__retdone b { display: block; font: 700 1.4rem/1.1 var(--f-hand); color: #0e8f69; }
 .pdp__cta--two .pdp__add, .pdp__cta--two .pdp__now { padding: 0 .8em; white-space: nowrap; font-size: .98rem; gap: .45em; }
-@media (max-width: 380px) { .pdp__cta--two .pdp__add svg { display: none; } }
+
 .clater .btn { white-space: nowrap; }
 
 /* deal card + search suggestions: softer shadow, more breathing room */
@@ -4469,7 +4469,7 @@ dialog button:focus:not(:focus-visible), [role="dialog"] button:focus:not(:focus
 .pcard__btns .pcard__buy svg { width: 18px; height: 18px; }
 .pcard__btns .pcard__buy:hover { background: var(--accent-ink); }
 @media (max-width: 560px) { .pcard__btns .pcard__add { padding: 0 8px; font-size: .84rem; gap: 5px; } }
-@media (max-width: 430px) { .pcard__btns .pcard__add svg { display: none; } }
+
 
 /* ---- the customise sheet ---- */
 .qv__kicker { margin: 0 0 2px; font-size: 1.2rem; color: var(--accent-ink); transform: rotate(-2deg); transform-origin: left; }
@@ -4535,3 +4535,21 @@ dialog button:focus:not(:focus-visible), [role="dialog"] button:focus:not(:focus
   .qv { width: calc(100vw - 16px); margin: auto 8px calc(8px + env(safe-area-inset-bottom)); }
   .qv__box { border-radius: 24px; padding-bottom: 0; }
 }
+
+/* Add to cart and Buy now always carry their icon (cart bag / lightning), on every screen */
+.qv__cta .btn, .pdpbar__go { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.qv__cta .btn svg, .pdpbar__go svg { width: 19px; height: 19px; flex: none; }
+@media (max-width: 430px) {
+  .pcard__btns .pcard__add { gap: 4px; padding: 0 6px; font-size: .8rem; letter-spacing: -.01em; }
+  .pcard__btns .pcard__add svg { width: 15px; height: 15px; }
+}
+@media (max-width: 380px) { .pdp__cta--two .pdp__add, .pdp__cta--two .pdp__now { font-size: .9rem; gap: .35em; padding: 0 .6em; } .pdp__cta--two .pdp__add svg, .pdp__cta--two .pdp__now svg { width: 17px; height: 17px; } }
+.pcard__addmore { font-style: normal; }
+@media (max-width: 430px) {
+  .pcard__btns { left: 8px; right: 8px; bottom: 8px; gap: 5px; }
+  .pcard__btns .pcard__buy { width: 36px; }
+  .pcard__btns .pcard__add { font-size: .76rem; letter-spacing: -.015em; }
+  .pcard__btns .pcard__add svg { width: 14px; height: 14px; }
+}
+@media (max-width: 355px) { .pcard__addmore { display: none; } }   /* very narrow phones: cart icon + "Add" */
+.qv__cta .btn { white-space: nowrap; padding-left: 14px; padding-right: 14px; } @media (max-width: 400px) { .qv__cta .btn { font-size: .95rem; gap: 6px; } }
