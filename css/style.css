@@ -3723,3 +3723,5 @@ html[lang="hi"] .receipt .ccoupon__form::before { content: "Coupon hai? 🏷️"
   .tx .tcard__journey, .tx > .trackres__banner, .tx > .tp__update, .tx > .trackres__photos, .tx > .tp__more, .tx > .trackres__info, .tx > .trackres__actions { margin-left: 40px; margin-right: 40px; }
   .tx .tcard__journey { padding-left: 0; padding-right: 0; }
 }
+.tx__ref { white-space: nowrap; }
+.tx__word { font-size: clamp(3rem, 13vw, 4rem); margin-top: 16px; }
