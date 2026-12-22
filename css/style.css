@@ -4238,3 +4238,10 @@ body[data-page="product"] .appcard { bottom: calc(96px + env(safe-area-inset-bot
   .gift__list { grid-template-columns: repeat(2, 1fr); }
   .gift__foot { grid-template-columns: 1fr; }
 }
+
+/* Proto on phones: parked at the left edge above the Instant price button, small, half tucked away until tapped */
+.guide.calm { left: 4px !important; top: auto !important; right: auto !important; bottom: 132px; }
+.guide.calm .guide__bot, .guide.calm .guide__bot .proto__body { width: 50px; height: 48px; }
+.guide.calm.tucked { translate: -58% 0; }
+.guide.calm.tucked .guide__bot { opacity: .7; }
+.guide.calm .guide__bubble { max-width: min(250px, calc(100vw - 80px)); margin-bottom: 18px; }
