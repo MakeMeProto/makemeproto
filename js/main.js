@@ -1618,8 +1618,8 @@ function initTrack() {
     out.innerHTML = `<div class="trackres__card tp${stopped ? " is-stopped" : ""}${stage === 6 ? " is-done" : ""}">
       <div class="tp__head">
         <p class="tp__ref mono">${"Order"} <b>${escHtml(r.ref)}</b><button type="button" class="tp__refresh" data-refresh aria-label="${"Refresh"}">↻</button></p>
-        <h2 class="tp__title">${escHtml(trackHeadline(r))}</h2>
-        ${r.expected && stage < 6 && !stopped ? `<p class="tp__eta">📅 ${"Arrives by"} <b>${escHtml(r.expected)}</b></p>` : ""}
+        <h2 class="tp__title">${escHtml(trackHeadline(r).replace(/\s*[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]+$/u, ""))}</h2>
+        ${r.expected && stage < 6 && !stopped ? `<p class="tp__eta">${"Arrives by"} <b>${escHtml(r.expected)}</b></p>` : ""}
       </div>
       ${stopped ? `<p class="trackres__banner">${escHtml(trackNext(r))}</p>` : `<ol class="ts">${story}</ol><p class="tp__next">${escHtml(trackNext(r))}</p>`}
       ${stage >= 5 && r.courier ? `<a class="tp__courier" href="${escHtml(r.courierUrl || "#")}" target="_blank" rel="noopener"><span class="tp__truck" aria-hidden="true">🚚</span><span><small class="mono">${"Courier"}</small><b>${escHtml(r.courier)}</b>${r.tracking ? `<small class="mono">${escHtml(r.tracking)}</small>` : ""}</span><span class="tp__go">${"Track"} →</span></a>` : ""}

@@ -3663,3 +3663,5 @@ html[lang="hi"] .receipt .ccoupon__form::before { content: "Coupon hai? 🏷️"
   .ts__cardtxt b { font-size: 1.15rem; }
 }
 @media (prefers-reduced-motion: reduce) { .ts *, .ts *::before { animation: none !important; } }
+.ts__here { right: auto; left: -2px; top: -34px; transform: rotate(-3deg); }
+.ts__here svg { order: 0; transform: scaleY(-1) rotate(-10deg); width: 30px; height: 18px; margin-bottom: -8px; }
