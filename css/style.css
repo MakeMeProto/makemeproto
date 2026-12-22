@@ -4364,9 +4364,5 @@ dialog button:focus:not(:focus-visible), [role="dialog"] button:focus:not(:focus
 
 /* ---- Google review: a real button everywhere (reviews section and footer), never a plain text link ---- */
 .rv__btns { display: flex; flex-wrap: wrap; gap: 10px; }
-.rv__google svg, .footer__review svg { width: 18px; height: 18px; flex: none; color: #F5B800; }
 .rv__google { gap: 8px; }
-.footer__col a.footer__review { justify-self: start; display: inline-flex; align-items: center; gap: 8px; margin-top: 6px; padding: 10px 16px; border-radius: 999px;
-  border: 1.5px solid rgba(255,255,255,.35); color: var(--paper); font-weight: 700; font-size: .9rem; line-height: 1; transition: background .2s, border-color .2s, color .2s; }
-.footer__col a.footer__review:hover { background: var(--paper); border-color: var(--paper); color: var(--ink); }
 @media (max-width: 560px) { .rv__btns { width: 100%; } .rv__btns .btn { flex: 1 1 100%; } }
