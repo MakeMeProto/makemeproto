@@ -158,7 +158,7 @@
       $("#fColourPicked").textContent = S.cols.size ? [...S.cols].map((k) => colours.get(k)?.name || k).join(", ") : "Tap a colour";
       $("#fPricePresets").innerHTML = PRESETS.map((x) => { const on = String(S.min) === String(x.min) && String(S.max) === String(x.max); return `<button type="button" class="schip${on ? " is-on" : ""}" data-preset="${x.k}" aria-pressed="${on}">${x.lbl()}</button>`; }).join("");
       $("#fMin").value = S.min; $("#fMax").value = S.max; $("#fSale").checked = S.sale; $("#fCustom").checked = S.custom; if ($("#fReady")) $("#fReady").checked = S.ready;
-      search.value = S.q; sort.value = S.sort;
+      search.value = S.q; sort.value = S.sort; sort.dispatchEvent(new Event("labelsync"));
       const n = filterCount(), badge = $("#shopFilterCount");
       badge.hidden = !n; badge.textContent = n;
     }
@@ -244,6 +244,43 @@
     sugBox.addEventListener("click", (e) => { if (e.target.closest(".ssug__all")) { sugBox.hidden = true; S.q = search.value.trim(); writeUrl(); render(); grid.scrollIntoView({ behavior: "smooth", block: "start" }); } });
     search.addEventListener("blur", () => setTimeout(() => { sugBox.hidden = true; search.setAttribute("aria-expanded", "false"); }, 180));
     sort.addEventListener("change", () => { S.sort = sort.value; update(); });
+    // our own sort menu (the phone's built-in picker doesn't match the site); the <select> stays as the value holder
+    const sortWrap = sort.closest(".shopbar__sort");
+    const sortBtn = document.createElement("button");
+    sortBtn.type = "button"; sortBtn.className = "ssort__btn"; sortBtn.setAttribute("aria-haspopup", "listbox"); sortBtn.setAttribute("aria-expanded", "false");
+    sort.tabIndex = -1; sort.setAttribute("aria-hidden", "true");
+    sortWrap.appendChild(sortBtn);
+    const sortMenu = document.createElement("div");
+    sortMenu.className = "ssort"; sortMenu.hidden = true; sortMenu.setAttribute("role", "listbox"); sortMenu.setAttribute("aria-label", "Sort by");
+    document.body.appendChild(sortMenu);
+    const SORT_ICONS = { featured: "✨", popular: "🔥", new: "🆕", low: "⬆️", high: "⬇️" };
+    const labelSort = () => { const o = [...sort.options].find((x) => x.value === sort.value); sortBtn.setAttribute("aria-label", "Sort: " + (o ? o.text : "")); sortBtn.innerHTML = `<span class="ssort__cur">${esc(o ? o.text : "Sort")}</span>`; };
+    labelSort();
+    const closeSort = () => { sortMenu.hidden = true; sortMenu.classList.remove("is-open"); sortBtn.setAttribute("aria-expanded", "false"); document.body.classList.remove("ssort-on"); };
+    const openSort = () => {
+      sortMenu.innerHTML = `<p class="ssort__h hand">${"Sort by"}</p>` + [...sort.options].map((o) => `<button type="button" role="option" class="ssort__opt${o.value === sort.value ? " is-on" : ""}" aria-selected="${o.value === sort.value}" data-sort="${o.value}"><span class="ssort__ic" aria-hidden="true">${SORT_ICONS[o.value] || "•"}</span><span>${esc(o.text)}</span><i class="ssort__tick" aria-hidden="true"></i></button>`).join("");
+      const r = sortWrap.getBoundingClientRect(), phone = innerWidth <= 560;
+      sortMenu.classList.toggle("is-sheet", phone);
+      if (!phone) { sortMenu.style.top = (r.bottom + scrollY + 8) + "px"; sortMenu.style.left = Math.max(12, Math.min(r.right - 260, innerWidth - 272)) + scrollX + "px"; }
+      else { sortMenu.style.top = ""; sortMenu.style.left = ""; document.body.classList.add("ssort-on"); }
+      sortMenu.hidden = false; requestAnimationFrame(() => sortMenu.classList.add("is-open"));
+      sortBtn.setAttribute("aria-expanded", "true");
+      $(".ssort__opt.is-on", sortMenu)?.focus();
+    };
+    sortBtn.addEventListener("click", () => (sortMenu.hidden ? openSort() : closeSort()));
+    sortMenu.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-sort]"); if (!b) return;
+      sort.value = b.dataset.sort; sort.dispatchEvent(new Event("change")); labelSort(); closeSort(); sortBtn.focus();
+    });
+    sortMenu.addEventListener("keydown", (e) => {
+      const opts = $$(".ssort__opt", sortMenu), i = opts.indexOf(document.activeElement);
+      if (e.key === "ArrowDown") { e.preventDefault(); opts[(i + 1) % opts.length].focus(); }
+      if (e.key === "ArrowUp") { e.preventDefault(); opts[(i - 1 + opts.length) % opts.length].focus(); }
+      if (e.key === "Escape") { closeSort(); sortBtn.focus(); }
+    });
+    document.addEventListener("click", (e) => { if (!sortMenu.hidden && !sortMenu.contains(e.target) && !sortWrap.contains(e.target)) closeSort(); });
+    addEventListener("resize", () => { if (!sortMenu.hidden) closeSort(); });
+    sort.addEventListener("change", labelSort); sort.addEventListener("labelsync", labelSort);
     const num = (el, k) => el.addEventListener("change", () => { S[k] = el.value === "" ? "" : String(Math.max(0, Math.round(+el.value))); update(); });
     num($("#fMin"), "min"); num($("#fMax"), "max");
     $("#fSale").addEventListener("change", (e) => { S.sale = e.target.checked; update(); });
