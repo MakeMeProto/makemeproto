@@ -27,7 +27,7 @@
   };
 
   /* ---------- data: last known list at once, then the latest ---------- */
-  let products = null, categories = [];
+  let products = null, categories = [], promo = {};
   // test sites only: ?sample=1 shows sample products so the design can be checked before real ones exist
   const SAMPLE = /\.github\.io$|^localhost$|^127\./.test(location.hostname) && /[?&]sample=1\b/.test(location.search);
   const request = SAMPLE
@@ -40,11 +40,11 @@
   function load(onData) {
     let cached = null;
     try { if (!SAMPLE) cached = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { /* no storage */ }
-    if (cached && Array.isArray(cached.d && cached.d.products)) { products = cached.d.products; categories = cached.d.categories || []; onData(false); }
+    if (cached && Array.isArray(cached.d && cached.d.products)) { products = cached.d.products; categories = cached.d.categories || []; promo = cached.d.promo || {}; onData(false); }
     request.then((d) => {
       if (!d || !d.ok || !Array.isArray(d.products)) { if (!products) { products = []; onData(true, true); } return; }
-      const same = JSON.stringify(d.products) === JSON.stringify(products);
-      products = d.products; categories = d.categories || [];
+      const same = JSON.stringify(d.products) === JSON.stringify(products) && (d.promo && d.promo.cardButtons) === promo.cardButtons;
+      products = d.products; categories = d.categories || []; promo = d.promo || {};
       if (window.mmpDeal) mmpDeal(d.promo && d.promo.deal);
       try { if (!SAMPLE) localStorage.setItem(KEY, JSON.stringify({ t: Date.now(), d })); } catch (e) { /* no storage */ }
       if (!same || !cached) onData(true);
@@ -78,10 +78,17 @@
   const PEN_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/></svg>`;
   // big black "Add to cart" (adds straight away, or opens the customise sheet when a name, photo or head size is needed)
   // + a small orange button: Buy now, or Customise for made-to-order designs
-  const cardBtns = (p) => `<span class="pcard__btns"><button type="button" class="pcard__add" data-quick="add" data-id="${esc(p.id)}" aria-label="${"Add to cart"}: ${esc(p.title)}">${CART_SVG}<span>${"Add"}<i class="pcard__addmore"> ${"to cart"}</i></span></button>${needsChoice(p)
-    ? `<button type="button" class="pcard__buy" data-quick="custom" data-id="${esc(p.id)}" aria-label="${"Customise"} ${esc(p.title)}" title="${"Customise"}">${PEN_SVG}<span class="pcard__buylab">${"Customise"}</span></button>`
-    : `<button type="button" class="pcard__buy" data-quick="buy" data-id="${esc(p.id)}" aria-label="${"Buy now"}: ${esc(p.title)}" title="${"Buy now"}">${BOLT_SVG}<span class="pcard__buylab">${"Buy now"}</span></button>`}</span>`;
-  const card = (p) => { CARD_P.set(p.id, p); return `<div class="pcardw has-btns">${cardLink(p)}${heart(p, "wish--card")}${cardBtns(p)}</div>`; };
+  const cardBtns = (p) => {
+    const show = ["both", "cart", "buy", "none"].includes(promo.cardButtons) ? promo.cardButtons : "both";
+    if (show === "none") return "";
+    const add = `<button type="button" class="pcard__add" data-quick="add" data-id="${esc(p.id)}" aria-label="${"Add to cart"}: ${esc(p.title)}">${CART_SVG}<span>${"Add"}<i class="pcard__addmore"> ${"to cart"}</i></span></button>`;
+    const buy = needsChoice(p)
+      ? `<button type="button" class="pcard__buy" data-quick="custom" data-id="${esc(p.id)}" aria-label="${"Customise"} ${esc(p.title)}" title="${"Customise"}">${PEN_SVG}<span class="pcard__buylab">${"Customise"}</span></button>`
+      : `<button type="button" class="pcard__buy" data-quick="buy" data-id="${esc(p.id)}" aria-label="${"Buy now"}: ${esc(p.title)}" title="${"Buy now"}">${BOLT_SVG}<span class="pcard__buylab">${"Buy now"}</span></button>`;
+    return `<span class="pcard__btns${show === "both" ? "" : " is-one"}">${show === "buy" ? "" : add}${show === "cart" ? "" : buy}</span>`;
+  };
+  // which buttons the cards show is set in the app (Offers & charges → Shop cards): both, only one, or none (tap the card to open it)
+  const card = (p) => { CARD_P.set(p.id, p); const b = cardBtns(p); return `<div class="pcardw${b ? " has-btns" : ""}">${cardLink(p)}${heart(p, "wish--card")}${b}</div>`; };
   // quick look: long-press a card and it grows into a small sheet (photo, price, colour, add to cart). A normal tap opens the page.
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   // the customise / quick-look sheet: photos, price, size, colour and, when the design needs it, the name, photo or head size.

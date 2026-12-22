@@ -1,7 +1,7 @@
 /* MakeMeProto service worker: the site opens fast and still works with no signal (cart is in the browser already).
    Pages: network first, the saved copy when offline. CSS/JS/fonts/photos: saved copy first, refreshed in the background.
    Never touches the backend (orders, payments, prices). */
-const V = "mmp-20261224w";
+const V = "mmp-20261224x";
 const CORE = ["./", "index.html", "shop.html", "cart.html", "track.html", "wishlist.html", "404.html", "manifest.webmanifest", "assets/app/icon-192.png"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(V).then((c) => Promise.all(CORE.map((u) => c.add(u).catch(() => {})))).then(() => self.skipWaiting()));

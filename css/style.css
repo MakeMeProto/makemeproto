@@ -4601,3 +4601,6 @@ dialog button:focus:not(:focus-visible), [role="dialog"] button:focus:not(:focus
   .pcard__btns .pcard__buy { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: 999px; font: 700 .84rem/1 var(--f-body); }
   .pcard__btns .pcard__buylab { display: inline; }
 }
+/* a single card button (set in the app): full width, labelled */
+.pcard__btns.is-one .pcard__buy { flex: 1; width: auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: 999px; font: 700 .86rem/1 var(--f-body); }
+.pcard__btns.is-one .pcard__buylab { display: inline; }

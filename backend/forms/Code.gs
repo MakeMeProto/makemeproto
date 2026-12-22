@@ -2446,6 +2446,7 @@ const SHOP = {
   freeGift: { on: false, above: 1499, text: "a free name keychain" },   // a free gift on orders at or above this (after discounts)
   express: { on: false, price: 199, days: 5 },   // faster delivery for an extra charge
   minOnline: 0,       // online payment only from this order total (₹); 0 = any amount
+  cardButtons: "both",   // shop cards: "both" (Add to cart + Buy now), "cart", "buy" or "none" (tap the card to open it)
   categories: [],     // the shop's categories in order: [{ name, hidden }]; empty = SHOP_CATEGORIES
   headSizes: [        // the size chart for masks and helmets (head circumference)
     { k: "S", cm: "54–55 cm" }, { k: "M", cm: "56–57 cm" }, { k: "L", cm: "58–59 cm" }, { k: "XL", cm: "60–62 cm" },
@@ -2537,6 +2538,7 @@ function checkShopSettings(d) {
     giftWrapOn: d.giftWrapOn !== false, giftBox: { on: !!gb.on, price: money(gb.price, 5000) },
     freeGift: { on: !!fg.on, above: money(fg.above, 1000000), text: clean(fg.text, 60) || SHOP.freeGift.text },
     express: { on: !!ex.on, price: money(ex.price, 5000), days: exDays }, minOnline: money(d.minOnline, 100000),
+    cardButtons: ["both", "cart", "buy", "none"].indexOf(d.cardButtons) >= 0 ? d.cardButtons : "both",
     categories: cats.length ? cats : undefined,
     deals: deals, deliveryDays: days, online: d.online !== false, headSizes: sizes.length ? sizes : SHOP.headSizes,
     paused: { on: !!p.on, text: clean(p.text, 120), until: until },
@@ -2577,7 +2579,8 @@ function publicPromo(set) {
     paused: pausedNow(set.paused, new Date()), deliveryDays: set.deliveryDays || SHOP.deliveryDays, headSizes: set.headSizes || SHOP.headSizes,
     qtyTiers: set.qtyTiers || [], tierBy: set.tierBy || "item", maxQty: set.maxQty || SHOP.maxQty, maxLines: set.maxLines || SHOP.maxLines,
     bulk: set.bulk || SHOP.bulk, freeGift: set.freeGift && set.freeGift.on ? { above: set.freeGift.above, text: set.freeGift.text } : null,
-    express: set.express && set.express.on ? { price: set.express.price, days: set.express.days } : null, minOnline: set.minOnline || 0 };
+    express: set.express && set.express.on ? { price: set.express.price, days: set.express.days } : null, minOnline: set.minOnline || 0,
+    cardButtons: set.cardButtons || "both" };
 }
 
 // pure: one coupon row → object
