@@ -3676,3 +3676,8 @@ html[lang="hi"] .receipt .ccoupon__form::before { content: "Coupon hai? 🏷️"
 .tcard__journey .ts { margin-top: 8px; }
 .ts__card > .tj__courier { flex-basis: 100%; }
 .ts__card { align-items: center; }
+/* keep the orange blob behind the doodle, even when the note is tall */
+.ts__card { align-items: flex-start; }
+.ts__doodle { margin-top: 4px; }
+.ts__blob { top: 14px; transform: none; animation: tsBlob2 5s ease-in-out infinite; }
+@keyframes tsBlob2 { 50% { border-radius: 42% 58% 45% 55% / 58% 42% 58% 42%; transform: rotate(12deg); } }
