@@ -12,10 +12,13 @@ SHA="$(git -C "$SITE" rev-parse --short HEAD)"
 OUT="$PREVIEW/$SLUG"
 
 rm -rf "$OUT" && mkdir -p "$OUT"
-cp -r "$SITE"/*.html "$SITE/css" "$SITE/js" "$SITE/assets" "$OUT/"     # no CNAME: a preview can never take the domain
+cp -r "$SITE"/*.html "$SITE/css" "$SITE/js" "$SITE/assets" "$OUT/"
+for f in sw.js manifest.webmanifest; do [ -f "$SITE/$f" ] && cp "$SITE/$f" "$OUT/"; done     # no CNAME: a preview can never take the domain
+# one page per product (shop/<name>.html); test sites use the sample products
+python3 "$SITE/tools/build-products.py" --sample --out "$OUT" >/dev/null
 
 # every page: hidden from Google + a TEST SITE banner
-for f in "$OUT"/*.html; do
+for f in "$OUT"/*.html "$OUT"/shop/*.html; do
   python3 - "$f" "$BRANCH" "$SHA" "$SLUG" <<'PY'
 import sys, re
 f, branch, sha, slug = sys.argv[1:5]

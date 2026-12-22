@@ -7,16 +7,40 @@
         <svg class="logo__fil" viewBox="0 0 200 24" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M3 2c0 10 6 15 22 15 30 0 60-5 100-5 30 0 50 2 60 6 6 2 10-4 4-6s-8 6 8 8"/></svg>
       </a>
       <nav class="nav__links" id="navLinks" aria-label="Main">
+        <!-- phones and tablets: the menu opens with Track, Wishlist and the language switch as big tiles -->
+        <div class="nav__quick">
+          <a href="track.html" class="nav__tile">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5 12 3.5l8.5 4v9L12 20.5l-8.5-4Z"/><path d="M3.5 7.5 12 11.5l8.5-4M12 11.5v9"/></svg>
+            <span data-hi="Order track karo">Track order</span>
+          </a>
+          <a href="wishlist.html" class="nav__tile">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-7.5-10.4A4.3 4.3 0 0 1 12 7.4a4.3 4.3 0 0 1 7.5 2.7c0 5.8-7.5 10.4-7.5 10.4Z"/></svg>
+            <span>Wishlist</span><b class="nav__tilen" data-wish-count hidden></b>
+          </a>
+          <button type="button" class="nav__langsw" data-langswitch aria-label="Switch language between Hinglish and English">
+            <span class="nav__langlbl mono">Language</span>
+            <span class="nav__langopts"><span data-lang="en">English</span><span data-lang="hi">हिंदी</span></span>
+          </button>
+        </div>
         <a href="pricing.html" class="nav__quote">⚡ Instant price</a>
         <a href="shop.html" class="nav__new">Shop <i class="hand" aria-hidden="true">New!</i></a>
         <a href="services.html">Services</a>
-        <a href="guide.html">Guide</a>
-        <a href="community.html">Community</a>
-        <a href="media.html">Gallery</a>
-        <a href="about.html">About us</a>
+        <div class="nav__more" id="navMore">
+          <button type="button" class="nav__morebtn" aria-expanded="false" aria-controls="navMoreList">More <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+          <div class="nav__morelist" id="navMoreList">
+            <a href="guide.html">Guide</a>
+            <a href="community.html">Community</a>
+            <a href="media.html">Gallery</a>
+            <a href="about.html">About us</a>
+          </div>
+        </div>
         <a href="contact.html" class="btn btn--sm btn--ink">Contact</a>
       </nav>
       <div class="navicons">
+        <a href="track.html" class="navicon navicon--track" id="navTrack" aria-label="Track your order" title="Track your order">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5 12 3.5l8.5 4v9L12 20.5l-8.5-4Z"/><path d="M3.5 7.5 12 11.5l8.5-4M12 11.5v9"/><path d="m7.8 5.5 8.4 4"/></svg>
+          <span class="navicon__lbl">Track</span>
+        </a>
         <a href="wishlist.html" class="navicon" id="navWish" aria-label="Wishlist">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-7.5-10.4A4.3 4.3 0 0 1 12 7.4a4.3 4.3 0 0 1 7.5 2.7c0 5.8-7.5 10.4-7.5 10.4Z"/></svg>
           <b class="navicon__n" data-wish-count hidden></b>
