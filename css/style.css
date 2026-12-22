@@ -3746,3 +3746,9 @@ body[data-page="track"] .navicon--track { color: var(--accent-ink); }
   .navicon { width: 36px; height: 36px; }
   .navicon svg { width: 21px; height: 21px; }
 }
+@media (max-width: 420px) {
+  .nav__inner.wrap, .nav__inner { padding-left: 14px; padding-right: 10px; }
+  .navicon { width: 34px; height: 34px; }
+  .langbtn { margin-left: 2px; }
+  .nav__toggle { width: 38px; flex: none; }
+}
