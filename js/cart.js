@@ -234,10 +234,10 @@
       ${q.saved > 0 ? `<p class="csum__row csum__row--save"><span>${"Discount on MRP"}</span><span>−${inr(q.saved)}</span></p>` : ""}
       ${q.coupon && q.coupon.ok ? `<p class="csum__row csum__row--save"><span>${"Coupon"} <b class="mono">${esc(q.coupon.code)}</b></span><span>−${inr(q.coupon.off)}</span></p>` : ""}
       <p class="csum__row"><span>${"Shipping"}</span><span>${q.shipping == null ? "At checkout" : q.stateKnown === false && q.shipping ? `up to ${inr(q.shipping)} · exact at checkout` : money(q.shipping)}</span></p>
-      ${q.freeShipAbove > 0 && q.shipping ? `<p class="csum__row csum__row--muted"><span>🚚 Orders above ${inr(q.freeShipAbove)} ship free</span></p>` : ""}
+      ${q.freeShipAbove > 0 && q.shipping ? `<p class="csum__row csum__row--muted"><span>Orders above ${inr(q.freeShipAbove)} ship free</span></p>` : ""}
       ${q.packaging ? `<p class="csum__row"><span>${"Packaging"}</span><span>${inr(q.packaging)}</span></p>` : ""}
-      ${q.giftWrap ? `<p class="csum__row"><span>🎁 ${"Gift wrap"}</span><span>${inr(q.giftWrap)}</span></p>` : ""}
-      ${q.gift && q.gift.message ? `<p class="csum__row csum__row--muted"><span>💌 ${"Message card included"}</span><span>Free</span></p>` : ""}
+      ${q.giftWrap ? `<p class="csum__row"><span>${"Gift wrap"}</span><span>${inr(q.giftWrap)}</span></p>` : ""}
+      ${q.gift && q.gift.message ? `<p class="csum__row csum__row--muted"><span>${"Message card"}</span><span>Free</span></p>` : ""}
       <p class="csum__row csum__row--total"><span>${"Total amount"}</span><b>${inr(q.total)}</b></p>
       ${q.saved + (q.coupon && q.coupon.ok ? q.coupon.off : 0) > 0 ? `<p class="csave">🎉 ${"You save"} <b>${inr(q.saved + (q.coupon && q.coupon.ok ? q.coupon.off : 0))}</b>${" on this order"}</p>` : ""}
     </div>`;

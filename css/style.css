@@ -3311,7 +3311,7 @@ html[lang="hi"] .receipt .ccoupon__form::before { content: "Coupon hai? 🏷️"
 .rv__pick button.is-on { filter: none; opacity: 1; background: color-mix(in srgb, var(--accent) 14%, transparent); transform: scale(1.12); }
 .rv__pick button.is-dim { opacity: .35; }
 .rv__face { font-size: 1.6rem; line-height: 1; }
-.rv__face--card { display: inline-flex; align-items: center; gap: 6px; font-size: 1.5rem; }
+.rv__face--card { display: inline-flex; align-items: center; gap: 6px; font-size: 1.9rem; line-height: 1; }
 .rv__face--card small { font: 700 .95rem/1 var(--f-hand); color: var(--accent-ink); font-size: 1.15rem; transform: rotate(-2deg); }
 .pdp__rate { white-space: nowrap; }
 /* rating bars + sort chips */
@@ -3423,52 +3423,73 @@ html[lang="hi"] .receipt .ccoupon__form::before { content: "Coupon hai? 🏷️"
 .tcard__kicker { margin: 0 0 16px; font-size: .75rem; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
 .tcard > .trackres__update, .tcard > .trackres__photos, .tcard > .trackres__shop, .tcard > .trackres__info, .tcard > .trackres__actions, .tcard > .trackres__banner { margin-left: clamp(22px, 3.4vw, 36px); margin-right: clamp(22px, 3.4vw, 36px); }
 .tcard > .trackres__actions { margin-bottom: clamp(22px, 3.4vw, 36px); }
-/* the journey: a filament line that fills in as the order moves */
-.tjourney { list-style: none; margin: 0; padding: 0; position: relative; }
-.tj { position: relative; display: grid; grid-template-columns: 48px 1fr; gap: 16px; padding: 0 0 22px; }
-.tj:last-child { padding-bottom: 6px; }
-.tj:not(:last-child)::before { content: ""; position: absolute; left: 22px; top: 46px; bottom: 0; width: 4px; border-radius: 4px; background: repeating-linear-gradient(180deg, var(--line) 0 6px, transparent 6px 11px); }
-.tj.is-done:not(:last-child)::before { background: var(--accent); animation: tLine .6s ease both; transform-origin: top; }
-@keyframes tLine { from { transform: scaleY(0); } }
-.tj__dot { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: var(--white); border: 2.5px solid var(--line); font-size: 1.25rem; position: relative; z-index: 1; }
-.tj__dot span { filter: grayscale(1); opacity: .45; }
-.tj.is-done .tj__dot { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 800; }
-.tj.is-done .tj__dot span { filter: none; opacity: 1; }
-.tj.is-now .tj__dot { background: #FFF1E8; border-color: var(--accent); color: inherit; box-shadow: 0 0 0 7px color-mix(in srgb, var(--accent) 16%, transparent); animation: tnow 1.8s ease-in-out infinite; }
-.tj.is-now .tj__dot span { filter: none; opacity: 1; }
-.tcard.is-done .tj.is-now .tj__dot { background: var(--mint); border-color: var(--mint); animation: none; box-shadow: 0 0 0 7px color-mix(in srgb, var(--mint) 20%, transparent); }
-.tj__body { padding-top: 4px; min-width: 0; }
-.tj__title { margin: 0; display: flex; align-items: center; gap: 10px; font: 800 1.08rem/1.3 var(--f-display); color: var(--muted); }
-.tj.is-done .tj__title, .tj.is-now .tj__title { color: var(--ink); }
+/* the journey: sticky notes on a filament trail, zig-zagging down the page */
+.tjourney { list-style: none; margin: 0 auto; padding: 4px 0 0; max-width: 640px; counter-reset: tj; }
+.tj { position: relative; counter-increment: tj; }
+.tj__note-card { position: relative; width: min(80%, 420px); padding: 16px 16px 16px 66px; border-radius: 6px 18px 8px 16px; background: var(--n, #FFF3B8);
+  box-shadow: 0 10px 22px -14px rgba(0,0,0,.45); transform: rotate(var(--tilt, -1.2deg)); transition: transform .3s cubic-bezier(.3,1.4,.5,1); }
+.tj:nth-child(even) .tj__note-card { margin-left: auto; }
+.tj:nth-child(1) { --n: #FFF3B8; --tilt: -1.6deg; }
+.tj:nth-child(2) { --n: #FFE1D2; --tilt: 1.4deg; }
+.tj:nth-child(3) { --n: #DDF5EA; --tilt: -1deg; }
+.tj:nth-child(4) { --n: #E5ECFF; --tilt: 1.8deg; }
+.tj:nth-child(5) { --n: #F6E3FF; --tilt: -1.4deg; }
+.tj__note-card:hover { transform: rotate(0) scale(1.02); }
+/* the emoji badge, sticking out of the note's corner */
+.tj__dot { position: absolute; left: -10px; top: -12px; width: 62px; height: 62px; border-radius: 50%; display: grid; place-items: center; font-size: 1.7rem;
+  background: var(--white); border: 2.5px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); z-index: 1; }
+.tj__dot::after { content: counter(tj); position: absolute; right: -6px; bottom: -6px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--ink); color: var(--paper); font: 700 .72rem/1 var(--f-mono); }
+.tj.is-done .tj__dot::after { content: "✓"; background: var(--mint); }
+.tj__body { min-width: 0; }
+.tj__title { margin: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font: 800 1.15rem/1.25 var(--f-display); color: var(--ink); }
+.tj__when { margin: 3px 0 0; font-size: .78rem; color: var(--ink-2); }
+.tj__note { margin: 8px 0 0; font: 700 1.22rem/1.2 var(--f-hand); color: var(--accent-ink); }
 .tj__live { padding: 3px 8px; border-radius: 6px; background: var(--accent); color: #fff; font-size: .66rem; letter-spacing: .1em; text-transform: uppercase; animation: tBlink 1.4s steps(2) infinite; }
 @keyframes tBlink { 50% { opacity: .55; } }
-.tj__when { margin: 3px 0 0; font-size: .8rem; color: var(--ink-2); }
-.tj__when--soon { color: var(--muted); font-style: italic; }
-.tj__note { display: inline-block; margin: 8px 0 0; padding: 6px 12px 7px; background: #FFF3B8; font-size: 1.2rem; line-height: 1.2; color: var(--ink); transform: rotate(-1.2deg); box-shadow: 0 6px 14px -10px rgba(0,0,0,.4); }
-.tj__courier { display: flex; align-items: center; gap: 12px; margin: 10px 0 0; padding: 12px 14px; border-radius: 14px; border: 2px solid var(--ink); background: var(--white); box-shadow: 4px 4px 0 var(--ink); text-decoration: none; color: var(--ink); max-width: 420px; transition: transform .15s, box-shadow .15s; }
-.tj__courier:hover { transform: translate(-2px, -2px); box-shadow: 6px 6px 0 var(--accent); }
-.tj__courierlogo { font-size: 1.5rem; }
+/* where the order is now: a white note pinned with tape, bouncing emoji, and a hand-drawn "we're here" */
+.tj.is-now .tj__note-card { background: var(--white); border: 2.5px solid var(--accent); box-shadow: 6px 6px 0 var(--accent); transform: rotate(0) scale(1.03); }
+.tj.is-now .tj__note-card::before { content: ""; position: absolute; top: -11px; left: 50%; width: 84px; height: 22px; transform: translateX(-50%) rotate(-3deg); background: rgba(255, 220, 140, .85); }
+.tj.is-now .tj__dot { background: #FFF1E8; border-color: var(--accent); box-shadow: 3px 3px 0 var(--accent); animation: tjBounce 1.6s ease-in-out infinite; }
+@keyframes tjBounce { 0%, 100% { transform: translateY(0) rotate(0); } 30% { transform: translateY(-7px) rotate(-8deg); } 60% { transform: translateY(0) rotate(6deg); } }
+.tj__here { position: absolute; top: 50%; right: -4px; transform: translate(100%, -50%) rotate(-6deg); font: 700 1.15rem/1 var(--f-hand); color: var(--accent-ink); white-space: nowrap; pointer-events: none; }
+.tj:nth-child(even) .tj__here { right: auto; left: -4px; transform: translate(-100%, -50%) rotate(6deg); }
+.tcard.is-done .tj.is-now .tj__note-card { border-color: var(--mint); box-shadow: 6px 6px 0 var(--mint); }
+/* steps still to come: a pencilled outline */
+.tj.is-soon .tj__note-card { background: transparent; border: 2px dashed var(--line); box-shadow: none; }
+.tj.is-soon .tj__dot { border-style: dashed; border-color: var(--line); box-shadow: none; filter: grayscale(1); opacity: .6; }
+.tj.is-soon .tj__dot::after { background: var(--line); color: var(--ink-2); }
+.tj.is-soon .tj__title { color: var(--muted); }
+.tj__when--soon { font-family: var(--f-hand); font-size: 1.05rem; color: var(--muted); }
+/* the filament between two notes: an S-curve, orange once that leg is done */
+.tj__link { display: block; width: 100%; height: 46px; overflow: visible; }
+.tj__link path { fill: none; stroke: var(--line); stroke-width: 3.5; stroke-linecap: round; stroke-dasharray: 2 9; }
+.tj.is-done .tj__link path { stroke: var(--accent); stroke-dasharray: none; animation: tjDraw 1s ease both; stroke-dashoffset: 0; }
+@keyframes tjDraw { from { stroke-dasharray: 0 400; } to { stroke-dasharray: 400 0; } }
+/* courier button inside the Shipped note */
+.tj__courier { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 12px 0 0; padding: 10px 12px; border-radius: 12px; border: 2px solid var(--ink); background: var(--white); box-shadow: 3px 3px 0 var(--ink); text-decoration: none; color: var(--ink); transition: transform .15s, box-shadow .15s; }
+.tj__courier:hover { transform: translate(-2px, -2px); box-shadow: 5px 5px 0 var(--accent); }
+.tj__courierlogo { font-size: 1.4rem; }
+.tj__courier > span:nth-child(2) { flex: 1; min-width: 0; }
 .tj__courier b { display: block; }
-.tj__courier small { display: block; font-size: .78rem; color: var(--muted); }
-.tj__go { margin-left: auto; font-weight: 800; color: var(--accent-ink); white-space: nowrap; }
-@media (min-width: 900px) {
-  .tjourney { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0 10px; }
-  .tj { grid-template-columns: 1fr; justify-items: start; padding: 0; }
-  .tj:not(:last-child)::before { left: 52px; right: 4px; top: 22px; bottom: auto; width: auto; height: 4px; background: repeating-linear-gradient(90deg, var(--line) 0 6px, transparent 6px 11px); }
-  .tj.is-done:not(:last-child)::before { background: var(--accent); transform-origin: left; animation-name: tLineX; }
-  @keyframes tLineX { from { transform: scaleX(0); } }
-  .tj__courier { max-width: none; flex-wrap: wrap; }
+.tj__courier small { display: block; font-size: .76rem; color: var(--muted); }
+.tj__go { font-weight: 800; color: var(--accent-ink); white-space: nowrap; }
+@media (max-width: 560px) {
+  .tj__note-card { width: 84%; padding: 14px 12px 14px 58px; }
+  .tj__dot { width: 54px; height: 54px; font-size: 1.45rem; left: -8px; }
+  .tj__here { display: none; }
+  .tj__go { flex-basis: 100%; padding-top: 6px; border-top: 1.5px dashed var(--line); }
 }
 @media (max-width: 560px) {
   .tcard__top { grid-template-columns: 1fr; }
   .tcard__dial { order: -1; width: 112px; justify-self: start; }
   .tcard__top .tcard__refresh { top: 0; }
 }
-.tj__courier { flex-wrap: wrap; }
-.tj__courier > span:nth-child(2) { flex: 1; min-width: 0; }
-@media (max-width: 560px) { .tj__go { margin-left: 0; flex-basis: 100%; padding-top: 8px; border-top: 1.5px dashed var(--line); } }
-.tj.is-now .tj__body { padding-bottom: 4px; }
 .sizeg__items { min-width: 0; }
 .sizeg__prod { flex: none; }
 .sizeg__prod img { width: 100%; height: 100%; max-width: none; object-fit: cover; }
 .sizeg__mug { flex: none; }
+
+/* the instant-price pill and the WhatsApp button sit on one line: same height, same centre */
+.price-float { display: inline-flex; align-items: center; height: 48px; padding: 0 20px; bottom: 25px; line-height: 1; }
+@media (max-width: 560px) { .price-float { left: 14px; bottom: 25px; padding: 0 18px; } }

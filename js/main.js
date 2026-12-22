@@ -1586,20 +1586,26 @@ function initTrack() {
   function journey(r) {
     const times = r.times || {}, stage = r.stage;
     // stage 2 (3D modeling) shows as the printing step being underway
-    const now = stage <= 0 ? 0 : JOURNEY.findIndex((j) => j.stage >= stage || (stage === 2 && j.stage === 3));
-    return `<ol class="tjourney" style="--done:${stage >= 6 ? JOURNEY.length : Math.max(0, now)}">${JOURNEY.map((j, i) => {
-      // the step the order is at right now glows; earlier ones are ticked
-      const cur = stage > 0 && (stage === j.stage || (stage === 2 && j.stage === 3) || (stage === 6 && i === JOURNEY.length - 1));
+    const last = JOURNEY.length - 1;
+    return `<ol class="tjourney">${JOURNEY.map((j, i) => {
+      // the step the order is at right now glows; earlier ones are ticked; later ones are pencilled in
+      const cur = stage > 0 && (stage === j.stage || (stage === 2 && j.stage === 3) || (stage === 6 && i === last));
       const done = stage >= j.stage && !cur;
       const when = j.key.map((k) => times[k]).find(Boolean);
-      return `<li class="tj${done ? " is-done" : ""}${cur ? " is-now" : ""}">
-        <span class="tj__dot" aria-hidden="true"><span>${done ? "✓" : j.icon}</span></span>
-        <div class="tj__body">
-          <p class="tj__title">${T(j.hi, j.en)}${cur && stage < 6 ? `<span class="tj__live mono">${"now"}</span>` : ""}</p>
-          ${when ? `<p class="tj__when mono">${escHtml(shortTime(when))}</p>` : done ? "" : `<p class="tj__when tj__when--soon mono">${cur ? "in progress" : "coming up"}</p>`}
-          ${cur ? `<p class="tj__note hand">${escHtml(j.note)}</p>` : ""}
-          ${j.stage === 5 && r.courier && stage >= 5 ? `<a class="tj__courier" href="${escHtml(r.courierUrl || "#")}" target="_blank" rel="noopener"><span class="tj__courierlogo" aria-hidden="true">📦</span><span><b>${escHtml(r.courier)}</b>${r.tracking ? `<small class="mono">${escHtml(r.tracking)}</small>` : ""}</span><span class="tj__go">${"Track parcel"} →</span></a>` : ""}
-        </div></li>`;
+      // an S-shaped filament from this note to the next one (notes alternate left and right)
+      const link = i < last ? `<svg class="tj__link" viewBox="0 0 300 46" preserveAspectRatio="none" aria-hidden="true"><path d="${i % 2 ? "M240 0 C240 30 60 16 60 46" : "M60 0 C60 30 240 16 240 46"}"/></svg>` : "";
+      return `<li class="tj${done ? " is-done" : cur ? " is-now" : " is-soon"}">
+        <div class="tj__note-card">
+          <span class="tj__dot" aria-hidden="true">${j.icon}</span>
+          <div class="tj__body">
+            <p class="tj__title">${T(j.hi, j.en)}${cur && stage < 6 ? `<span class="tj__live mono">${"now"}</span>` : ""}</p>
+            ${when ? `<p class="tj__when mono">${escHtml(shortTime(when))}</p>` : done ? "" : `<p class="tj__when tj__when--soon">${cur ? "happening now…" : "coming up"}</p>`}
+            ${cur ? `<p class="tj__note">${escHtml(j.note)}</p>` : ""}
+            ${j.stage === 5 && r.courier && stage >= 5 ? `<a class="tj__courier" href="${escHtml(r.courierUrl || "#")}" target="_blank" rel="noopener"><span class="tj__courierlogo" aria-hidden="true">📦</span><span><b>${escHtml(r.courier)}</b>${r.tracking ? `<small class="mono">${escHtml(r.tracking)}</small>` : ""}</span><span class="tj__go">${"Track parcel"} →</span></a>` : ""}
+          </div>
+          ${cur ? `<span class="tj__here" aria-hidden="true">${stage === 6 ? "yay! 🎉" : i % 2 ? "it's here! →" : "← it's here!"}</span>` : ""}
+        </div>
+        ${link}</li>`;
     }).join("")}</ol>`;
   }
 
@@ -1736,7 +1742,7 @@ function initReviews() {
 
     // reviews as sticky notes: four paper colours and small tilts, like the notes on the About page
     const NOTES = ["#fff1a8", "#ffd9c7", "#cfeee2", "#e3e0ff"], TILTS = [-2, 1.5, -1, 2, -1.5, 1];
-    const tools = $("[data-rv-tools]", box), bars = $("[data-rv-bars]", box);
+    const tools = $("[data-rv-tools]", box);
     function show(r) {
       if (r) data = r;
       r = data;
@@ -1746,16 +1752,14 @@ function initReviews() {
       sum.innerHTML = items.length
         ? `<span class="rv__stamp"><b>${r.average.toFixed(1)}</b><span class="rv__face" aria-hidden="true">${face(r.average)}</span><span class="hand">${r.count} happy ${r.count === 1 ? "review" : "reviews"}</span></span>`
         : "";
-      // rating bars: how many people gave each face
+      // sort chips; "With photos" only when a review has one
       if (tools) {
         tools.hidden = !items.length;
-        const dist = r && r.dist ? r.dist : [5, 4, 3, 2, 1].map((n) => items.filter((x) => x.rating === n).length), top = Math.max(1, ...dist);
-        if (bars) bars.innerHTML = [5, 4, 3, 2, 1].map((n, i) => `<p class="rv__bar"><span class="rv__barface" aria-label="${n} out of 5">${face(n)}</span><span class="rv__bartrack"><i style="--w:${(dist[i] / top * 100).toFixed(0)}%"></i></span><span class="mono">${dist[i]}</span></p>`).join("");
         const hasPhotos = items.some((x) => x.photo); const pb = $('[data-rv-sort="photos"]', box); if (pb) pb.hidden = !hasPhotos;
       }
       list.innerHTML = items.length
         ? items.map((x, i) => `<article class="rv__card" style="--n:${NOTES[i % NOTES.length]};--tilt:${TILTS[i % TILTS.length]}deg">
-            <p class="rv__head"><span class="rv__face rv__face--card" aria-label="${x.rating} out of 5">${face(x.rating)}<small>${["", "Not happy", "Okay-ish", "Good", "Very good", "Loved it"][x.rating] || ""}</small></span>${x.verified ? `<span class="rv__badge">✓ Verified buyer</span>` : ""}</p>
+            <p class="rv__head"><span class="rv__face rv__face--card" role="img" aria-label="${x.rating} out of 5">${face(x.rating)}</span>${x.verified ? `<span class="rv__badge">✓ Verified buyer</span>` : ""}</p>
             ${x.photo ? `<a class="rv__pic" href="${escHtml(x.photo.replace(/=w\d+$/, "=w1600"))}" target="_blank" rel="noopener"><img src="${escHtml(x.photo)}" alt="Photo from ${escHtml(x.name)}" loading="lazy"></a>` : ""}
             <p class="rv__text"><span class="rv__q rv__q--open" aria-hidden="true">“</span>${escHtml(x.text)}<span class="rv__q rv__q--close" aria-hidden="true">”</span></p>
             <p class="rv__by"><span class="hand">— ${escHtml(x.name)}</span><span class="mono">${escHtml(x.date)}</span></p>
