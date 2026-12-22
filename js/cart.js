@@ -74,27 +74,22 @@
   };
   window.mmpCart = api;
 
-  /* one playful empty state for the cart page, checkout and wishlist: taped card, drawn icon, handwritten squiggle title,
-     a handwritten nudge and two distinct buttons (the shop's own "Crowd favourites" cards show below it on cart and wishlist) */
+  /* one empty state for the cart page, checkout and wishlist, the same as the cart side sheet's
+     (the shop's own "Crowd favourites" cards show below it on cart and wishlist) */
   const EMPTY_ICONS = {
     bag: '<path d="M5 8h14l-1.2 11.1a2 2 0 0 1-2 1.9H8.2a2 2 0 0 1-2-1.9L5 8Z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/>',
     heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z"/>',
   };
-  api.empty = ({ icon = "bag", title, word = "empty", text = "", small = false, tilt = "", wish = true }) => {
+  api.empty = ({ icon = "bag", title, text = "", wish = true }) => {
     const w = api.wish().length;
     const second = icon === "heart"
-      ? `<a href="shop.html?gift=1" class="btn btn--ghost">${"Try the gift finder"}</a>`
-      : wish && w ? `<a href="wishlist.html" class="btn btn--ghost">${"See your wishlist"} (${w})</a>`
-      : `<a href="pricing.html#quote" class="btn btn--ghost">${"Get a custom print"}</a>`;
-    const t = String(title), i = t.lastIndexOf(word), head = i >= 0 ? `${esc(t.slice(0, i))}<span class="squiggle">${esc(word)}</span>${esc(t.slice(i + word.length))}` : esc(t);
-    return `<div class="mempty mempty--${icon} no-reveal${small ? " mempty--small" : ""}">
-      <span class="mempty__tape" aria-hidden="true"></span>
-      <span class="mempty__art" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${EMPTY_ICONS[icon] || EMPTY_ICONS.bag}</svg>
-        <svg class="mempty__star" viewBox="0 0 24 24"><path d="M12 2v6M12 16v6M2 12h6M16 12h6M5 5l3.5 3.5M15.5 15.5 19 19M19 5l-3.5 3.5M8.5 15.5 5 19"/></svg><i></i></span>
-      <h2 class="mempty__title">${head}</h2>${text ? `<p class="mempty__text">${text}</p>` : ""}
-      ${tilt ? `<p class="mempty__note hand">${tilt}</p>` : ""}
-      <div class="mempty__btns"><a href="shop.html" class="btn btn--accent">${"Browse the shop"}</a>${small ? "" : second}</div>
-    </div>`;
+      ? `<a href="shop.html?gift=1" class="btn btn--ghost">🎁 ${"Try the gift finder"}</a>`
+      : wish && w ? `<a href="wishlist.html" class="btn btn--ghost">💛 ${"See your wishlist"} (${w})</a>`
+      : `<a href="pricing.html#quote" class="btn btn--ghost">✏️ ${"Get a custom print"}</a>`;
+    // the same card as the cart side sheet: dashed paper card, big emoji, handwritten title, two buttons
+    return `<div class="cempty cempty--page"><p class="cempty__emoji" aria-hidden="true">${icon === "heart" ? "💛" : "🛒"}</p>
+      <h2 class="cempty__title hand">${esc(title)}</h2>${text ? `<p>${text}</p>` : ""}
+      <div class="cempty__actions"><a href="shop.html" class="btn btn--accent">🛍️ ${"Browse the shop"}</a>${second}</div></div>`;
   };
 
   /* ---------- deal of the day: a card with a live countdown, on the home and shop pages ---------- */
