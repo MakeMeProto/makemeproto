@@ -4066,3 +4066,11 @@ body.ssort-on::after { content: ""; position: fixed; inset: 0; z-index: 59; back
   .pdp__form .ochip small { font-size: .68rem; }
   .pdp__form .ogroup__chips, .pdp__form .ogroup__swatches { gap: 6px; }
 }
+/* product page: Ask a question + Share in the site's button styles; description below the buy box */
+.pdp__actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pdp__askbtn, .pdp__sharebtn { display: inline-flex; align-items: center; justify-content: center; gap: .55em; }
+.pdp__askbtn svg { width: 1.15em; height: 1.15em; color: #25D366; }
+.pdp__sharebtn svg { width: 1.1em; height: 1.1em; }
+.pdp__abouth { margin: 0 0 8px; font: 800 1.15rem/1.2 var(--f-display); }
+.pdp__about .pdp__lead { margin-bottom: 16px; }
+.pdp__about .pdp__lead p { -webkit-line-clamp: 4; }

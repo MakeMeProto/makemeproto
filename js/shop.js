@@ -514,7 +514,6 @@
           <p class="pcard__cat mono">${icon(p.category)} ${esc(p.category)}</p>
           <h1 class="pdp__title">${esc(p.title)}</h1>
           ${rating ? `<a class="pdp__rating" href="#reviews"><span class="pdp__rate">${rating.average.toFixed(1)} ${window.mmpFace ? mmpFace(rating.average) : "★"}</span><span>${rating.count} ${rating.count === 1 ? "review" : "reviews"}</span></a>` : ""}
-          ${p.description ? `<div class="pdp__lead${descOpen ? " is-open" : ""}"><p id="pdpDesc">${esc(p.description).replace(/\n/g, "<br>")}</p>${p.description.length > 220 ? `<button type="button" class="pdp__more-btn" id="pdpDescMore" aria-expanded="${descOpen}" aria-controls="pdpDesc">${descOpen ? "Show less" : "Read more"}</button>` : ""}</div>` : ""}
           <p class="pdp__price"><span id="pdpUnit">${inr(unit())}</span>${p.was > p.price ? `<s>${inr(p.was + (sel.option ? sel.option.add || 0 : 0))}</s><span class="pbadge pbadge--sale">−${pct}%</span>` : ""}</p>
           ${pct ? `<p class="pdp__deal hand">${"On sale right now! 🎉"}</p>` : ""}
           ${nudges()}
@@ -564,6 +563,7 @@
             </div>
           </form>
           <div class="pdp__about">
+          ${p.description ? `<h2 class="pdp__abouth">${"About this design"}</h2><div class="pdp__lead${descOpen ? " is-open" : ""}"><p id="pdpDesc">${esc(p.description).replace(/\n/g, "<br>")}</p>${p.description.length > 220 ? `<button type="button" class="pdp__more-btn" id="pdpDescMore" aria-expanded="${descOpen}" aria-controls="pdpDesc">${descOpen ? "Show less" : "Read more"}</button>` : ""}</div>` : ""}
           <ul class="pdp__facts">${[p.orders > 0 ? `<li>🔥 ${p.orders} ${p.orders === 1 ? "order so far" : "orders so far"}</li>` : "", `<li>🚚 ${p.stock > 0 ? "Ready to ship in 1–2 days" : ships(p)}</li>`, `<li>📍 ${"Printed fresh in"} ${esc(CONFIG.city)}</li>`].join("")}</ul>
           ${(p.specs || []).length ? `<div class="pdp__hl"><p class="pdp__hlh mono">${"Highlights"}</p><ul>${p.specs.slice(0, 4).map((x) => `<li><span>${esc(x.k)}</span> ${esc(x.v)}</li>`).join("")}</ul></div>` : ""}
           </div>
@@ -573,8 +573,8 @@
               <table class="pspec"><tbody>${specRows().map(([k, v]) => `<tr><th scope="row">${esc(k)}</th><td>${esc(v)}</td></tr>`).join("")}</tbody></table>
             </section>
             <div class="pdp__actions">
-              <a class="btn btn--ghost btn--sm" id="pdpAsk" href="#" target="_blank" rel="noopener">💬 ${"Ask a question"}</a>
-              <button type="button" class="btn btn--ghost btn--sm" id="pdpShare">🔗 ${"Share"}</button>
+              <a class="btn btn--ink pdp__askbtn" id="pdpAsk" href="#" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.3-.4.8-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.8 11.9 11.9 0 0 0 4.6 4c1.7.7 2.4.8 3.2.7.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3Z"/></svg><span>${"Ask a question"}</span></a>
+              <button type="button" class="btn btn--ghost pdp__sharebtn" id="pdpShare"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 8 5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg><span>${"Share"}</span></button>
             </div>
           </div>
         </div>`;
