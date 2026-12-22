@@ -1576,7 +1576,7 @@ function initTrack() {
 
   // the customer's journey: Confirmed → Printing → Quality check → Shipped → Delivered, each with the time it happened
   const JOURNEY = [
-    { key: ["Confirmed"], stage: 1, icon: "✅", en: "Confirmed", hi: "Confirm", note: "We've checked everything and booked your print." },
+    { key: ["Confirmed"], stage: 1, icon: "👍", en: "Confirmed", hi: "Confirm", note: "We've checked everything and booked your print." },
     { key: ["Printing", "3D modeling"], stage: 3, icon: "🖨️", en: "Printing", hi: "Print ho raha", note: "Layer by layer on our printer in Ahmedabad." },
     { key: ["Ready"], stage: 4, icon: "🔍", en: "Quality check", hi: "Quality check", note: "We check every piece, then pack it with care." },
     { key: ["Shipped"], stage: 5, icon: "🚚", en: "Shipped", hi: "Raste mein", note: "With the courier and on its way to you." },

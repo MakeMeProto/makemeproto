@@ -3493,3 +3493,6 @@ html[lang="hi"] .receipt .ccoupon__form::before { content: "Coupon hai? 🏷️"
 /* the instant-price pill and the WhatsApp button sit on one line: same height, same centre */
 .price-float { display: inline-flex; align-items: center; height: 48px; padding: 0 20px; bottom: 25px; line-height: 1; }
 @media (max-width: 560px) { .price-float { left: 14px; bottom: 25px; padding: 0 18px; } }
+.tj.is-now .tj__note-card { transform: rotate(-.6deg); width: calc(min(84%, 420px) - 8px); }
+.tjourney { padding-right: 8px; }
+@media (max-width: 560px) { .tj__courier { margin-left: -44px; } }
