@@ -289,8 +289,8 @@
         <button class="sizeg__x" aria-label="Close">✕</button>
         <p class="sizeg__kicker mono">${"Size guide"}</p>
         <h2>${esc(p.title)} is about <span class="squiggle">${h} cm</span> tall</h2>
-        <div class="sizeg__stage">
-          <svg class="sizeg__ruler" viewBox="0 0 60 340" aria-hidden="true">${ticks}</svg>
+        <div class="sizeg__stage" style="height:${Math.max(px(h), px(9.5)) + 60}px">
+          <svg class="sizeg__ruler" viewBox="0 ${340 - Math.max(px(h), px(9.5)) - 60} 60 ${Math.max(px(h), px(9.5)) + 60}" style="height:${Math.max(px(h), px(9.5)) + 60}px" aria-hidden="true">${ticks}</svg>
           <div class="sizeg__items">
             <figure class="sizeg__prod" style="height:${px(h)}px;width:${px(h)}px;max-width:none"><img src="${esc((p.images || [])[img] || (p.images || [])[0] || "")}" alt="${esc(p.title)}"><figcaption>${h} cm</figcaption></figure>
             <figure class="sizeg__mug" style="height:${mug}px;width:${mw}px"><svg viewBox="0 0 82 95" preserveAspectRatio="none" aria-hidden="true"><path d="M6 6h58v66a17 17 0 0 1-17 17H23A17 17 0 0 1 6 72V6Z"/><path d="M64 22h6a10 10 0 0 1 0 20h-6" fill="none"/></svg><figcaption>${"Coffee mug"} · 9.5 cm</figcaption></figure>
