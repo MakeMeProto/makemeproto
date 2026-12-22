@@ -4059,3 +4059,10 @@ body.ssort-on::after { content: ""; position: fixed; inset: 0; z-index: 59; back
   .pnudge { padding: 4px 10px; font-size: .78rem; }
   .pdp__price { font-size: 1.75rem; }
 }
+@media (max-width: 760px) {
+  .pdp__grid { gap: 14px; }
+  .pdp__form { padding: 14px 14px 16px; border-radius: 18px; margin-top: 10px; }
+  .pdp__form .ochip { height: 36px; padding: 0 12px; font-size: .86rem; }
+  .pdp__form .ochip small { font-size: .68rem; }
+  .pdp__form .ogroup__chips, .pdp__form .ogroup__swatches { gap: 6px; }
+}
