@@ -79,8 +79,8 @@
   // big black "Add to cart" (adds straight away, or opens the customise sheet when a name, photo or head size is needed)
   // + a small orange button: Buy now, or Customise for made-to-order designs
   const cardBtns = (p) => `<span class="pcard__btns"><button type="button" class="pcard__add" data-quick="add" data-id="${esc(p.id)}" aria-label="${"Add to cart"}: ${esc(p.title)}">${CART_SVG}<span>${"Add"}<i class="pcard__addmore"> ${"to cart"}</i></span></button>${needsChoice(p)
-    ? `<button type="button" class="pcard__buy" data-quick="custom" data-id="${esc(p.id)}" aria-label="${"Customise"} ${esc(p.title)}" title="${"Customise"}">${PEN_SVG}</button>`
-    : `<button type="button" class="pcard__buy" data-quick="buy" data-id="${esc(p.id)}" aria-label="${"Buy now"}: ${esc(p.title)}" title="${"Buy now"}">${BOLT_SVG}</button>`}</span>`;
+    ? `<button type="button" class="pcard__buy" data-quick="custom" data-id="${esc(p.id)}" aria-label="${"Customise"} ${esc(p.title)}" title="${"Customise"}">${PEN_SVG}<span class="pcard__buylab">${"Customise"}</span></button>`
+    : `<button type="button" class="pcard__buy" data-quick="buy" data-id="${esc(p.id)}" aria-label="${"Buy now"}: ${esc(p.title)}" title="${"Buy now"}">${BOLT_SVG}<span class="pcard__buylab">${"Buy now"}</span></button>`}</span>`;
   const card = (p) => { CARD_P.set(p.id, p); return `<div class="pcardw has-btns">${cardLink(p)}${heart(p, "wish--card")}${cardBtns(p)}</div>`; };
   // quick look: long-press a card and it grows into a small sheet (photo, price, colour, add to cart). A normal tap opens the page.
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
