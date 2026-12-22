@@ -279,7 +279,9 @@
     // a 1:1 picture: the product next to a coffee mug (9.5 cm) on a ruler, so people can judge the size
     function sizeGuide() {
       const h = sizeCm(); if (!h) return;
-      const max = Math.max(h, 9.5) * 1.15, px = (cm) => Math.round(cm / max * 300);
+      // one scale for the ruler, the product and the mug: as big as fits both the height and the width of the screen
+      const room = Math.min(window.innerWidth, 560) - 150, max = Math.max(h, 9.5) * 1.15;
+      const perCm = Math.min(300 / max, room / (h + 8.2 + 3)), px = (cm) => Math.round(cm * perCm);
       const ticks = Array.from({ length: Math.floor(max) + 1 }, (_, i) => i).map((i) => `<line x1="20" x2="${i % 5 ? 28 : 34}" y1="${330 - px(i)}" y2="${330 - px(i)}"/>${i % 5 === 0 && i ? `<text x="38" y="${334 - px(i)}">${i}</text>` : ""}`).join("");
       const mug = px(9.5), mw = px(8.2);
       const d = document.createElement("dialog"); d.className = "sizeg";
@@ -290,7 +292,7 @@
         <div class="sizeg__stage">
           <svg class="sizeg__ruler" viewBox="0 0 60 340" aria-hidden="true">${ticks}</svg>
           <div class="sizeg__items">
-            <figure class="sizeg__prod" style="height:${px(h)}px;width:${px(h)}px"><img src="${esc((p.images || [])[img] || (p.images || [])[0] || "")}" alt="${esc(p.title)}"><figcaption>${h} cm</figcaption></figure>
+            <figure class="sizeg__prod" style="height:${px(h)}px;width:${px(h)}px;max-width:none"><img src="${esc((p.images || [])[img] || (p.images || [])[0] || "")}" alt="${esc(p.title)}"><figcaption>${h} cm</figcaption></figure>
             <figure class="sizeg__mug" style="height:${mug}px;width:${mw}px"><svg viewBox="0 0 82 95" preserveAspectRatio="none" aria-hidden="true"><path d="M6 6h58v66a17 17 0 0 1-17 17H23A17 17 0 0 1 6 72V6Z"/><path d="M64 22h6a10 10 0 0 1 0 20h-6" fill="none"/></svg><figcaption>${"Coffee mug"} · 9.5 cm</figcaption></figure>
           </div>
         </div>
