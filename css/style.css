@@ -3468,3 +3468,7 @@ html[lang="hi"] .receipt .ccoupon__form::before { content: "Coupon hai? 🏷️"
 .tj__courier > span:nth-child(2) { flex: 1; min-width: 0; }
 @media (max-width: 560px) { .tj__go { margin-left: 0; flex-basis: 100%; padding-top: 8px; border-top: 1.5px dashed var(--line); } }
 .tj.is-now .tj__body { padding-bottom: 4px; }
+.sizeg__items { min-width: 0; }
+.sizeg__prod { flex: 0 1 auto; max-width: 62%; }
+.sizeg__prod img { width: 100%; height: 100%; max-width: none; object-fit: contain; object-position: bottom; }
+.sizeg__mug { flex: none; }
