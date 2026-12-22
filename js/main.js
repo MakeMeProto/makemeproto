@@ -237,7 +237,7 @@ function initNav() {
   const nav = $(".nav");
   const toggle = $("#navToggle");
   const links = $("#navLinks");
-  const onScroll = () => { nav.classList.toggle("is-scrolled", window.scrollY > 8); nav.classList.toggle("is-compact", window.scrollY > 64); };
+  const onScroll = () => { nav.classList.toggle("is-scrolled", window.scrollY > 8); };   // the header stays the same while scrolling (no folding logo: it made the bar jump on phones)
   window.addEventListener("scroll", onScroll, { passive: true });
   onScroll();
 
@@ -1574,51 +1574,182 @@ function initTrack() {
   ref.addEventListener("input", () => { const p = ref.selectionStart; ref.value = ref.value.toUpperCase().replace(/\s/g, ""); ref.setSelectionRange(p, p); });
   linkPaidReturn(q);
 
+  // the customer's journey: Confirmed → Printing → Quality check → Shipped → Delivered, each with the time it happened
+  const DOODLE = {
+    confirmed: '<path d="M14 6h20v36l-4-3-4 3-4-3-4 3-4-3z"/><path d="M19 16h10M19 23h10M19 30h6"/>',
+    printing: '<path d="M13 7h22v12H13z"/><path d="M18 19h12l-4 9h-4z"/><path d="M24 28v5"/><path d="M15 41c3-3 6 2 9-1s6 2 9-1"/>',
+    checked: '<circle cx="21" cy="21" r="11"/><path d="M29 29l10 10"/><path d="M16 18c2-3 6-4 9-2"/>',
+    shipped: '<path d="M8 16l16-8 16 8v18l-16 8-16-8z"/><path d="M8 16l16 8 16-8M24 24v18"/><path d="M16 12l16 8"/>',
+    delivered: '<path d="M7 22L24 8l17 14"/><path d="M12 18v21h24V18"/><path d="M20 39V28h8v11"/>',
+  };
+  const doodle = (k) => `<svg class="ts__doodle" viewBox="0 0 48 48" aria-hidden="true">${DOODLE[k]}</svg>`;
+  const JOURNEY = [
+    { key: ["Confirmed"], stage: 1, d: "confirmed", en: "Confirmed", hi: "Confirm", note: "Booked on our printer!" },
+    { key: ["Printing", "3D modeling"], stage: 3, d: "printing", en: "Printing", hi: "Print ho raha", note: "Layer by layer, hot off the nozzle" },
+    { key: ["Ready"], stage: 4, d: "checked", en: "Quality check", hi: "Quality check", note: "Checked, cleaned & packed with love" },
+    { key: ["Shipped"], stage: 5, d: "shipped", en: "Shipped", hi: "Raste mein", note: "Zooming to you with the courier" },
+    { key: ["Delivered"], stage: 6, d: "delivered", en: "Delivered", hi: "Pahunch gaya", note: "It's home. Enjoy it!" },
+  ];
+
+  const shortTime = (v) => String(v || "").replace(/ \d{4},.*$/, "").replace(/,.*$/, "");
+
+  // where "How did it turn out?" goes: the product's reviews (with the face picked), else the home page reviews
+  function reviewUrl(r, n) {
+    const it = r.shop && (r.shop.items || []).find((x) => x.id);
+    return it ? `product.html?id=${encodeURIComponent(it.id)}&n=${encodeURIComponent(it.slug || "")}&rate=${n}&ref=${encodeURIComponent(r.ref)}#reviews`
+      : `index.html?rate=${n}&ref=${encodeURIComponent(r.ref)}#feedback`;
+  }
+  // a little burst of filament confetti when an order is delivered (once per order per visit)
+  function confetti(box, ref) {
+    if (!box || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const k = "mmp-cheer-" + ref; try { if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, "1"); } catch (e) { /* no storage */ }
+    const cols = ["#FF5A1F", "#1FBF8F", "#FFD23F", "#141414", "#E5ECFF", "#FF9BC2"];
+    const wrap = document.createElement("div"); wrap.className = "tx__confetti"; wrap.setAttribute("aria-hidden", "true");
+    for (let i = 0; i < 46; i++) {
+      const b = document.createElement("i");
+      b.style.cssText = `left:${Math.random() * 100}%;background:${cols[i % cols.length]};--x:${(Math.random() * 2 - 1) * 90}px;--r:${Math.random() * 720 - 360}deg;animation-delay:${Math.random() * .5}s;width:${6 + Math.random() * 6}px;height:${10 + Math.random() * 10}px;border-radius:${Math.random() > .5 ? "50%" : "2px"}`;
+      wrap.appendChild(b);
+    }
+    box.appendChild(wrap); setTimeout(() => wrap.remove(), 3600);
+  }
+
+  // "Share my order story": a 1080×1350 card in our style, shared as an image (or downloaded)
+  async function shareStory(r) {
+    const stage = Math.max(0, Math.min(6, r.stage)), W = 1080, H = 1350;
+    const c = document.createElement("canvas"); c.width = W; c.height = H;
+    const g = c.getContext("2d");
+    try { await Promise.all(["700 150px Caveat", "800 60px 'Red Hat Display'", "500 34px 'Google Sans'", "700 70px Caveat"].map((f) => document.fonts.load(f))); } catch (e) { /* fonts may be missing */ }
+    g.fillStyle = "#141414"; g.fillRect(0, 0, W, H);
+    g.fillStyle = "rgba(255,255,255,.07)"; for (let x = 18; x < W; x += 36) for (let y = 18; y < H; y += 36) { g.beginPath(); g.arc(x, y, 2.4, 0, 7); g.fill(); }
+    const glow = g.createRadialGradient(W * .85, H * .2, 0, W * .85, H * .2, 600); glow.addColorStop(0, stage === 6 ? "rgba(31,191,143,.45)" : "rgba(255,90,31,.45)"); glow.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = glow; g.fillRect(0, 0, W, H);
+    // the picture, as a taped polaroid
+    const src = (r.photos || []).length ? r.photos[r.photos.length - 1].thumb : (r.shop && r.shop.items && r.shop.items[0] && r.shop.items[0].thumb) || "";
+    let img = null;
+    if (src) img = await new Promise((res) => { const i = new Image(); i.crossOrigin = "anonymous"; i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
+    g.save(); g.translate(W / 2 + 40, 660); g.rotate(.05);
+    g.fillStyle = "#fffdf8"; g.shadowColor = "rgba(0,0,0,.5)"; g.shadowBlur = 50; g.shadowOffsetY = 20; g.fillRect(-300, -330, 600, 690); g.shadowColor = "transparent";
+    if (img) { const sz = Math.min(img.width, img.height); g.drawImage(img, (img.width - sz) / 2, (img.height - sz) / 2, sz, sz, -270, -300, 540, 540); }
+    else { g.fillStyle = "#F4F1EA"; g.fillRect(-270, -300, 540, 540); }
+    g.fillStyle = "#141414"; g.font = "700 64px Caveat, cursive"; g.textAlign = "center";
+    const cap = (r.shop && r.shop.items && r.shop.items[0] && r.shop.items[0].title) || "My 3D print"; g.fillText(cap.length > 26 ? cap.slice(0, 25) + "…" : cap, 0, 315);
+    g.fillStyle = "rgba(255,220,140,.9)"; g.rotate(-.12); g.fillRect(-90, -360, 180, 50);
+    g.restore();
+    // the big word
+    const word = ["Ordered!", "Confirmed!", "Modelling…", "Printing…", "Quality check", "On its way!", "Delivered!"][stage];
+    g.save(); g.translate(80, 190); g.rotate(-.05); g.fillStyle = stage === 6 ? "#1FBF8F" : "#FF5A1F"; g.font = "700 150px Caveat, cursive"; g.textAlign = "left"; g.fillText(word, 0, 0); g.restore();
+    g.fillStyle = "#e9e4d8"; g.font = "800 46px 'Red Hat Display', sans-serif"; g.textAlign = "left"; g.fillText("My MakeMeProto order", 84, 260);
+    // five numbered stickers on a filament line
+    const y = 1110, x0 = 180, gap = 180;
+    g.strokeStyle = "#3a3a38"; g.lineWidth = 8; g.setLineDash([12, 14]); g.beginPath(); g.moveTo(x0, y); g.lineTo(x0 + gap * 4, y); g.stroke(); g.setLineDash([]);
+    const at = stage <= 0 ? -1 : [0, 0, 1, 1, 2, 3, 4][stage];
+    if (at > 0) { g.strokeStyle = stage === 6 ? "#1FBF8F" : "#FF5A1F"; g.beginPath(); g.moveTo(x0, y); g.lineTo(x0 + gap * at, y); g.stroke(); }
+    ["Confirmed", "Printing", "Checked", "Shipped", "Delivered"].forEach((t, i) => {
+      const x = x0 + gap * i, on = i <= at;
+      g.fillStyle = on ? (stage === 6 ? "#1FBF8F" : "#FF5A1F") : "#141414"; g.strokeStyle = on ? "#fffdf8" : "#6d6a63"; g.lineWidth = 4;
+      g.beginPath(); g.arc(x, y, 42, 0, 7); g.fill(); g.stroke();
+      g.fillStyle = on ? "#fff" : "#9a968c"; g.font = "700 56px Caveat, cursive"; g.textAlign = "center"; g.fillText(String(i + 1), x, y + 18);
+      g.fillStyle = on ? "#e9e4d8" : "#77736a"; g.font = "700 26px 'Red Hat Display', sans-serif"; g.fillText(t, x, y + 90);
+    });
+    g.fillStyle = "#FF5A1F"; g.font = "500 34px 'Google Sans', monospace"; g.textAlign = "center"; g.fillText("makemeproto.com", W / 2, H - 60);
+    const blob = await new Promise((res) => { try { c.toBlob(res, "image/png"); } catch (e) { res(null); } });
+    if (!blob) { toast({ kind: "error", title: "Couldn't make the picture", text: "Please try again.", timeout: 4000 }); return; }
+    const file = new File([blob], "my-makemeproto-order.png", { type: "image/png" });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: "My MakeMeProto order", text: word + " Made by MakeMeProto 🧡 makemeproto.com" }); } catch (e) { /* closed */ }
+    } else {
+      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
+      toast({ kind: "ok", title: "Picture saved", text: "Share it on Instagram or your WhatsApp status!", timeout: 4500 });
+    }
+  }
+
   function render(r) {
     const stopped = r.state === "cancelled" || r.state === "hold";
-    const at = stopped ? -1 : r.stage;
-    const steps = TRACK_STEPS.map((st, i) => `<li class="tstep${i < at || (i === at && r.stage === 6) ? " is-done" : ""}${i === at && r.stage !== 5 ? " is-now" : ""}">
-        <span class="tstep__dot" aria-hidden="true">${i < at || r.stage === 6 ? "✓" : st.icon}</span><span class="tstep__label">${T(st.hi, st.en)}</span></li>`).join("");
+    const stage = stopped ? 0 : Math.max(0, Math.min(6, r.stage)), times = r.times || {};
     const item = [r.item.quantity && r.item.quantity + " ×", r.item.material, r.item.colour && r.item.colour !== "Not sure" ? r.item.colour : "", r.item.infill && r.item.infill + " infill"].filter(Boolean).join(" · ");
     const sh = r.shop;
     const rows = [
-      ["Received", r.received],
+      ["Order placed", r.received],
       ["Expected by", r.expected],
       ...(sh ? [] : [["Item", item], ["Size", r.item.size], ["Website estimate", r.estimate]]),
-      ["Courier", r.courier],
-      ["Tracking number", r.tracking],
     ].filter(([, v]) => v);
     const pct = stopped ? 0 : Math.round((Math.max(0, r.stage) / 6) * 100);
-    out.innerHTML = `<div class="trackres__card${stopped ? " is-stopped" : ""}${r.stage === 6 ? " is-done" : ""}">
-      <div class="trackres__head">
-        <div>
-          <p class="trackres__ref mono">${"Order"} ${escHtml(r.ref)} · ${"Status"}: <b>${escHtml(r.status)}</b></p>
-          <h2 class="trackres__title">${escHtml(trackHeadline(r))}</h2>
-          <p class="trackres__next">${escHtml(trackNext(r))}</p>
+    const big = stopped ? (r.state === "hold" ? "⏸️" : "✖️") : ["🧾", "✅", "🧩", "🖨️", "🔍", "🚚", "🎉"][Math.max(0, Math.min(6, r.stage))];
+    const live = (r.photos || []).length ? r.photos[r.photos.length - 1] : null;
+    const hero = live ? live.thumb : (sh && sh.items && sh.items[0] && sh.items[0].thumb) || "";
+    const curIdx = stage <= 0 ? -1 : JOURNEY.findIndex((j) => j.stage >= stage || (stage === 2 && j.stage === 3));
+    // the courier box, shown inside the Shipped note
+    const courier = `<a class="tj__courier" href="${escHtml(r.courierUrl || "#")}" target="_blank" rel="noopener"><span class="tj__courierlogo" aria-hidden="true">📦</span><span><b>${escHtml(r.courier || "")}</b>${r.tracking ? `<small class="mono">${escHtml(r.tracking)}</small>` : ""}</span><span class="tj__go">${"Track parcel"} →</span></a>`;
+    const story = JOURNEY.map((j, i) => {
+      const last = i === JOURNEY.length - 1;
+      const now = i === curIdx || (stage === 6 && last), done = !now && (curIdx > i || stage === 6);
+      const when = j.key.map((k) => times[k]).find(Boolean);
+      const cls = done ? "is-done" : now ? "is-now" : "is-soon";
+      if (now) return `<li class="ts__step ${cls}"><span class="ts__num">${i + 1}<svg class="ts__scribble" viewBox="0 0 80 80" aria-hidden="true"><path d="M40 6C20 5 6 20 7 40s16 34 34 33 32-15 32-34S56 4 35 9"/></svg></span>
+        <div class="ts__card"><span class="ts__blob" aria-hidden="true"></span>${doodle(j.d)}<div class="ts__cardtxt"><b>${T(j.hi, j.en)}</b><p>${escHtml(j.note)}</p>${when ? `<small class="mono">${"since"} ${escHtml(shortTime(when))}</small>` : ""}</div>${j.stage === 5 && r.courier ? courier : ""}
+        <span class="ts__here" aria-hidden="true"><svg viewBox="0 0 60 30"><path d="M56 22C40 28 20 24 6 10m0 0 2 9m-2-9 9 1"/></svg>${stage === 6 ? "yay!" : "you are here"}</span></div></li>`;
+      return `<li class="ts__step ${cls}"><span class="ts__num">${i + 1}</span><div class="ts__txt"><b>${T(j.hi, j.en)}</b><small class="${done ? "mono" : "hand"}">${done ? (when ? escHtml(shortTime(when)) : "done") : "coming up"}</small></div></li>`;
+    }).join("");
+    const word = stopped ? (r.state === "hold" ? T("Hold pe hai", "On hold") : T("Cancel ho gaya", "Cancelled"))
+      : r.shop && r.shop.payment !== "paid" && stage === 0 ? T("Payment baaki", "Payment pending")
+      : [T("Mil gaya!", "Got it!"), T("Confirm!", "Confirmed!"), T("Model ban raha…", "Modelling…"), T("Print ho raha…", "Printing…"), T("Check ho raha", "Quality check"), T("Raste mein!", "On its way!"), T("Pahunch gaya!", "Delivered!")][stage];
+    const exp = String(r.expected || "").match(/(\d{1,2})\s+([A-Za-z]{3})/);
+    const firstItem = sh && sh.items && sh.items[0];
+    out.innerHTML = `<div class="trackres__card tx${stopped ? " is-stopped" : ""}${stage === 6 ? " is-done" : ""}">
+      <div class="tx__hero">
+        <div class="tx__copy">
+          <p class="tx__ref mono">${"Order"} ${escHtml(r.ref)} <button type="button" class="tx__refresh" data-refresh aria-label="${"Refresh"}">↻</button></p>
+          <h2 class="tx__word">${escHtml(word)}</h2>
+          <p class="tx__line">${escHtml((r.firstName ? r.firstName + ", " : "") + trackNext(r).replace(/^./, (c) => (r.firstName ? c.toLowerCase() : c)))}</p>
         </div>
-        <button type="button" class="btn btn--ghost btn--sm" data-refresh>↻ ${"Refresh"}</button>
+        ${hero ? `<figure class="tx__polaroid${live ? " is-live" : ""}">${live ? `<span class="tx__livetag mono">${"live"}</span>` : ""}<img src="${escHtml(hero)}" alt="" crossorigin="anonymous"><figcaption>${escHtml(live ? "Fresh from our printer!" : firstItem ? firstItem.title : "Your print")}</figcaption></figure>` : ""}
+        ${exp && stage < 6 && !stopped ? `<div class="tx__cal" aria-label="${"Arrives by"} ${escHtml(r.expected)}"><small>${stage >= 5 ? "arrives" : "arrives by"}</small><span class="tx__mon mono">${escHtml(exp[2].toUpperCase())}</span><b>${escHtml(exp[1])}</b></div>` : ""}
+        <svg class="tx__squig" viewBox="0 0 200 20" aria-hidden="true"><path d="M2 10c12-12 24 12 36 0s24 12 36 0 24 12 36 0 24 12 36 0 24 12 36 0"/></svg>
       </div>
-      ${stopped ? `<p class="trackres__banner">${r.state === "hold" ? "⏸️" : "✖️"} ${escHtml(r.status)}</p>`
-        : `<div class="tsteps-bar" style="--frac:${(pct / 100).toFixed(2)}"><ol class="tstepper" aria-label="${"Order progress"}">${steps}</ol></div>`}
-      ${r.update ? `<div class="trackres__update"><span aria-hidden="true">💬</span><div><b>${"Update from us"}</b><p>${escHtml(r.update)}</p></div></div>` : ""}
-      ${(r.photos || []).length ? `<div class="trackres__photos"><b>${"Photos of your print"}</b><div>${r.photos.map((ph) => `<a href="${escHtml(ph.full)}" target="_blank" rel="noopener"><img src="${escHtml(ph.thumb)}" alt="${"Order photo"}" loading="lazy"></a>`).join("")}</div></div>` : ""}
-      ${sh ? `<div class="trackres__shop">
-        <ul class="coitems">${(sh.items || []).map((x) => `<li class="coitem">${x.thumb ? `<img src="${escHtml(x.thumb)}" alt="" loading="lazy">` : `<span class="coitem__none" aria-hidden="true">🛍️</span>`}<div><b>${escHtml(x.title)}</b><small>${[x.option, x.size ? "Head " + x.size : "", x.material, x.colour, x.text ? `${x.textLabel || "Name"}: “${x.text}”` : ""].filter(Boolean).map(escHtml).join(" · ")}</small>${x.note ? `<small class="coitem__note">✏️ ${escHtml(x.note)}</small>` : ""}</div><span class="coitem__q mono">× ${x.qty}</span><b class="coitem__p">${inr(x.total)}</b></li>`).join("")}</ul>
-        <div class="trackres__pay">
-          <p class="csum__row"><span>${"Order total"}</span><b>${inr((sh.amounts || {}).total || 0)}</b></p>
-          <p class="csum__row csum__row--save"><span>${sh.payment === "paid" ? "Paid online" : "Payment"}</span><span>${sh.payment === "paid" ? inr(sh.paid) + (sh.method ? " · " + escHtml(sh.method.toUpperCase()) : "") : "Not paid yet"}</span></p>
-          ${sh.payment === "paid" && sh.paymentId ? `<p class="csum__row csum__row--muted"><span>Payment ID</span><span class="mono">${escHtml(sh.paymentId)}</span></p>` : ""}
-          ${sh.payment === "paid" && sh.paidAt ? `<p class="csum__row csum__row--muted"><span>Paid on</span><span>${escHtml(sh.paidAt)}</span></p>` : ""}
-          ${sh.due && sh.payment === "paid" ? `<p class="csum__row"><span>${"Due before dispatch"}</span><b>${inr(sh.due)}</b></p>` : ""}
-          ${sh.address ? `<p class="trackres__addr"><span class="mono">${"Delivering to"}</span>${escHtml(sh.address).replace(/\n/g, "<br>")}</p>` : ""}
-        </div>
+      ${stopped ? `<p class="trackres__banner">${escHtml(r.status)}</p>` : `<div class="tcard__journey"><p class="tcard__kicker mono">${"Your order's journey"}</p><ol class="ts">${story}</ol></div>`}
+      ${r.update ? `<div class="tp__update"><span class="tp__tape" aria-hidden="true"></span><b class="mono">${"Note from us"}</b><p>${escHtml(r.update)}</p></div>` : ""}
+      ${(r.photos || []).length ? `<div class="tx__photos"><p class="tx__h hand">${"Fresh from our printer"}</p><div class="tx__strip">${r.photos.slice().reverse().map((ph, i) => `<a href="${escHtml(ph.full)}" target="_blank" rel="noopener" style="--t:${[-3, 2.5, -1.5, 3][i % 4]}deg"><img src="${escHtml(ph.thumb)}" alt="${"Photo of your print"}" loading="lazy"></a>`).join("")}</div></div>` : ""}
+      ${stage === 6 ? `<div class="tx__love">
+        <p class="tx__h hand">${"How did it turn out?"}</p>
+        <div class="tx__faces">${[1, 2, 3, 4, 5].map((n) => `<a href="${escHtml(reviewUrl(r, n))}" aria-label="${n} out of 5">${mmpFace(n)}</a>`).join("")}</div>
+        <p class="tx__lovesub">${"Tap a face to leave a review. A photo makes our day!"} <a href="https://g.page/r/Cfby2bEkNkFhEAI/review" target="_blank" rel="noopener">${"Review us on Google"}</a></p>
+        ${sh && (sh.items || []).some((x) => x.id) ? `<div class="tx__again"><button type="button" class="xbtn xbtn--accent" data-reorder>${"Order this again"}</button>${sh.items[0].id ? `<a class="xbtn xbtn--swatch" href="product.html?id=${encodeURIComponent(sh.items[0].id)}&n=${encodeURIComponent(sh.items[0].slug || "")}"><span class="xbtn__dots" aria-hidden="true"><i></i><i></i><i></i></span>${"Another colour"}</a>` : ""}</div>` : ""}
       </div>` : ""}
-      ${rows.length ? `<dl class="trackres__info">${rows.map(([k, v]) => `<div><dt class="mono">${escHtml(k)}</dt><dd>${escHtml(v)}</dd></div>`).join("")}</dl>` : ""}
+      ${!stopped && stage < 6 ? `<label class="tx__wa"><input type="checkbox" data-wa${r.waUpdates ? " checked" : ""}><span class="tx__switch" aria-hidden="true"></span><span><b>${"Send me updates on WhatsApp"}</b><small>${"We'll message you when it moves to the next step."}</small></span></label>` : ""}
+      ${sh ? `<details class="tp__more">
+        <summary><span>🛍️ ${"Your order"}</span><b>${inr((sh.amounts || {}).total || 0)}</b></summary>
+        <ul class="coitems">${(sh.items || []).map((x) => `<li class="coitem">${x.thumb ? `<img src="${escHtml(x.thumb)}" alt="" loading="lazy">` : `<span class="coitem__none" aria-hidden="true">🛍️</span>`}<div><b>${escHtml(x.title)}</b><small>${[x.option, x.size ? "Head " + x.size : "", x.material, x.colour, x.text ? `${x.textLabel || "Name"}: “${x.text}”` : ""].filter(Boolean).map(escHtml).join(" · ")}</small>${x.note ? `<small class="coitem__note">✏️ ${escHtml(x.note)}</small>` : ""}</div><span class="coitem__q mono">× ${x.qty}</span><b class="coitem__p">${inr(x.total)}</b></li>`).join("")}</ul>
+        <p class="csum__row csum__row--save"><span>${sh.payment === "paid" ? "Paid online" : "Payment"}</span><span>${sh.payment === "paid" ? inr(sh.paid) + (sh.method ? " · " + escHtml(sh.method.toUpperCase()) : "") : "Not paid yet"}</span></p>
+        ${sh.payment === "paid" && sh.paymentId ? `<p class="csum__row csum__row--muted"><span>Payment ID</span><span class="mono">${escHtml(sh.paymentId)}</span></p>` : ""}
+        ${sh.payment === "paid" && sh.paidAt ? `<p class="csum__row csum__row--muted"><span>Paid on</span><span>${escHtml(sh.paidAt)}</span></p>` : ""}
+        ${sh.due && sh.payment === "paid" ? `<p class="csum__row"><span>${sh.cod ? "Pay on delivery (cash or UPI)" : "Due before dispatch"}</span><b>${inr(sh.due)}</b></p>` : ""}
+      </details>
+      ${sh.address ? `<details class="tp__more"><summary><span>📍 ${"Delivering to"}</span><b class="tp__short">${escHtml(String(sh.address).split("\n")[0])}</b></summary><p class="tp__addr">${escHtml(sh.address).replace(/\n/g, "<br>")}</p></details>` : ""}` : ""}
+      ${stage >= 5 && !stopped ? `<details class="tp__more tx__ret">
+        <summary><span>${"Something wrong? Return or replace"}</span></summary>
+        <form class="tx__retform" data-retform novalidate>
+          <div class="hp" aria-hidden="true"><label>Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+          <p class="tx__retlabel">${"What would you like?"}</p>
+          <div class="tx__chips">${["Replacement", "Return & refund", "Repair"].map((x, i) => `<label class="tx__chip"><input type="radio" name="type" value="${x}"${i ? "" : " checked"}><span>${x}</span></label>`).join("")}</div>
+          <p class="tx__retlabel">${"What went wrong?"}</p>
+          <div class="tx__chips">${["Arrived damaged", "Wrong item or colour", "Doesn't fit", "Not as expected", "Something else"].map((x) => `<label class="tx__chip"><input type="radio" name="reason" value="${escHtml(x)}"><span>${escHtml(x)}</span></label>`).join("")}</div>
+          ${sh && (sh.items || []).length > 1 ? `<p class="tx__retlabel">${"Which items?"}</p><div class="tx__chips">${sh.items.map((x) => `<label class="tx__chip"><input type="checkbox" name="item" value="${escHtml(x.title)}" checked><span>${escHtml(x.title)}</span></label>`).join("")}</div>` : ""}
+          <label class="field"><span>${"Tell us more"} <em>${"optional"}</em></span><textarea name="details" rows="3" maxlength="800" placeholder="${"e.g. the base cracked in one corner"}"></textarea></label>
+          <label class="field tx__retphotos"><span>📷 ${"Photos"} <em>${"up to 4, helps us fix it faster"}</em></span><span class="filepick"><input type="file" name="photos" accept="image/*" multiple data-retphotos><span class="filepick__hint" data-retphotoname>${"Add photos of the problem"}</span></span></label>
+          <p class="tx__rethint" data-rethint role="status"></p>
+          <button type="submit" class="btn btn--accent btn--block">${"Send request"}</button>
+          <p class="tx__retnote">${"We reply on WhatsApp within a day. See our"} <a href="refund.html">${"refund & replacement policy"}</a>.</p>
+        </form>
+      </details>` : ""}
+      ${!sh && rows.length ? `<dl class="trackres__info">${rows.map(([k, v]) => `<div><dt class="mono">${escHtml(k)}</dt><dd>${escHtml(v)}</dd></div>`).join("")}</dl>` : ""}
       <div class="trackres__actions">
-        <a class="btn btn--ink" href="${waLink(waFormat("Order status 🔍", [["Reference", r.ref], ["Status shown", r.status]], "Hi! I have a question about my order."))}" target="_blank" rel="noopener">💬 ${"Ask about this order on WhatsApp"}</a>
-        <button type="button" class="btn btn--ghost" data-another>${"Track another order"}</button>
+        <button type="button" class="xbtn xbtn--sticker" data-share><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 8 5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg><span>${"Share my order story"}</span></button>
+        <a class="xbtn xbtn--wa" href="${waLink(waFormat("Order status 🔍", [["Reference", r.ref], ["Status shown", r.status]], "Hi! I have a question about my order."))}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.3-.4.8-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.8 11.9 11.9 0 0 0 4.6 4c1.7.7 2.4.8 3.2.7.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3Z"/></svg><span>${"Ask us on WhatsApp"}</span></a>
+        ${r.invoice ? `<button type="button" class="xbtn xbtn--swatch" data-invoice><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5M12 11v6m0 0-3-3m3 3 3-3"/></svg><span>${"Download invoice"}</span></button>` : ""}
+        <button type="button" class="xbtn xbtn--link" data-another>${"Track another order"} <span aria-hidden="true">→</span></button>
       </div>
     </div>`;
+    if (stage === 6) confetti(out.querySelector(".tx"), r.ref);
     out.hidden = false;
     requestAnimationFrame(() => out.querySelector(".trackres__card")?.classList.add("show"));
     if (r.stage === 6 && !stopped) window.mmpGuide?.cheer?.();
@@ -1634,7 +1765,7 @@ function initTrack() {
     try {
       const r = await postEntry({ form: "track", fields: { ref: r0, phone: p0 }, website: honeypot(form), source: location.hostname || "local file" });
       if (r && r.ok) {
-        last = r; render(r);
+        last = r; lastPhone = p0; render(r); remember(r, p0);
         if (scroll) out.scrollIntoView({ behavior: "smooth", block: "start" });
         history.replaceState(null, "", location.pathname + "?ref=" + encodeURIComponent(r.ref));
       } else {
@@ -1647,8 +1778,136 @@ function initTrack() {
   }
 
   form.addEventListener("submit", (e) => { e.preventDefault(); lookup(); });
+
+  // "Download invoice": the same PDF the app makes, drawn here (js/invoice.js loads only when asked)
+  async function downloadInvoice(btn) {
+    const label = btn.querySelector("span"), was = label.textContent;
+    label.textContent = "Making your invoice…"; btn.disabled = true;
+    try {
+      if (!window.mmpInvoicePdf) await new Promise((res, rej) => { const s = document.createElement("script"); s.src = "js/invoice.js?v=" + (document.querySelector('script[src*="main.js"]')?.src.split("v=")[1] || "1"); s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+      const data = demo ? { ok: true, doc: { type: "Invoice", number: "INV-2026-0042", date: "2026-12-19", customer: "Aarav Shah", phone: "9876543210", ref: last.ref,
+          items: [{ name: "Moon lamp · Warm white", qty: 1, rate: 899, was: 1099 }, { name: "Shipping", qty: 1, rate: 99, was: 0 }, { name: "Packaging", qty: 1, rate: 49, was: 0 }, { name: "Gift wrap", qty: 1, rate: 49, was: 0 }],
+          subtotal: 1096, discount: 0, gst: 0, total: 1096, customerGstin: "", paid: 1096 }, settings: { gstPct: 0, quoteValidDays: 7, business: { name: "MakeMeProto", address: "Ahmedabad, Gujarat", email: "contact@makemeproto.com" } } }
+        : await postEntry({ form: "invoice", fields: { ref: last.ref, phone: lastPhone || phone.value } });
+      if (!data || !data.ok) { toast({ kind: "error", title: "Invoice not ready", text: (data && data.message) || "Please try again.", timeout: 5000 }); return; }
+      const blob = await window.mmpInvoicePdf(data), name = data.doc.number + ".pdf";
+      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+      toast({ kind: "ok", title: "Invoice downloaded", text: name, timeout: 3500 });
+    } catch (err) { toast({ kind: "error", title: "Couldn't make the invoice", text: "Please try again.", timeout: 4500 }); }
+    finally { label.textContent = was; btn.disabled = false; }
+  }
+
+  // orders tracked on this phone, so next time it's one tap (kept only in this browser)
+  let lastPhone = "";
+  const SAVED = "mmp-orders";
+  const mine = () => { try { return JSON.parse(localStorage.getItem(SAVED) || "[]").filter((x) => x && x.ref && x.phone); } catch (e) { return []; } };
+  const keepMine = (list) => { try { localStorage.setItem(SAVED, JSON.stringify(list.slice(0, 8))); } catch (e) { /* no storage */ } };
+  // an order just placed at checkout joins the list
+  try { const lo = JSON.parse(localStorage.getItem("mmp-last-order") || "null"); if (lo && lo.ref && lo.phone && !mine().some((x) => x.ref === lo.ref)) keepMine([{ ref: lo.ref, phone: lo.phone, at: Date.now() }, ...mine()]); } catch (e) { /* ignore */ }
+  function remember(r, ph) {
+    const it = r.shop && r.shop.items && r.shop.items[0];
+    keepMine([{ ref: r.ref, phone: ph, title: it ? it.title + (r.shop.items.length > 1 ? " + " + (r.shop.items.length - 1) + " more" : "") : (r.item && r.item.material ? "3D print · " + r.item.material : "3D print"),
+      thumb: (r.photos || []).length ? r.photos[r.photos.length - 1].thumb : it ? it.thumb || "" : "", status: r.status, at: Date.now() }, ...mine().filter((x) => x.ref !== r.ref)]);
+    drawMine();
+  }
+  const myBox = $("#myOrders");
+  function drawMine() {
+    if (!myBox) return;
+    const list = mine();
+    myBox.hidden = !list.length;
+    myBox.innerHTML = list.length ? `<p class="myorders__h hand">${list.length === 1 ? "Your order" : "Your orders"}</p><ul class="clines myorders__list">${list.map((x, i) => `<li class="cline${last && last.ref === x.ref ? " is-on" : ""}" style="--tilt:${[-3, 2, -1.5, 3][i % 4]}deg">
+        <button type="button" class="cline__media" data-mine="${escHtml(x.ref)}" tabindex="-1" aria-hidden="true">${x.thumb ? `<img class="cline__img" src="${escHtml(x.thumb)}" alt="" loading="lazy">` : `<span class="cline__img cline__img--none">📦</span>`}</button>
+        <div class="cline__info">
+          <button type="button" class="cline__title myord__title" data-mine="${escHtml(x.ref)}">${escHtml(x.title || "Order " + x.ref)}</button>
+          <p class="cline__opts"><span class="mono">${escHtml(x.ref)}</span>${x.status ? ` · ${escHtml(x.status)}` : ""}</p>
+          <div class="cline__row"><button type="button" class="cline__remove" data-forget="${escHtml(x.ref)}">${"Remove"}</button></div>
+        </div>
+        <div class="cline__end"><button type="button" class="myord__open" data-mine="${escHtml(x.ref)}">${"Track"} →</button></div>
+      </li>`).join("")}</ul><p class="myorders__or mono">${"or track another"}</p>` : "";
+  }
+  myBox?.addEventListener("click", (e) => {
+    const go = e.target.closest("[data-mine]"), x = e.target.closest("[data-forget]");
+    if (x) { keepMine(mine().filter((o) => o.ref !== x.dataset.forget)); drawMine(); return; }
+    if (go) { const o = mine().find((m) => m.ref === go.dataset.mine); if (o) { ref.value = o.ref; phone.value = o.phone; lookup(); } }
+  });
+  drawMine();
+  // came back without a reference: open the latest order straight away
+  if (!q && !new URLSearchParams(location.search).get("demo") && mine().length && formsOn()) {
+    const o = mine()[0]; ref.value = o.ref; phone.value = o.phone; setTimeout(() => lookup(false), 50);
+  }
+  // TEST site only: track.html?demo=printing (or confirmed, ready, shipped, delivered, hold) shows a sample order
+  const demo = new URLSearchParams(location.search).get("demo");
+  if (demo && /github\.io$|^localhost$|^127\./.test(location.hostname)) {
+    const at = { confirmed: 1, modeling: 2, printing: 3, ready: 4, shipped: 5, delivered: 6, hold: -1 }[demo] ?? 3;
+    const all = { Confirmed: "19 Dec 2026, 11:20", "3D modeling": "19 Dec 2026, 16:05", Printing: "20 Dec 2026, 09:40", Ready: "21 Dec 2026, 18:15", Shipped: "22 Dec 2026, 12:30", Delivered: "24 Dec 2026, 15:10" };
+    const keep = ["Confirmed", "3D modeling", "Printing", "Ready", "Shipped", "Delivered"].slice(0, Math.max(0, at));
+    const label = { 1: "Confirmed", 2: "3D modeling", 3: "Printing", 4: "Ready", 5: "Shipped", 6: "Delivered", "-1": "On hold" }[at];
+    last = { ok: true, ref: "Q-2612-DMO", firstName: "Aarav", status: label, stage: at, state: at < 0 ? "hold" : at === 6 ? "delivered" : "active",
+      received: "19 Dec 2026", expected: "29 Dec 2026", item: {}, invoice: true, times: Object.fromEntries(keep.map((k) => [k, all[k]])),
+      courier: at >= 5 ? "Delhivery" : "", tracking: at >= 5 ? "1490 2231 8876" : "", courierUrl: "https://www.delhivery.com/track/package/149022318876",
+      update: at === 3 ? "Your lamp is about 60% printed. Looking lovely in Sage green! 🌿" : "",
+      photos: at >= 3 ? [{ thumb: "assets/shop-sample/moon-lamp.jpg", full: "assets/shop-sample/moon-lamp.jpg" }, { thumb: "assets/shop-sample/moon-lamp-2.jpg", full: "assets/shop-sample/moon-lamp-2.jpg" }] : [],
+      shop: { payment: "paid", paid: 1148, method: "upi", paidAt: "19 Dec 2026, 11:02", items: [{ id: "P-SAMPLE01", slug: "moon-lamp", title: "Moon lamp", colour: "Warm white", qty: 1, total: 899, thumb: "assets/shop-sample/moon-lamp.jpg" }],
+        amounts: { total: 1148 }, address: "Aarav Shah\nB-12, Sunrise Apartments\nBopal, Ahmedabad 380058" } };
+    ref.value = last.ref; phone.value = "98765 43210"; render(last);
+  }
+  // return / replacement request: photos upload first, then the request goes to the Inbox in the app
+  let retPhotos = [];
+  out.addEventListener("change", async (e) => {
+    const fi = e.target.closest("[data-retphotos]");
+    if (!fi) return;
+    const name = $("[data-retphotoname]", out), files = [...fi.files].slice(0, 4);
+    retPhotos = [];
+    if (!files.length) { name.textContent = "Add photos of the problem"; return; }
+    if (demo) { name.textContent = `📷 ${files.length} ${files.length === 1 ? "photo" : "photos"} added ✓`; return; }
+    name.textContent = "Uploading…";
+    for (const f of files) {
+      try {
+        const small = await shrinkPhoto(f);
+        const res = await fetch(CONFIG.forms.endpoint, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ form: "photo", name: small === f ? f.name : f.name.replace(/\.[^.]+$/, "") + ".jpg", data: await toBase64(small), product: "return " + (last ? last.ref : "") }) }).then((x) => x.json());
+        if (res && res.ok) retPhotos.push(res.id);
+      } catch (err) { /* skip that one */ }
+    }
+    name.textContent = retPhotos.length ? `📷 ${retPhotos.length} ${retPhotos.length === 1 ? "photo" : "photos"} added ✓` : "The photos didn't upload. You can send the request anyway.";
+  });
+  out.addEventListener("submit", async (e) => {
+    const f = e.target.closest("[data-retform]");
+    if (!f) return;
+    e.preventDefault();
+    const hint = $("[data-rethint]", f), fd = new FormData(f), btn = $("button[type=submit]", f);
+    if (!fd.get("reason")) { setHint(hint, "Please choose what went wrong.", true); return; }
+    if (fd.get("reason") === "Something else" && String(fd.get("details") || "").trim().length < 5) { setHint(hint, "Tell us a little about what went wrong.", true); return; }
+    setHint(hint, "");
+    if (demo) { f.innerHTML = `<p class="tx__retdone"><b>${"Request sent!"}</b> ${"We'll WhatsApp you within a day."}</p>`; return; }
+    busy(btn, true, "Sending…");
+    try {
+      const r = await postEntry({ form: "returnreq", fields: { ref: last.ref, phone: lastPhone || phone.value }, type: fd.get("type"), reason: fd.get("reason"),
+        details: String(fd.get("details") || ""), items: fd.getAll("item"), photos: retPhotos, website: fd.get("website") || "" });
+      if (r && r.ok) f.innerHTML = `<p class="tx__retdone"><b>${"Request sent!"}</b> ${"We'll WhatsApp you within a day."}${r.ref ? ` <span class="mono">${escHtml(r.ref)}</span>` : ""}</p>`;
+      else { busy(btn, false); setHint(hint, (r && r.message) || "That didn't send. Please try again.", true); }
+    } catch (err) { busy(btn, false); setHint(hint, "No internet? Please try again.", true); }
+  });
+  out.addEventListener("change", async (e) => {
+    const t = e.target.closest("[data-wa]");
+    if (!t || !last) return;
+    if (demo) { toast({ kind: "ok", title: t.checked ? "WhatsApp updates on" : "WhatsApp updates off", timeout: 3000 }); return; }
+    try {
+      const res = await postEntry({ form: "waupdates", fields: { ref: last.ref, phone: lastPhone || phone.value }, on: t.checked });
+      if (res && res.ok) toast({ kind: "ok", title: t.checked ? "We'll WhatsApp you updates" : "WhatsApp updates turned off", timeout: 3500 });
+      else { t.checked = !t.checked; toast({ kind: "error", title: "That didn't save", text: (res && res.message) || "Please try again.", timeout: 4000 }); }
+    } catch (err) { t.checked = !t.checked; toast({ kind: "error", title: "No internet?", text: "Please try again.", timeout: 4000 }); }
+  });
   out.addEventListener("click", (e) => {
-    if (e.target.closest("[data-refresh]")) lookup(false);
+    if (e.target.closest("[data-share]") && last) { shareStory(last); return; }
+    const ib = e.target.closest("[data-invoice]");
+    if (ib && last) { downloadInvoice(ib); return; }
+    if (e.target.closest("[data-reorder]") && last && last.shop && window.mmpCart) {
+      last.shop.items.filter((x) => x.id).forEach((x) => mmpCart.add({ id: x.id, slug: x.slug, title: x.title, thumb: x.thumb, price: Math.round((x.total || 0) / Math.max(1, x.qty || 1)),
+        option: x.option || "", size: x.size || "", material: x.material || "", colour: x.colour || "", text: x.text || "", textLabel: x.textLabel || "", qty: x.qty || 1 }));
+      location.href = "cart.html"; return;
+    }
+    if (e.target.closest("[data-refresh]")) { if (demo) return; lookup(false); }
     if (e.target.closest("[data-another]")) { out.hidden = true; ref.value = ""; ref.focus(); form.scrollIntoView({ behavior: "smooth", block: "center" }); history.replaceState(null, "", location.pathname); }
   });
   addEventListener("mmp:lang", () => { if (last && !out.hidden) render(last); });
@@ -1675,24 +1934,38 @@ function linkPaidReturn(ref) {
 }
 
 /* ---------- Reviews: on each product page and the home page; new ones wait for our approval ---------- */
+// ratings as faces instead of stars: 1 😞 · 2 😐 · 3 🙂 · 4 😊 · 5 🤩
+const FACES = ["", "😞", "😐", "🙂", "😊", "🤩"];
+window.mmpFace = (n) => FACES[Math.max(1, Math.min(5, Math.round(Number(n) || 0)))];
 function initReviews() {
   $$("[data-reviews]").forEach((box) => {
     const fromUrl = box.dataset.productParam ? new URLSearchParams(location.search).get(box.dataset.productParam) || "" : "";
     const product = box.dataset.product || fromUrl;
     const list = $("[data-rv-list]", box), sum = $("[data-rv-summary]", box), form = $("[data-rv-form]", box), toggle = $("[data-rv-write]", box);
-    const stars = (n) => "★★★★★".slice(0, n) + "☆☆☆☆☆".slice(0, 5 - n);
-    let rating = 0;
+    const face = (n) => mmpFace(n);
+    let rating = 0, data = null, order = "recent", photoId = "";
 
     // reviews as sticky notes: four paper colours and small tilts, like the notes on the About page
     const NOTES = ["#fff1a8", "#ffd9c7", "#cfeee2", "#e3e0ff"], TILTS = [-2, 1.5, -1, 2, -1.5, 1];
+    const tools = $("[data-rv-tools]", box);
     function show(r) {
-      const items = (r && r.ok && r.reviews) || [];
+      if (r) data = r;
+      r = data;
+      let items = ((r && r.ok && r.reviews) || []).slice();
+      if (order === "top") items.sort((a, b) => b.rating - a.rating);
+      if (order === "photos") items = items.filter((x) => x.photo).concat(items.filter((x) => !x.photo));
       sum.innerHTML = items.length
-        ? `<span class="rv__stamp"><b>${r.average.toFixed(1)}</b><span class="rv__stars" aria-hidden="true">${stars(Math.round(r.average))}</span><span class="hand">${r.count} happy ${r.count === 1 ? "review" : "reviews"}</span></span>`
+        ? `<span class="rv__stamp"><b>${r.average.toFixed(1)}</b><span class="rv__face" aria-hidden="true">${face(r.average)}</span><span class="hand">${r.count} happy ${r.count === 1 ? "review" : "reviews"}</span></span>`
         : "";
+      // sort chips; "With photos" only when a review has one
+      if (tools) {
+        tools.hidden = !items.length;
+        const hasPhotos = items.some((x) => x.photo); const pb = $('[data-rv-sort="photos"]', box); if (pb) pb.hidden = !hasPhotos;
+      }
       list.innerHTML = items.length
         ? items.map((x, i) => `<article class="rv__card" style="--n:${NOTES[i % NOTES.length]};--tilt:${TILTS[i % TILTS.length]}deg">
-            <p class="rv__head"><span class="rv__stars" aria-label="${x.rating} out of 5">${stars(x.rating)}</span>${x.verified ? `<span class="rv__badge">✓ Verified buyer</span>` : ""}</p>
+            <p class="rv__head"><span class="rv__face rv__face--card" role="img" aria-label="${x.rating} out of 5">${face(x.rating)}</span>${x.verified ? `<span class="rv__badge">✓ Verified buyer</span>` : ""}</p>
+            ${x.photo ? `<a class="rv__pic" href="${escHtml(x.photo.replace(/=w\d+$/, "=w1600"))}" target="_blank" rel="noopener"><img src="${escHtml(x.photo)}" alt="Photo from ${escHtml(x.name)}" loading="lazy"></a>` : ""}
             <p class="rv__text"><span class="rv__q rv__q--open" aria-hidden="true">“</span>${escHtml(x.text)}<span class="rv__q rv__q--close" aria-hidden="true">”</span></p>
             <p class="rv__by"><span class="hand">— ${escHtml(x.name)}</span><span class="mono">${escHtml(x.date)}</span></p>
             ${!product && x.product ? `<a class="rv__product" href="product.html?id=${encodeURIComponent(x.productId)}">${escHtml(x.product)} →</a>` : ""}
@@ -1743,6 +2016,24 @@ function initReviews() {
         .then((x) => x.json()).then(show).catch(() => show(null));
     } else show(null);
 
+    $$("[data-rv-sort]", box).forEach((b) => b.addEventListener("click", () => {
+      order = b.dataset.rvSort;
+      $$("[data-rv-sort]", box).forEach((x) => { const on = x === b; x.classList.toggle("is-on", on); x.setAttribute("aria-pressed", String(on)); });
+      show(null); list.scrollTo({ left: 0, behavior: "smooth" });
+    }));
+    // an optional photo with the review: uploaded first, shown once we approve the review
+    const photoIn = $("[data-rv-photo]", form), photoName = $("[data-rv-photoname]", form);
+    photoIn?.addEventListener("change", async () => {
+      const f = photoIn.files[0]; photoId = "";
+      if (!f) { photoName.textContent = "Show us your print in its new home"; return; }
+      if (!formsOn()) { photoName.textContent = "Photos can't be added right now."; return; }
+      photoName.textContent = "Uploading " + f.name + "…";
+      try {
+        const small = await shrinkPhoto(f);
+        const res = await fetch(CONFIG.forms.endpoint, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ form: "photo", name: small === f ? f.name : f.name.replace(/\.[^.]+$/, "") + ".jpg", data: await toBase64(small), product: "review", website: honeypot(form) }) }).then((x) => x.json());
+        if (res && res.ok) { photoId = res.id; photoName.textContent = "📷 " + f.name + " added ✓"; } else photoName.textContent = (res && res.message) || "The photo didn't upload.";
+      } catch (e) { photoName.textContent = "The photo didn't upload. Please try again."; }
+    });
     toggle?.addEventListener("click", () => {
       form.hidden = !form.hidden;
       toggle.setAttribute("aria-expanded", String(!form.hidden));
@@ -1750,9 +2041,20 @@ function initReviews() {
     });
     const MOODS = ["", "Oops 😕", "Hmm, okay 😐", "Pretty good 🙂", "Nice! 😊", "Loved it! 🤩"], mood = $("[data-rv-mood]", form);
     function paintStars() {
-      $$("[data-star]", form).forEach((x) => { const n = Number(x.dataset.star); x.classList.toggle("is-on", n <= rating); x.setAttribute("aria-checked", String(n === rating)); });
+      $$("[data-star]", form).forEach((x) => { const n = Number(x.dataset.star); x.classList.toggle("is-on", n === rating); x.classList.toggle("is-dim", rating > 0 && n !== rating); x.setAttribute("aria-checked", String(n === rating)); });
       if (mood) mood.textContent = MOODS[rating] || "";
     }
+    // from the Track page ("How did it turn out?"): open the form with that face picked and the order number filled in
+    const sp = new URLSearchParams(location.search), pre = Number(sp.get("rate"));
+    let tries = 0;
+    if (pre >= 1 && pre <= 5) (function openWhenShown() {
+      if (box.hidden && tries++ < 30) { setTimeout(openWhenShown, 300); return; }
+      if (form.hidden) toggle?.click();
+      $(`[data-star="${pre}"]`, form)?.click();
+      const rf = $('input[name="ref"]', form); if (rf && sp.get("ref")) rf.value = sp.get("ref").toUpperCase().slice(0, 12);
+      try { const lo = JSON.parse(localStorage.getItem("mmp-orders") || "[]").find((x) => x.ref === sp.get("ref")); if (lo) { const ph = $('input[name="phone"]', form); if (ph && !ph.value) ph.value = lo.phone; } } catch (e) { /* ignore */ }
+      form.scrollIntoView({ behavior: "smooth", block: "center" });
+    })();
     $$("[data-star]", form).forEach((b) => b.addEventListener("click", () => {
       rating = Number(b.dataset.star);
       paintStars();
@@ -1763,15 +2065,15 @@ function initReviews() {
       const hint = $("[data-rv-hint]", form), btn = $("button[type=submit]", form), f = new FormData(form);
       const name = String(f.get("name") || "").trim(), text = String(f.get("text") || "").trim();
       if (name.length < 2) { setHint(hint, "Please add your name.", true); return; }
-      if (!rating) { setHint(hint, "Tap the stars to rate it.", true); return; }
+      if (!rating) { setHint(hint, "Tap a face to rate it.", true); return; }
       if (text.length < 10) { setHint(hint, "Write a few words about it.", true); return; }
       if (!formsOn()) { setHint(hint, "Reviews aren't open right now. Please WhatsApp us instead.", true); return; }
       setHint(hint, ""); busy(btn, true, "Sending…");
       try {
         const res = await fetch(CONFIG.forms.endpoint, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({
-          form: "review", product, name, rating, text, ref: String(f.get("ref") || "").trim(), phone: String(f.get("phone") || "").trim(), website: honeypot(form) }) }).then((x) => x.json());
+          form: "review", product, name, rating, text, photo: photoId, ref: String(f.get("ref") || "").trim(), phone: String(f.get("phone") || "").trim(), website: honeypot(form) }) }).then((x) => x.json());
         if (res && res.ok) {
-          form.reset(); rating = 0; paintStars();
+          form.reset(); rating = 0; photoId = ""; paintStars(); if (photoName) photoName.textContent = "Show us your print in its new home";
           form.hidden = true; toggle?.setAttribute("aria-expanded", "false");
           toast({ kind: "ok", icon: "🙏", title: "Thank you for your review!", text: "It will show here once we've read it.", timeout: 8000 });
         } else setHint(hint, (res && res.message) || "That didn't go through. Please try again.", true);
@@ -2425,6 +2727,9 @@ function initBirth() {
   try { seen = localStorage.getItem("mmp-born") === "1"; } catch (e) {}
   const force = /[?&]intro\b/.test(location.search);
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // only on the home page: shop, product and other pages open straight away (and count as seen)
+  const home = !document.body.dataset.page || document.body.dataset.page === "index";
+  if (!home && !force) { try { localStorage.setItem("mmp-born", "1"); } catch (e) {} return false; }
   if ((seen && !force) || (reduce && !force) || !Element.prototype.animate) return false;
   const remember = () => { try { localStorage.setItem("mmp-born", "1"); } catch (e) {} };
 
@@ -2540,6 +2845,7 @@ function initBirth() {
     window.dispatchEvent(new Event("mmp:born"));
   }
   $o(".born__skip").addEventListener("click", () => finish(true));
+  setTimeout(() => finish(true), 5000);   // never longer than 5 seconds
   ov.addEventListener("click", (e) => { if (e.target === ov) finish(true); });
   addEventListener("keydown", function k(e) { if (e.key === "Escape") { removeEventListener("keydown", k); finish(true); } });
 
@@ -2751,3 +3057,105 @@ document.addEventListener("DOMContentLoaded", () => {
   initProto();
   initReveal();
 });
+
+/* ---------- Emoji: Microsoft's Fluent Flat set everywhere (MIT licence) ----------
+   Each emoji in the page is wrapped as <span class="emo"> with its Fluent picture as the background; the character
+   stays inside (see-through), so copying text and code that reads textContent still work. Pictures come from jsDelivr's
+   fast CDN (one cached file per emoji); HAVE lists the exact file names of the ones the site uses. */
+(() => {
+  const HAVE = new Set(["1f195", "1f300", "1f31f", "1f331", "1f338", "1f33f", "1f380", "1f381", "1f382", "1f389", "1f38a", "1f393", "1f39e-fe0f", "1f3a2", "1f3a5", "1f3a8", "1f3ac", "1f3e0", "1f3ea", "1f3f7-fe0f", "1f440", "1f446", "1f447", "1f44b", "1f44d", "1f44e", "1f44f", "1f48c", "1f494", "1f499", "1f49a", "1f49b", "1f49c", "1f4a1", "1f4a7", "1f4aa", "1f4ac", "1f4ad", "1f4af", "1f4b0", "1f4b3", "1f4b5", "1f4b8", "1f4bc", "1f4c2", "1f4c5", "1f4c9", "1f4ca", "1f4cc", "1f4cd", "1f4cf", "1f4d0", "1f4d2", "1f4dc", "1f4e4", "1f4e6", "1f4f1", "1f4f2", "1f4f6", "1f4f7", "1f4f8", "1f4f9", "1f4ff", "1f501", "1f504", "1f50c", "1f50d", "1f50e", "1f511", "1f512", "1f514", "1f516", "1f517", "1f525", "1f527", "1f549-fe0f", "1f578-fe0f", "1f58a-fe0f", "1f5a4", "1f5a8-fe0f", "1f5bc-fe0f", "1f5d1-fe0f", "1f600", "1f601", "1f602", "1f603", "1f604", "1f605", "1f606", "1f607", "1f609", "1f60a", "1f60b", "1f60d", "1f60e", "1f60f", "1f610", "1f611", "1f612", "1f613", "1f614", "1f615", "1f616", "1f618", "1f61b", "1f61c", "1f61e", "1f61f", "1f620", "1f621", "1f622", "1f623", "1f624", "1f625", "1f626", "1f627", "1f628", "1f629", "1f62a", "1f62b", "1f62c", "1f62d", "1f62e", "1f62f", "1f630", "1f631", "1f632", "1f633", "1f634", "1f635", "1f636", "1f637", "1f641", "1f642", "1f643", "1f644", "1f645", "1f64b", "1f64c", "1f64f", "1f680", "1f69a", "1f6aa", "1f6cd-fe0f", "1f6d2", "1f6df", "1f6e0-fe0f", "1f90d", "1f910", "1f912", "1f914", "1f915", "1f917", "1f91d", "1f91e", "1f922", "1f923", "1f924", "1f927", "1f929", "1f92a", "1f92b", "1f92d", "1f92e", "1f92f", "1f970", "1f971", "1f973", "1f974", "1f97a", "1f9e1", "1f9e9", "1f9ea", "1f9f2", "1f9f5", "1f9fe", "1fa7a", "1fa94", "1faa7", "1fab4", "1fae5", "2194-fe0f", "23f1-fe0f", "23f3", "23f8-fe0f", "25b6-fe0f", "2615", "2665-fe0f", "267b-fe0f", "26a0-fe0f", "26a1", "2705", "270b", "270c-fe0f", "270d-fe0f", "270f-fe0f", "2716-fe0f", "2728", "274c", "2764-fe0f", "2b06-fe0f", "2b07-fe0f", "2b50"]);
+  let RE;
+  try { RE = new RegExp("\\p{Extended_Pictographic}(?:\\uFE0F|\\u20E3|[\\u{1F3FB}-\\u{1F3FF}])*(?:\\u200D\\p{Extended_Pictographic}(?:\\uFE0F|[\\u{1F3FB}-\\u{1F3FF}])*)*", "gu"); } catch (e) { return; }
+  const CDN = "https://cdn.jsdelivr.net/npm/@lobehub/fluent-emoji-flat@1.1.0/assets/";
+  const SKIP = /^(SCRIPT|STYLE|TEXTAREA|INPUT|SELECT|OPTION|CODE|PRE|TITLE|NOSCRIPT|CANVAS)$/;
+  const tried = new Map();   // remote names that failed → fall back to the phone's own emoji
+  function pick(s) {
+    const cps = [...s].map((c) => c.codePointAt(0).toString(16)), a = cps.join("-"), b = cps.filter((x) => x !== "fe0f").join("-");
+    for (const n of [a, b, a + "-fe0f"]) if (HAVE.has(n)) return { url: CDN + n + ".svg" };
+    const first = cps[0];
+    const real = parseInt(first, 16) >= 0x1f000 || s.includes("\uFE0F");
+    return real ? { url: CDN + (s.includes("\uFE0F") ? a : a + "-fe0f") + ".svg", alt: CDN + b + ".svg", remote: true } : null;
+  }
+  function wrap(node) {
+    const t = node.nodeValue;
+    RE.lastIndex = 0;
+    if (!RE.test(t)) return;
+    RE.lastIndex = 0;
+    const frag = document.createDocumentFragment();
+    let at = 0, m, changed = false;
+    while ((m = RE.exec(t))) {
+      const p = pick(m[0]);
+      if (!p) continue;
+      changed = true;
+      if (m.index > at) frag.appendChild(document.createTextNode(t.slice(at, m.index)));
+      const sp = document.createElement("span");
+      sp.className = "emo"; sp.textContent = m[0];
+      sp.style.setProperty("--e", `url("${p.url}")`);
+      if (p.remote) check(sp, p);
+      frag.appendChild(sp);
+      at = m.index + m[0].length;
+    }
+    if (!changed) return;
+    if (at < t.length) frag.appendChild(document.createTextNode(t.slice(at)));
+    node.parentNode.replaceChild(frag, node);
+  }
+  function check(sp, p) {
+    const done = tried.get(p.url);
+    if (done === false) { sp.classList.add("emo--off"); return; }
+    if (done === true) return;
+    const i = new Image();
+    i.onload = () => tried.set(p.url, true);
+    i.onerror = () => {
+      const j = new Image();
+      j.onload = () => { sp.style.setProperty("--e", `url("${p.alt}")`); };
+      j.onerror = () => { tried.set(p.url, false); sp.classList.add("emo--off"); };
+      j.src = p.alt;
+    };
+    i.src = p.url;
+  }
+  function scan(root) {
+    if (!root) return;
+    if (root.nodeType === 3) { const pe = root.parentElement; if (pe && !SKIP.test(pe.nodeName) && !pe.closest(".emo, svg, [contenteditable], .no-emo")) wrap(root); return; }
+    if (root.nodeType !== 1 || SKIP.test(root.nodeName) || root.closest(".emo, svg, [contenteditable], .no-emo")) return;
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: (n) => {
+      const pe = n.parentElement;
+      return !pe || SKIP.test(pe.nodeName) || pe.closest(".emo, svg, [contenteditable], .no-emo") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT; } });
+    const list = []; let n;
+    while ((n = w.nextNode())) list.push(n);
+    list.forEach(wrap);
+  }
+  let queue = new Set(), busy = false;
+  const flush = () => { busy = false; const q = [...queue]; queue = new Set(); q.forEach((x) => x.isConnected && scan(x)); };
+  const obs = new MutationObserver((muts) => {
+    muts.forEach((m) => { if (m.type === "characterData") queue.add(m.target); else m.addedNodes.forEach((x) => queue.add(x)); });
+    if (!busy) { busy = true; requestAnimationFrame(flush); }
+  });
+  const start = () => { scan(document.body); obs.observe(document.body, { childList: true, subtree: true, characterData: true }); };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
+})();
+
+/* install as an app: works offline, and a small "add to home screen" card once the visitor has come back */
+(() => {
+  if (!("serviceWorker" in navigator) || location.protocol === "file:") return;
+  addEventListener("load", () => { navigator.serviceWorker.register("sw.js").catch(() => {}); });
+  const KEY = "mmp-install", store = (k, v) => { try { v === undefined ? (v = localStorage.getItem(k)) : localStorage.setItem(k, v); return v; } catch (e) { return null; } };
+  const visits = +(store("mmp-visits") || 0) + 1; store("mmp-visits", String(visits));
+  const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  if (standalone || store(KEY) || visits < 2) return;
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) && !/crios|fxios/i.test(navigator.userAgent);
+  let ev = null;
+  const show = () => {
+    if (document.querySelector(".appcard")) return;
+    const d = document.createElement("div"); d.className = "appcard"; d.setAttribute("role", "dialog"); d.setAttribute("aria-label", "Add to home screen");
+    d.innerHTML = `<img src="assets/app/icon-192.png" alt="" width="44" height="44"><div class="appcard__t"><b>Get the MakeMeProto app</b><span>${ios ? "Tap <b>Share</b> then <b>Add to Home Screen</b>." : "One tap to shop and track orders. Works offline."}</span></div>
+      ${ios ? "" : `<button type="button" class="btn btn--accent appcard__go">Install</button>`}<button type="button" class="appcard__x" aria-label="Not now">✕</button>`;
+    d.addEventListener("click", async (e) => {
+      if (e.target.closest(".appcard__go") && ev) { ev.prompt(); const r = await ev.userChoice.catch(() => null); ev = null; store(KEY, r && r.outcome === "accepted" ? "yes" : "no"); d.remove(); }
+      if (e.target.closest(".appcard__x")) { store(KEY, "no"); d.remove(); }
+    });
+    document.body.appendChild(d);
+  };
+  addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); ev = e; setTimeout(show, 6000); });
+  addEventListener("appinstalled", () => { store(KEY, "yes"); document.querySelector(".appcard")?.remove(); });
+  if (ios) setTimeout(show, 8000);
+})();

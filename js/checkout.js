@@ -29,10 +29,35 @@
     let quote = null, couponMsg = null, pay = "full", busyPay = false, pending = null, asked = 0;
     // "idle" | "open" (Razorpay window open) | "verifying" (payment taken, confirming it): leaving is blocked unless idle
     let payState = "idle", rzInstance = null;
+    const ADDRS = "mmp-addresses";
     const me = read("mmp-me", {}) || {}, saved = read(ADDR, {}) || {};
     const f = { name: saved.name || me.name || "", phone: saved.phone || me.phone || "", email: saved.email || "", line1: saved.line1 || "", line2: saved.line2 || "", landmark: saved.landmark || "",
       city: saved.city || "", state: saved.state || "", pincode: saved.pincode || "", agree: false };
 
+    // saved addresses (people who ordered before this list existed have their last one)
+    const allAddrs = () => { const l = (read(ADDRS, []) || []).filter((a) => a && a.line1 && a.pincode); return l.length ? l : saved.line1 && saved.pincode ? [saved] : []; };
+    // one tap to use a saved address
+    function addrChips() {
+      const list = allAddrs();
+      if (!list.length) return "";
+      const same = (a) => a.line1 === f.line1 && a.pincode === f.pincode;
+      return `<div class="coaddr"><p class="coaddr__h">${"Your saved addresses"}</p><div class="coaddr__list">${list.map((a, i) => `<button type="button" class="coaddr__item${same(a) ? " is-on" : ""}" data-addr="${i}" aria-pressed="${same(a)}">
+          <b>${esc(a.name || "")}</b><span>${esc([a.line1, a.line2].filter(Boolean).join(", "))}</span><small>${esc([a.city, a.pincode].filter(Boolean).join(" "))}</small></button>`).join("")}
+        <button type="button" class="coaddr__item coaddr__new" data-addr="new"><b>+ ${"New address"}</b><span>${"Type a different one"}</span></button></div></div>`;
+    }
+    box.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-addr]");
+      if (!b) return;
+      grab();
+      const list = allAddrs();
+      const a = b.dataset.addr === "new" ? { line1: "", line2: "", landmark: "", city: "", state: f.state, pincode: "" } : list[+b.dataset.addr];
+      if (!a) return;
+      ["name", "phone", "email", "line1", "line2", "landmark", "city", "state", "pincode"].forEach((k) => {
+        if (!(k in a)) return; f[k] = a[k] || ""; const el = $(`[data-f="${k}"]`, box); if (el) el.value = f[k];
+      });
+      $$("[data-addr]", box).forEach((x) => { const on = x === b && b.dataset.addr !== "new"; x.classList.toggle("is-on", on); x.setAttribute("aria-pressed", on); });
+      pending = null; if (b.dataset.addr === "new") $("#coPin", box)?.focus(); else ask();
+    });
     function grab() {
       $$("[data-f]", box).forEach((el) => { f[el.dataset.f] = el.type === "checkbox" ? el.checked : el.value; });
       const r = $('input[name="pay"]:checked', box); if (r) pay = r.value;
@@ -64,7 +89,9 @@
         Object.keys(demo).forEach((k) => { if (!f[k]) f[k] = demo[k]; });
         f.agree = true;
       }
-      const full = q.total, adv = q.advance || Math.ceil(q.total / 2), rest = full - adv;
+      if (pay === "cod" && !q.cod) pay = "full";
+      const full = q.total, adv = q.advance || Math.ceil(q.total / 2), rest = full - adv, gift = api.gift();
+      const nowAmt = () => pay === "advance" ? adv : pay === "cod" && q.cod ? q.cod.now : full;
       const lines = (quote.lines && quote.lines.length ? quote.lines : items);
       box.innerHTML = `${steps(1)}
       <div class="cpage copage">
@@ -83,6 +110,7 @@
             </section>
             <section class="cocard">
               <h2 class="cocard__h"><span class="cocard__n hand" aria-hidden="true">2</span>Delivery address<span class="cocard__hint hand" aria-hidden="true">${T("kahan bhejna hai? 📦", "where is it headed? 📦")}</span></h2>
+              ${addrChips()}
               <div class="field-row">
                 <label class="field"><span>Pincode <em id="pinNote"></em></span><input type="text" data-f="pincode" id="coPin" autocomplete="postal-code" inputmode="numeric" maxlength="6" pattern="[1-9][0-9]{5}" required value="${esc(f.pincode)}" placeholder="380058"></label>
                 <label class="field"><span>City</span><input type="text" data-f="city" id="coCity" autocomplete="address-level2" maxlength="60" required value="${esc(f.city)}"></label>
@@ -92,15 +120,21 @@
               <label class="field"><span>Street, area, locality</span><input type="text" data-f="line2" autocomplete="address-line2" maxlength="120" required value="${esc(f.line2)}" placeholder="e.g. Bopal Road, Bopal"></label>
               <label class="field"><span>Landmark <em>optional</em></span><input type="text" data-f="landmark" maxlength="80" value="${esc(f.landmark)}" placeholder="e.g. near Iscon temple"></label>
             </section>
+            <section class="cocard cogift">
+              <h2 class="cocard__h"><span class="cocard__n hand" aria-hidden="true">🎁</span>Sending it as a gift?<span class="cocard__hint hand" aria-hidden="true">${T("lamps aur idols ke liye perfect", "perfect for lamps & idols")}</span></h2>
+              <label class="cogift__opt"><input type="checkbox" id="coWrap"${gift.wrap ? " checked" : ""}><span class="cogift__box"><span class="cogift__ribbon" aria-hidden="true">🎀</span><span><b>Gift wrap it · +${inr(q.giftWrapPrice || 49)}</b><small>Kraft paper, twine and a MakeMeProto sticker. No prices inside.</small></span></span></label>
+              <label class="field cogift__card"><span>💌 Printed message card <em>free, optional</em></span><textarea id="coGiftMsg" rows="2" maxlength="160" placeholder="Happy Diwali, Maa! Love, Aarav">${esc(gift.message)}</textarea><small class="cogift__count mono" id="coGiftCount">${gift.message.length}/160</small></label>
+            </section>
             <section class="cocard">
               <h2 class="cocard__h"><span class="cocard__n hand" aria-hidden="true">3</span>How much to pay now?<span class="cocard__hint hand" aria-hidden="true">${T("aapki marzi 😉", "your call 😉")}</span></h2>
               <div class="copay" role="radiogroup">
                 <label class="copay__opt"><input type="radio" name="pay" value="full"${pay === "full" ? " checked" : ""}><span class="copay__box"><i class="copay__tick hand" aria-hidden="true">✓ picked</i><b>Pay in full · ${inr(full)}</b><small>One payment and you're done</small></span></label>
                 <label class="copay__opt"><input type="radio" name="pay" value="advance"${pay === "advance" ? " checked" : ""}><span class="copay__box"><i class="copay__tick hand" aria-hidden="true">✓ picked</i><b>${q.advancePct || 50}% advance · ${inr(adv)}</b><small>The other ${inr(rest)} before dispatch</small></span></label>
+                ${q.cod ? `<label class="copay__opt copay__opt--cod"><input type="radio" name="pay" value="cod"${pay === "cod" ? " checked" : ""}><span class="copay__box"><i class="copay__tick hand" aria-hidden="true">✓ picked</i><b>Cash on delivery · ${inr(q.cod.now)} now</b><small>Pay the other ${inr(q.cod.later)} in cash or UPI to the courier</small></span></label>` : ""}
               </div>
               <label class="coagree"><input type="checkbox" data-f="agree"${f.agree ? " checked" : ""}><span>I understand every piece is made to order, and I accept the <a href="refund.html" target="_blank" rel="noopener">refund & cancellation policy</a>.</span></label>
               <p class="pdp__hint" id="coHint" aria-live="polite"></p>
-              <button type="submit" class="btn btn--accent btn--block copay__go" id="coPay"${online ? "" : " disabled"}>🔒 Pay <span id="coAmt">${inr(pay === "advance" ? adv : full)}</span></button>
+              <button type="submit" class="btn btn--accent btn--block copay__go" id="coPay"${online ? "" : " disabled"}>🔒 Pay <span id="coAmt">${inr(nowAmt())}</span></button>
               <p class="csum__secure">Secured by Razorpay: UPI, cards, netbanking, wallets${quote.testMode ? ` · <b>TEST MODE</b>` : ""}</p>
             </section>
           </form>
@@ -119,7 +153,7 @@
           </ul>
         </aside>
       </div>
-      <div class="cobar" id="coBar"><div class="pdpbar__price"><span class="mono">Pay now</span><b id="coBarAmt">${inr(pay === "advance" ? adv : full)}</b></div><button type="button" class="btn btn--accent pdpbar__go" id="coBarGo"${online ? "" : " disabled"}>🔒 Pay</button></div>`;
+      <div class="cobar" id="coBar"><div class="pdpbar__price"><span class="mono">Pay now</span><b id="coBarAmt">${inr(nowAmt())}</b></div><button type="button" class="btn btn--accent pdpbar__go" id="coBarGo"${online ? "" : " disabled"}>🔒 Pay</button></div>`;
       document.body.classList.add("cobar-on");
       bind(full, adv);
     }
@@ -128,9 +162,18 @@
       const form = $("#coForm");
       form.addEventListener("change", (e) => {
         if (e.target.id === "coState") ask();
-        if (e.target.name === "pay") { pay = e.target.value; $("#coAmt").textContent = inr(pay === "advance" ? adv : full); $("#coBarAmt").textContent = inr(pay === "advance" ? adv : full); }
+        if (e.target.name === "pay") { pay = e.target.value; const v = pay === "advance" ? adv : pay === "cod" && quote && quote.cod ? quote.cod.now : full; $("#coAmt").textContent = inr(v); $("#coBarAmt").textContent = inr(v); }
       });
       form.addEventListener("submit", (e) => { e.preventDefault(); payNow(); });
+      // gift: the wrap changes the total, so ask the server again; the card text is saved as it's typed
+      $("#coWrap").addEventListener("change", (e) => { api.setGift({ ...api.gift(), wrap: e.target.checked }); pending = null; ask(); });
+      const msg = $("#coGiftMsg"); let msgT = 0;
+      msg.addEventListener("input", () => {
+        $("#coGiftCount").textContent = msg.value.length + "/160"; pending = null;
+        clearTimeout(msgT); const had = !!api.gift().message;
+        api.setGift({ ...api.gift(), message: msg.value });
+        if (had !== !!msg.value.trim()) msgT = setTimeout(ask, 600);
+      });
       $("#coBarGo").addEventListener("click", payNow);
       const pin = $("#coPin");
       pin.addEventListener("input", () => { pin.value = pin.value.replace(/\D/g, "").slice(0, 6); if (pin.value.length === 6) lookupPin(pin.value); });
@@ -181,12 +224,15 @@
       const customer = { name: f.name.trim(), phone: f.phone.trim(), email: f.email.trim() };
       const address = { line1: f.line1.trim(), line2: f.line2.trim(), landmark: f.landmark.trim(), city: f.city.trim(), state: f.state, pincode: f.pincode };
       keep(ADDR, { ...customer, ...address }); keep("mmp-me", { name: customer.name, phone: customer.phone });
+      // saved addresses: up to 5, newest first, kept only in this browser
+      const k = (a) => (a.line1 + "|" + a.pincode).toLowerCase().replace(/\s+/g, " ");
+      keep(ADDRS, [{ ...customer, ...address }, ...(read(ADDRS, []) || []).filter((a) => a && k(a) !== k(address))].slice(0, 5));
       // the same order can be retried after closing the payment window, as long as nothing changed
-      const sig = JSON.stringify([api.lines(), api.coupon(), customer, address, pay]);
+      const sig = JSON.stringify([api.lines(), api.coupon(), customer, address, pay, api.gift()]);
       setBusy(true, "Opening payment…");
       try {
         if (!pending || pending.sig !== sig) {
-          const r = await postEntry({ form: "checkout", items: api.lines(), coupon: api.coupon(), customer, address, pay, agree: true, expectTotal: quote.total,
+          const r = await postEntry({ form: "checkout", items: api.lines(), coupon: api.coupon(), customer, address, pay, gift: api.gift(), agree: true, expectTotal: quote.total,
             website: $('#coForm input[name="website"]').value, source: location.hostname || "local file", base: api.base(), lang: LANG });
           if (!r || !r.ok) {
             setBusy(false);
@@ -284,7 +330,7 @@
           if (!ok && v && v.error !== "capture") break;
         } catch (e) { await new Promise((w) => setTimeout(w, 1500)); }
       }
-      api.clear(); api.setCoupon(""); pending = null;
+      api.clear(); api.setCoupon(""); api.setGift(null); pending = null;
       payState = "idle";
       location.href = `order-success.html?ref=${encodeURIComponent(r.ref)}${ok ? "" : "&check=1"}${!ok && msg ? "&m=" + encodeURIComponent(msg) : ""}`;
     }
