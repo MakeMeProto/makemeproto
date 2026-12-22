@@ -3956,3 +3956,17 @@ body[data-page="track"] .navicon--track { color: var(--accent-ink); }
 .pdp__cta--two .pdp__add, .pdp__cta--two .pdp__now { padding: 0 .8em; white-space: nowrap; font-size: .98rem; gap: .45em; }
 @media (max-width: 380px) { .pdp__cta--two .pdp__add svg { display: none; } }
 .clater .btn { white-space: nowrap; }
+
+/* deal card + search suggestions: softer shadow, more breathing room */
+.deal { gap: 18px 20px; padding: 24px 20px 20px; border: 1.5px solid var(--line); box-shadow: 0 18px 40px -22px rgba(20,20,20,.35); }
+.deal:hover { transform: translateY(-2px); box-shadow: 0 22px 44px -20px rgba(20,20,20,.4); }
+.deal__tag { top: -12px; box-shadow: none; }
+.deal__info { gap: 10px; }
+.deal__price { gap: 10px; }
+.deal__clock { gap: 5px; margin-top: 2px; }
+@media (max-width: 640px) {
+  .deal { gap: 16px; padding: 26px 16px 16px; }
+  .deal__go { margin-top: 4px; }
+}
+.ssug { border: 1.5px solid var(--line); box-shadow: 0 18px 40px -18px rgba(20,20,20,.35); padding: 8px; }
+.ssug__item { padding: 10px; gap: 14px; }
