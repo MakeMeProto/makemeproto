@@ -31,7 +31,7 @@ const SETTINGS = {
 
   // Allowed files per form: extension → max MB
   files: {
-    quote:   { stl: 25, jpg: 8, jpeg: 8, png: 8, webp: 8, heic: 8 },
+    quote:   { stl: 100, jpg: 100, jpeg: 100, png: 100, webp: 100, heic: 100 },   // files over 20 MB go straight to Drive (see bigUpload_)
     careers: { pdf: 5, doc: 5, docx: 5, jpg: 5, jpeg: 5, png: 5 },
     contact: {},
     newsletter: {},
@@ -105,7 +105,8 @@ function doPost(e) {
     if (body && body.form === "linkPaid") return json_(linkPaid_(body));     // a payment link from the app was paid (the customer lands on Track order)
     if (body && body.form === "review") return json_(reviewSubmit_(body));   // a customer review from the website, waits for approval in the app
     if (body && body.form === "reviews") return json_(reviewsPublic_(body)); // approved reviews for a product page or the feedback section
-    if (body && body.form === "photo") return json_(customerPhoto_(body));   // a customer's photo for a personalised product (e.g. a lithophane lamp)
+    if (body && body.form === "photo") return json_(customerPhoto_(body));
+    if (body && body.form === "bigupload") return json_(bigUpload_(body));   // a big STL or photo: the browser uploads it straight to Drive   // a customer's photo for a personalised product (e.g. a lithophane lamp)
     const check = checkEntry(body, SETTINGS);
     if (check.silent) return json_({ ok: true, ref: makeRef(PREFIX[body.form] || "X") });   // a bot: pretend it worked, save nothing
     if (!check.ok) return json_(check);
@@ -121,6 +122,7 @@ function doPost(e) {
 
     const ref = makeRef(PREFIX[body.form]);
     const saved = saveFiles_(body, ref, check.files);
+    claimBig_(body, ref, check.big || [], saved);
     appendRow_(body, ref, saved);
     if (body.form === "quote" && body.fields && body.fields.product) countProductOrder_(String(body.fields.product));   // ordered from the Shop
     notify_(body, ref, saved);
@@ -167,7 +169,10 @@ function checkEntry(b, S) {
     uploadBytes += bytes;
     ok.push({ name: safeName(file.name), ext: ext, data: file.data, bytes: bytes });
   }
-  return { ok: true, files: ok, uploadBytes: uploadBytes };
+  const big = (Array.isArray(b.big) ? b.big : []).slice(0, S.maxFilesPerEntry).map((x) => ({ id: String(x && x.id || ""), name: safeName(String(x && x.name || "file")) }))
+    .filter((x) => /^[\w-]{20,80}$/.test(x.id) && allowed[x.name.toLowerCase().split(".").pop()]);
+  if (ok.length + big.length > S.maxFilesPerEntry) return bad("files", "Too many files.");
+  return { ok: true, files: ok, big: big, uploadBytes: uploadBytes };
 }
 
 // Does the file really look like what its name says? (first bytes of the file)
@@ -259,6 +264,69 @@ function saveFiles_(b, ref, files) {
     out.files.push({ name: f.name, url: file.getUrl(), kb: Math.max(1, Math.round(bytes.length / 1024)) });
   });
   return out;
+}
+
+/* Big files (STL or photos up to 100 MB): the backend opens a one-file upload session on its own Drive and the browser
+   sends the file straight there, so it never passes through this script (which can't take requests that big).
+   The file waits in Quotes/Incoming until the request that names it arrives; unclaimed ones are cleaned up after 2 days. */
+const BIG_MAX_MB = 100, BIG_ORIGINS = ["https://makemeproto.com", "https://www.makemeproto.com", "https://amkrys.github.io"];
+function incomingFolder_() {
+  const root = DriveApp.getFolderById(PropertiesService.getScriptProperties().getProperty("FOLDER_ID"));
+  return child_(child_(root, "Quotes"), "Incoming");
+}
+// pure: is this big upload allowed?
+function checkBig(b, allowed, maxMb) {
+  const name = String(b.name || ""), ext = name.toLowerCase().split(".").pop(), size = Math.round(Number(b.size) || 0);
+  if (b.website) return { ok: false, error: "spam", message: "Not allowed." };
+  if (!allowed[ext]) return { ok: false, error: "filetype", message: "This file type isn't allowed: ." + ext };
+  if (!(size > 0)) return { ok: false, error: "file", message: "The file is empty." };
+  if (size > maxMb * 1048576) return { ok: false, error: "filesize", message: "Files can be up to " + maxMb + " MB. Please share a Drive link on WhatsApp instead." };
+  if (BIG_ORIGINS.indexOf(String(b.origin || "")) < 0) return { ok: false, error: "origin", message: "Not allowed." };
+  return { ok: true, ext: ext, name: safeName(name), size: size };
+}
+function bigUpload_(b) {
+  const c = checkBig(b, SETTINGS.files.quote, BIG_MAX_MB);
+  if (!c.ok) return c;
+  const cache = CacheService.getScriptCache(), props = PropertiesService.getScriptProperties();
+  const mk = "big" + Math.floor(Date.now() / 60000), perMin = Number(cache.get(mk) || 0);
+  if (perMin >= 6) return { ok: false, error: "busy", message: "Lots of uploads right now. Please try again in a minute." };
+  const day = Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyyMMdd"), used = JSON.parse(props.getProperty("bigday") || "{}");
+  const today = used.d === day ? used : { d: day, mb: 0 };
+  if (today.mb + c.size / 1048576 > 2000 || driveFull_()) return { ok: false, error: "day-limit", message: "Big uploads are paused for today. Please share a Drive link on WhatsApp." };
+  const res = UrlFetchApp.fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&supportsAllDrives=true", {
+    method: "post", contentType: "application/json; charset=UTF-8", muteHttpExceptions: true,
+    headers: { Authorization: "Bearer " + ScriptApp.getOAuthToken(), "X-Upload-Content-Type": mimeFor_(c.ext), "X-Upload-Content-Length": String(c.size), Origin: String(b.origin) },
+    payload: JSON.stringify({ name: Utilities.formatDate(new Date(), "Asia/Kolkata", "dd MMM HH:mm") + " · " + c.name, parents: [incomingFolder_().getId()] }) });
+  const url = res.getHeaders()["Location"] || res.getHeaders()["location"];
+  if (res.getResponseCode() !== 200 || !url) return { ok: false, error: "upload", message: "Couldn't start the upload. Please try again." };
+  cache.put(mk, String(perMin + 1), 120);
+  today.mb += c.size / 1048576; props.setProperty("bigday", JSON.stringify(today));
+  return { ok: true, url: url };
+}
+// a request names its big files: move them from Incoming into the request's folder and list them with the others
+function claimBig_(b, ref, big, saved) {
+  if (!big.length) return;
+  const inbox = incomingFolder_(), inboxId = inbox.getId();
+  const month = Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM");
+  const folder = child_(child_(DriveApp.getFolderById(PropertiesService.getScriptProperties().getProperty("FOLDER_ID")), "Quotes"), month);
+  big.forEach((x) => {
+    try {
+      const file = DriveApp.getFileById(x.id), parents = file.getParents();
+      let inInbox = false; while (parents.hasNext()) if (parents.next().getId() === inboxId) inInbox = true;
+      if (!inInbox || file.getSize() > BIG_MAX_MB * 1048576) return;
+      file.moveTo(folder); file.setName(ref + " · " + x.name);
+      file.setDescription(ref + " · " + clean(b.fields.name, 80) + " · " + digits(b.fields.phone));
+      saved.links.push(file.getUrl());
+      saved.files.push({ name: x.name, url: file.getUrl(), kb: Math.max(1, Math.round(file.getSize() / 1024)) });
+    } catch (e) { /* not found: skip */ }
+  });
+}
+// cleanup: big uploads nobody claimed in 2 days
+function cleanIncoming_() {
+  try {
+    const it = incomingFolder_().getFiles(), cut = Date.now() - 2 * 86400000;
+    while (it.hasNext()) { const f = it.next(); if (f.getDateCreated().getTime() < cut) f.setTrashed(true); }
+  } catch (e) {}
 }
 
 function child_(parent, name) {
@@ -1947,6 +2015,7 @@ function exportSubscribers() {
 function cleanup() {
   const id = PropertiesService.getScriptProperties().getProperty("FOLDER_ID");
   if (!id) return;
+  cleanIncoming_();
   const root = DriveApp.getFolderById(id);
   [["Quotes", SETTINGS.keepDays.quote], ["Careers", SETTINGS.keepDays.careers]].forEach(([name, days]) => {
     const it = root.getFoldersByName(name);

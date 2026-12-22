@@ -42,7 +42,8 @@ const CONFIG = {
   // Leave endpoint "" and every form simply opens WhatsApp, like before.
   forms: {
     endpoint: "https://script.google.com/macros/s/AKfycbxlvs76-R42puts5UtR2sOP5H7wI-cMJxzRCkHumyaAL-epoGe7Ba2tOd52gxQWj6gO/exec",
-    maxMb: { stl: 25, photo: 8, resume: 5 },   // bigger STLs are sent without the file (we ask for it on WhatsApp)
+    maxMb: { stl: 100, photo: 100, resume: 5 },   // over 20 MB goes straight to Drive (bigger STLs: we ask for a Drive link on WhatsApp)
+    directMb: 20,
   },
 
   // Colours: "filament" (orange), "neem" (green), "neela" (blue), "gulabi" (pink), "jamun" (purple)
@@ -924,9 +925,14 @@ async function sendEntry({ form, fields, files = [], wa, label, done, website = 
   const expect = Math.max(1500, bytes / 420), t0 = Date.now();
   const tick = setInterval(() => card.update({ progress: 0.95 * (1 - Math.exp(-(Date.now() - t0) / expect * 2.2)) }), 200);
   sending++;
-  const payload = { form, fields, website, elapsed: Date.now() - PAGE_START, source: entrySource(form), base: location.href.split(/[?#]/)[0].replace(/[^/]*$/, ""), lang: LANG, files: [] };
+  const payload = { form, fields, website, elapsed: Date.now() - PAGE_START, source: entrySource(form), base: location.href.split(/[?#]/)[0].replace(/[^/]*$/, ""), lang: LANG, files: [], big: [] };
   try {
-    for (const f of files) payload.files.push({ name: f.name, data: await toBase64(f) });
+    for (const f of files) {
+      if (f.size > CONFIG.forms.directMb * 1048576) {   // big: straight to Drive, with real progress
+        clearInterval(tick);
+        payload.big.push(await uploadBig(f, website, (p) => card.update({ progress: 0.05 + 0.85 * p })));
+      } else payload.files.push({ name: f.name, data: await toBase64(f) });
+    }
     const res = await postEntry(payload);
     clearInterval(tick);
     if (res && res.ok) {
@@ -948,6 +954,21 @@ async function sendEntry({ form, fields, files = [], wa, label, done, website = 
       actions: [{ label: T("Phir se try", "Try again"), onClick: () => sendEntry({ form, fields, files, wa, label, done, website, chat, doneTitle }) }, { label: "WhatsApp", href: waLink(wa), primary: true }] });
     return { ok: false, err };
   } finally { sending--; }
+}
+
+// A big file (over 20 MB): the backend opens an upload just for this file on our Drive, and the browser sends it there directly
+async function uploadBig(file, website, onProgress) {
+  const s = await postEntry({ form: "bigupload", name: file.name, size: file.size, origin: location.origin, website });
+  if (!s || !s.ok || !s.url) throw new Error((s && s.message) || "upload");
+  const id = await new Promise((resolve, reject) => {
+    const x = new XMLHttpRequest();
+    x.open("PUT", s.url);
+    x.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
+    x.onload = () => { try { const r = JSON.parse(x.responseText); r.id ? resolve(r.id) : reject(new Error("upload")); } catch (e) { reject(e); } };
+    x.onerror = () => reject(new Error("network"));
+    x.send(file);
+  });
+  return { id, name: file.name };
 }
 
 // Anything that failed earlier without files is quietly sent again
@@ -1158,7 +1179,7 @@ function initQuote() {
   oPhoto.addEventListener("change", async () => {
     const f = oPhoto.files[0], err = await checkFile(f, "photo");
     if (err) { oPhoto.value = ""; setHint(oPhotoName, err, true); oPhotoName.classList.remove("on"); return; }
-    setHint(oPhotoName, f ? `📎 ${f.name}` : "Broken part, idea or reference · up to 8 MB");
+    setHint(oPhotoName, f ? `📎 ${f.name}` : "Broken part, idea or reference · up to 100 MB");
     oPhotoName.classList.toggle("on", !!f);
   });
   order.addEventListener("submit", async (e) => {

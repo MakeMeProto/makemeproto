@@ -243,7 +243,18 @@
       img = (i + n) % n;
       const c = (p.colours || []).find((x) => x.photo === img + 1);
       if (c) sel.colour = c;
-      rerender();
+      paintPick();
+    }
+    // photo + colour change in place (no full redraw, so nothing flickers or jumps)
+    function paintPick() {
+      const el = $("#pdpImg"), imgs = p.images || [];
+      if (el && imgs[img] && el.getAttribute("src") !== imgs[img]) {
+        el.classList.add("is-swap");
+        const next = new Image(); next.onload = next.onerror = () => { el.src = imgs[img]; el.classList.remove("is-swap"); }; next.src = imgs[img];
+      }
+      box.querySelectorAll(".pdp__thumb").forEach((t, i) => t.classList.toggle("is-on", i === img));
+      box.querySelectorAll("[data-col]").forEach((b) => { const on = p.colours[+b.dataset.col] === sel.colour; b.classList.toggle("is-on", on); b.setAttribute("aria-pressed", String(on)); });
+      const lab = box.querySelector(".ogroup__swatches")?.closest(".ogroup")?.querySelector(".ogroup__label b"); if (lab && sel.colour) lab.textContent = sel.colour.name;
     }
 
     // the specifications table: what the app filled in, then the basics every product has
@@ -460,9 +471,13 @@
       box.querySelectorAll("[data-img]").forEach((b) => b.addEventListener("click", () => goImg(+b.dataset.img)));
       f.querySelectorAll("[data-opt]").forEach((b) => b.addEventListener("click", () => { sel.option = p.options[+b.dataset.opt]; rerender(); }));
       f.querySelectorAll("[data-mat]").forEach((b) => b.addEventListener("click", () => { sel.material = p.materials[+b.dataset.mat]; rerender(); }));
-      f.querySelectorAll("[data-col]").forEach((b) => b.addEventListener("click", () => { sel.colour = p.colours[+b.dataset.col]; showColour(); rerender(); }));
+      f.querySelectorAll("[data-col]").forEach((b) => b.addEventListener("click", () => { sel.colour = p.colours[+b.dataset.col]; showColour(); paintPick(); }));
       $("#pdpPhoto")?.addEventListener("change", (e) => uploadPhoto(e.target.files && e.target.files[0]));
-      $("#pdpDescMore")?.addEventListener("click", () => { descOpen = !descOpen; rerender(); });
+      $("#pdpDescMore")?.addEventListener("click", (e) => {
+        descOpen = !descOpen;
+        e.currentTarget.closest(".pdp__lead").classList.toggle("is-open", descOpen);
+        e.currentTarget.textContent = descOpen ? "Show less" : "Read more"; e.currentTarget.setAttribute("aria-expanded", String(descOpen));
+      });
       f.querySelectorAll("[data-qty]").forEach((b) => b.addEventListener("click", () => { sel.qty = Math.min(99, Math.max(1, sel.qty + +b.dataset.qty)); refreshTotals(); }));
       $("#pdpText")?.addEventListener("input", (e) => { sel.text = e.target.value; });
       f.querySelectorAll("[data-head]").forEach((b) => b.addEventListener("click", () => { sel.head = b.dataset.head; rerender(); if (sel.head === "custom") $("#pdpHeadCm")?.focus(); }));
