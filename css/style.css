@@ -3669,3 +3669,8 @@ html[lang="hi"] .receipt .ccoupon__form::before { content: "Coupon hai? 🏷️"
 .ts__here svg { transform: scaleX(1) rotate(30deg); margin: 0 4px -2px 0; }
 .ts__step.is-now { padding-bottom: 46px; }
 .tp__truck .ts__doodle { width: 40px; height: 40px; }
+/* the sticky-note courier box, inside the live Shipped note */
+.ts__card { flex-wrap: wrap; }
+.ts__cardtxt { flex: 1; }
+.ts__card .tj__courier { margin: 12px 0 0 0 !important; max-width: none; }
+.tcard__journey .ts { margin-top: 8px; }

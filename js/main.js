@@ -1600,43 +1600,59 @@ function initTrack() {
     const sh = r.shop;
     const rows = [
       ["Order placed", r.received],
+      ["Expected by", r.expected],
       ...(sh ? [] : [["Item", item], ["Size", r.item.size], ["Website estimate", r.estimate]]),
     ].filter(([, v]) => v);
+    const pct = stopped ? 0 : Math.round((Math.max(0, r.stage) / 6) * 100);
+    const big = stopped ? (r.state === "hold" ? "⏸️" : "✖️") : ["🧾", "✅", "🧩", "🖨️", "🔍", "🚚", "🎉"][Math.max(0, Math.min(6, r.stage))];
     const hero = (sh && sh.items && sh.items[0] && sh.items[0].thumb) || ((r.photos || [])[0] || {}).thumb || "";
     const curIdx = stage <= 0 ? -1 : JOURNEY.findIndex((j) => j.stage >= stage || (stage === 2 && j.stage === 3));
-    const cur = JOURNEY[curIdx];
+    // the courier box, shown inside the Shipped note
+    const courier = `<a class="tj__courier" href="${escHtml(r.courierUrl || "#")}" target="_blank" rel="noopener"><span class="tj__courierlogo" aria-hidden="true">📦</span><span><b>${escHtml(r.courier || "")}</b>${r.tracking ? `<small class="mono">${escHtml(r.tracking)}</small>` : ""}</span><span class="tj__go">${"Track parcel"} →</span></a>`;
     const story = JOURNEY.map((j, i) => {
       const last = i === JOURNEY.length - 1;
       const now = i === curIdx || (stage === 6 && last), done = !now && (curIdx > i || stage === 6);
       const when = j.key.map((k) => times[k]).find(Boolean);
       const cls = done ? "is-done" : now ? "is-now" : "is-soon";
       if (now) return `<li class="ts__step ${cls}"><span class="ts__num">${i + 1}<svg class="ts__scribble" viewBox="0 0 80 80" aria-hidden="true"><path d="M40 6C20 5 6 20 7 40s16 34 34 33 32-15 32-34S56 4 35 9"/></svg></span>
-        <div class="ts__card"><span class="ts__blob" aria-hidden="true"></span>${doodle(j.d)}<div class="ts__cardtxt"><b>${T(j.hi, j.en)}</b><p>${escHtml(j.note)}</p>${when ? `<small class="mono">${"since"} ${escHtml(shortTime(when))}</small>` : ""}</div>
+        <div class="ts__card"><span class="ts__blob" aria-hidden="true"></span>${doodle(j.d)}<div class="ts__cardtxt"><b>${T(j.hi, j.en)}</b><p>${escHtml(j.note)}</p>${when ? `<small class="mono">${"since"} ${escHtml(shortTime(when))}</small>` : ""}${j.stage === 5 && r.courier ? courier : ""}</div>
         <span class="ts__here" aria-hidden="true"><svg viewBox="0 0 60 30"><path d="M56 22C40 28 20 24 6 10m0 0 2 9m-2-9 9 1"/></svg>${stage === 6 ? "yay!" : "you are here"}</span></div></li>`;
       return `<li class="ts__step ${cls}"><span class="ts__num">${i + 1}</span><div class="ts__txt"><b>${T(j.hi, j.en)}</b><small class="${done ? "mono" : "hand"}">${done ? (when ? escHtml(shortTime(when)) : "done") : "coming up"}</small></div></li>`;
     }).join("");
-    out.innerHTML = `<div class="trackres__card tp${stopped ? " is-stopped" : ""}${stage === 6 ? " is-done" : ""}">
-      <div class="tp__head">
-        <p class="tp__ref mono">${"Order"} <b>${escHtml(r.ref)}</b><button type="button" class="tp__refresh" data-refresh aria-label="${"Refresh"}">↻</button></p>
-        <h2 class="tp__title">${escHtml(trackHeadline(r).replace(/\s*[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]+$/u, ""))}</h2>
-        ${r.expected && stage < 6 && !stopped ? `<p class="tp__eta">${"Arrives by"} <b>${escHtml(r.expected)}</b></p>` : ""}
+    out.innerHTML = `<div class="trackres__card tcard${stopped ? " is-stopped" : ""}${r.stage === 6 ? " is-done" : ""}" style="--pct:${pct}">
+      <div class="tcard__top">
+        <div class="tcard__ticket">
+          <span class="tcard__hole" aria-hidden="true"></span>
+          <p class="tcard__ref mono">${"Order"} <b>${escHtml(r.ref)}</b></p>
+          <p class="tcard__status"><span class="tcard__pill">${escHtml(r.status)}</span>${r.expected && r.stage < 6 && !stopped ? `<span class="tcard__eta">📅 ${"Expected by"} <b>${escHtml(r.expected)}</b></span>` : ""}</p>
+          <h2 class="tcard__title">${escHtml(trackHeadline(r))}</h2>
+          <p class="tcard__next">${escHtml(trackNext(r))}</p>
+          <button type="button" class="tcard__refresh" data-refresh aria-label="${"Refresh"}">↻</button>
+        </div>
+        <div class="tcard__dial" aria-hidden="true">
+          <svg viewBox="0 0 120 120"><circle class="tcard__ring" cx="60" cy="60" r="52"/><circle class="tcard__ringfill" cx="60" cy="60" r="52" pathLength="100"/></svg>
+          ${hero ? `<img class="tcard__img" src="${escHtml(hero)}" alt="">` : ""}
+          <span class="tcard__big">${big}</span>
+          <span class="tcard__pct mono">${stopped ? "" : pct + "%"}</span>
+        </div>
       </div>
-      ${stopped ? `<p class="trackres__banner">${escHtml(trackNext(r))}</p>` : `<ol class="ts">${story}</ol><p class="tp__next">${escHtml(trackNext(r))}</p>`}
-      ${stage >= 5 && r.courier ? `<a class="tp__courier" href="${escHtml(r.courierUrl || "#")}" target="_blank" rel="noopener"><span class="tp__truck" aria-hidden="true">${doodle("shipped")}</span><span><small class="mono">${"Courier"}</small><b>${escHtml(r.courier)}</b>${r.tracking ? `<small class="mono">${escHtml(r.tracking)}</small>` : ""}</span><span class="tp__go">${"Track"} →</span></a>` : ""}
-      ${r.update ? `<div class="tp__update"><span class="tp__tape" aria-hidden="true"></span><b class="mono">${"Note from us"}</b><p>${escHtml(r.update)}</p></div>` : ""}
+      ${stopped ? `<p class="trackres__banner">${big} ${escHtml(r.status)}</p>` : `<div class="tcard__journey"><p class="tcard__kicker mono">${"Your order's journey"}</p><ol class="ts">${story}</ol></div>`}
+      ${r.update ? `<div class="trackres__update"><span aria-hidden="true">💬</span><div><b>${"Update from us"}</b><p>${escHtml(r.update)}</p></div></div>` : ""}
       ${(r.photos || []).length ? `<div class="trackres__photos"><b>${"Photos of your print"}</b><div>${r.photos.map((ph) => `<a href="${escHtml(ph.full)}" target="_blank" rel="noopener"><img src="${escHtml(ph.thumb)}" alt="${"Order photo"}" loading="lazy"></a>`).join("")}</div></div>` : ""}
-      ${sh ? `<details class="tp__more">
-        <summary><span>🛍️ ${"Your order"}</span><b>${inr((sh.amounts || {}).total || 0)}</b></summary>
+      ${sh ? `<div class="trackres__shop">
         <ul class="coitems">${(sh.items || []).map((x) => `<li class="coitem">${x.thumb ? `<img src="${escHtml(x.thumb)}" alt="" loading="lazy">` : `<span class="coitem__none" aria-hidden="true">🛍️</span>`}<div><b>${escHtml(x.title)}</b><small>${[x.option, x.size ? "Head " + x.size : "", x.material, x.colour, x.text ? `${x.textLabel || "Name"}: “${x.text}”` : ""].filter(Boolean).map(escHtml).join(" · ")}</small>${x.note ? `<small class="coitem__note">✏️ ${escHtml(x.note)}</small>` : ""}</div><span class="coitem__q mono">× ${x.qty}</span><b class="coitem__p">${inr(x.total)}</b></li>`).join("")}</ul>
-        <p class="csum__row csum__row--save"><span>${sh.payment === "paid" ? "Paid online" : "Payment"}</span><span>${sh.payment === "paid" ? inr(sh.paid) + (sh.method ? " · " + escHtml(sh.method.toUpperCase()) : "") : "Not paid yet"}</span></p>
-        ${sh.payment === "paid" && sh.paymentId ? `<p class="csum__row csum__row--muted"><span>Payment ID</span><span class="mono">${escHtml(sh.paymentId)}</span></p>` : ""}
-        ${sh.payment === "paid" && sh.paidAt ? `<p class="csum__row csum__row--muted"><span>Paid on</span><span>${escHtml(sh.paidAt)}</span></p>` : ""}
-        ${sh.due && sh.payment === "paid" ? `<p class="csum__row"><span>${"Due before dispatch"}</span><b>${inr(sh.due)}</b></p>` : ""}
-      </details>
-      ${sh.address ? `<details class="tp__more"><summary><span>📍 ${"Delivering to"}</span><b class="tp__short">${escHtml(String(sh.address).split("\n")[0])}</b></summary><p class="tp__addr">${escHtml(sh.address).replace(/\n/g, "<br>")}</p></details>` : ""}` : ""}
+        <div class="trackres__pay">
+          <p class="csum__row"><span>${"Order total"}</span><b>${inr((sh.amounts || {}).total || 0)}</b></p>
+          <p class="csum__row csum__row--save"><span>${sh.payment === "paid" ? "Paid online" : "Payment"}</span><span>${sh.payment === "paid" ? inr(sh.paid) + (sh.method ? " · " + escHtml(sh.method.toUpperCase()) : "") : "Not paid yet"}</span></p>
+          ${sh.payment === "paid" && sh.paymentId ? `<p class="csum__row csum__row--muted"><span>Payment ID</span><span class="mono">${escHtml(sh.paymentId)}</span></p>` : ""}
+          ${sh.payment === "paid" && sh.paidAt ? `<p class="csum__row csum__row--muted"><span>Paid on</span><span>${escHtml(sh.paidAt)}</span></p>` : ""}
+          ${sh.due && sh.payment === "paid" ? `<p class="csum__row"><span>${"Due before dispatch"}</span><b>${inr(sh.due)}</b></p>` : ""}
+          ${sh.address ? `<p class="trackres__addr"><span class="mono">${"Delivering to"}</span>${escHtml(sh.address).replace(/\n/g, "<br>")}</p>` : ""}
+        </div>
+      </div>` : ""}
       ${rows.length ? `<dl class="trackres__info">${rows.map(([k, v]) => `<div><dt class="mono">${escHtml(k)}</dt><dd>${escHtml(v)}</dd></div>`).join("")}</dl>` : ""}
       <div class="trackres__actions">
-        <a class="btn btn--ink" href="${waLink(waFormat("Order status 🔍", [["Reference", r.ref], ["Status shown", r.status]], "Hi! I have a question about my order."))}" target="_blank" rel="noopener">💬 ${"Ask on WhatsApp"}</a>
+        <a class="btn btn--ink" href="${waLink(waFormat("Order status 🔍", [["Reference", r.ref], ["Status shown", r.status]], "Hi! I have a question about my order."))}" target="_blank" rel="noopener">💬 ${"Ask about this order on WhatsApp"}</a>
         <button type="button" class="btn btn--ghost" data-another>${"Track another order"}</button>
       </div>
     </div>`;
