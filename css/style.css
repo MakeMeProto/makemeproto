@@ -4049,3 +4049,13 @@ body.ssort-on::after { content: ""; position: fixed; inset: 0; z-index: 59; back
 /* size guide: room under the picture */
 .sizeg__stage2 { margin-bottom: 18px; }
 .sizeg__fun { margin: 4px 0 6px; }
+/* product page on phones: everything you need to choose fits the first screen */
+@media (max-width: 760px) {
+  body[data-page="product"] .crumbs { display: none; }
+  .pdp__main { aspect-ratio: 4 / 3; }
+  .pdp__thumb { width: 44px; height: 44px; border-radius: 10px; }
+  .pdp__info > .pcard__cat { display: none; }
+  .pnudges .pnudge:nth-child(n+2) { display: none; }
+  .pnudge { padding: 4px 10px; font-size: .78rem; }
+  .pdp__price { font-size: 1.75rem; }
+}
