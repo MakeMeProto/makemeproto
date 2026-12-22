@@ -44,12 +44,12 @@ const TABS = {
             "Customer update", "Courier", "Tracking number", "Expected by", "Photos",   // update…expected and photos are shown to the customer on the Track order page
             "Team note", "Changed by", "Changed at", "Last change",   // for the two of us only: never shown to the customer
             "Order items", "Order amounts", "Delivery address", "Email", "Online payment",   // shop checkout orders (JSON), filled by checkout_
-            "Order name", "Their order ID", "Status times"],   // Status times: "Printing · 21 Dec 2026, 14:05" per line, for the tracking timeline; team only: what the order is ("Name lamp – RIYA") and the customer's or marketplace's own order number
+            "Order name", "Their order ID", "Status times", "WhatsApp updates"],   // Status times: "Printing · 21 Dec 2026, 14:05" per line, for the tracking timeline; team only: what the order is ("Name lamp – RIYA") and the customer's or marketplace's own order number
   contact: ["Received", "Reference", "Status", "Customer name", "Phone number", "Service required", "Message", "Submitted from"],
   careers: ["Received", "Reference", "Status", "Position", "Applicant name", "Phone number", "Email address", "City", "Portfolio link", "Cover note", "Attachments", "Submitted from"],
   newsletter: ["Subscribed", "Reference", "Status", "Email address", "First name", "Interests", "Language", "Submitted from", "Unsubscribe key"],
 };
-const HEADER_VERSION = "19";
+const HEADER_VERSION = "20";
 
 /* Order stages the customer sees on the Track order page. Pick one from the Status dropdown in the Quotes tab. */
 const ORDER_STATUSES = ["New", "Quote sent", "Confirmed", "3D modeling", "Printing", "Ready", "Shipped", "Delivered", "On hold", "Cancelled", "Refunded"];   // bump when the headers above change; the sheet is updated on the next entry
@@ -95,6 +95,7 @@ function doPost(e) {
     const body = JSON.parse((e && e.postData && e.postData.contents) || "{}");
     if (body && body.form === "admin") return json_(admin_(body));       // the MakeMeProto Ops app
     if (body && body.form === "track") return json_(track_(body));
+    if (body && body.form === "waupdates") return json_(waUpdates_(body));   // Track page: "Send me updates on WhatsApp" on / off
     if (body && body.form === "gallery") return json_(gallery_());           // the website's Gallery page
     if (body && body.form === "pricing") return json_(pricing_());           // the website's price calculator and material cards
     if (body && body.form === "products") return json_(products_());         // the website's Shop
@@ -858,7 +859,7 @@ function orderOut_(r) {
     estimate: txt_(v[11]), notes: txt_(v[12]), files: links_(v[13]), filesNote: /⚠️/.test(String(v[13])) ? String(v[13]).split("\n").filter((x) => /⚠️/.test(x)).join(" ") : "",
     source: txt_(v[14]), update: txt_(v[15]), courier: txt_(v[16]), tracking: txt_(v[17]), expected: txt_(v[18]), photos: photoIds(v[19]),
     teamNote: txt_(v[20]), changedBy: whoName(v[21]), changedByEmail: whoEmail(v[21]), changedAt: txt_(v[22]), lastChange: txt_(v[23]),
-    email: txt_(v[27]), shop: shopOrderOut(v), title: txt_(v[29]), theirRef: txt_(v[30]) };
+    email: txt_(v[27]), shop: shopOrderOut(v), title: txt_(v[29]), theirRef: txt_(v[30]), waUpdates: String(v[32] || "") === "Yes" };
 }
 // pure: a website shop order (cart + checkout) for the app: every item with its size and note, the money and the address
 function shopOrderOut(v) {
@@ -1927,9 +1928,24 @@ function track_(b) {
     estimate: fmt(row[11]),
     update: fmt(row[15]), courier: fmt(row[16]), tracking: fmt(row[17]), expected: fmt(row[18]),
     photos: photoIds(row[19]).map((id) => ({ thumb: "https://drive.google.com/thumbnail?id=" + id + "&sz=w600", full: "https://lh3.googleusercontent.com/d/" + id + "=w1600" })),
-    times: statusTimes(row[31]), courierUrl: courierLink(fmt(row[16]), fmt(row[17])),
+    times: statusTimes(row[31]), courierUrl: courierLink(fmt(row[16]), fmt(row[17])), waUpdates: String(row[32] || "") === "Yes",
     shop: shopTrack(row),
   };
+}
+
+// "Send me updates on WhatsApp" from the Track page: needs the same reference + phone as tracking. The app shows it on the order.
+function waUpdates_(b) {
+  const c = checkTrack(b);
+  if (!c.ok) return { ok: false, error: "notfound", message: "We couldn't find that order." };
+  const ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty("SHEET_ID"));
+  ensureHeaders_(ss);
+  const sh = ss.getSheetByName(TAB_TITLES.quote), last = sh.getLastRow();
+  const refs = last > 1 ? sh.getRange(2, 1, last - 1, 5).getValues() : [];
+  const i = refs.findIndex((r) => String(r[1]).trim().toUpperCase() === c.ref && digits(r[4]).slice(-10) === c.phone);
+  if (i < 0) return { ok: false, error: "notfound", message: "We couldn't find that order." };
+  const on = b.on === true || b.on === "true";
+  sh.getRange(i + 2, 33).setValue(on ? "Yes" : "");
+  return { ok: true, on: on };
 }
 
 /* ------------------------- The Proto Post (newsletter) ------------------------- */
@@ -2465,7 +2481,7 @@ function shopTrack(row) {
   const items = parse(row[24]), amounts = parse(row[25]), pay = parse(row[28]) || {};
   if (!Array.isArray(items)) return null;
   const paid = Number(pay.paid) || 0, total = Number(amounts && amounts.total) || 0;
-  return { items: items.map((l) => ({ title: l.title, thumb: l.thumb, option: l.option, size: l.size, material: l.material, colour: l.colour, text: l.text, textLabel: l.textLabel, note: l.note, qty: l.qty, total: l.total })),
+  return { items: items.map((l) => ({ id: l.id || "", slug: l.slug || "", title: l.title, thumb: l.thumb, option: l.option, size: l.size, material: l.material, colour: l.colour, text: l.text, textLabel: l.textLabel, note: l.note, qty: l.qty, total: l.total })),
     amounts: amounts, address: String(row[26] || ""), paid: paid, due: Math.max(0, total - paid), payment: pay.status || "pending", method: pay.method || "", paymentId: String(pay.id || ""), paidAt: String(pay.at || "") };
 }
 

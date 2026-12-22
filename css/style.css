@@ -3752,3 +3752,59 @@ body[data-page="track"] .navicon--track { color: var(--accent-ink); }
   .langbtn { margin-left: 2px; }
   .nav__toggle { width: 38px; flex: none; }
 }
+
+/* ---- Track: your orders (kept on this phone) ---- */
+.myorders { margin: 0 0 18px; }
+.myorders__h { margin: 0 0 8px; font-size: 1.35rem; color: var(--accent-ink); }
+.myorders__list { display: grid; gap: 8px; }
+.myord { position: relative; display: flex; align-items: center; border: 1.5px solid var(--line); border-radius: 14px; background: var(--white); transition: border-color .2s, transform .15s; }
+.myord:hover { border-color: var(--ink); transform: translateY(-1px); }
+.myord.is-on { border-color: var(--accent); box-shadow: 3px 3px 0 var(--accent); }
+.myord__go { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 8px 10px; background: none; border: 0; text-align: left; cursor: pointer; color: inherit; font: inherit; }
+.myord__go img, .myord__ph { flex: none; width: 46px; height: 46px; border-radius: 10px; object-fit: cover; background: var(--paper-2); display: grid; place-items: center; font-size: .8rem; color: var(--ink-2); }
+.myord__txt { min-width: 0; display: grid; }
+.myord__txt b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .95rem; }
+.myord__txt small { font-size: .72rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.myord__x { flex: none; width: 34px; height: 34px; margin-right: 6px; border: 0; background: none; color: var(--muted); font-size: 1.3rem; cursor: pointer; border-radius: 50%; }
+.myord__x:hover { background: var(--paper-2); color: var(--ink); }
+.myorders__or { margin: 14px 0 0; text-align: center; font-size: .72rem; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); display: flex; align-items: center; gap: 10px; }
+.myorders__or::before, .myorders__or::after { content: ""; flex: 1; border-top: 1.5px dashed var(--line); }
+
+/* ---- Track: live photo polaroid + photo strip ---- */
+.tx__polaroid.is-live { animation: txDrop .7s cubic-bezier(.3,1.4,.5,1) both .15s, txLive 3s ease-in-out infinite 1s; }
+@keyframes txLive { 50% { transform: rotate(2deg) translateY(-3px); } }
+.tx__livetag { position: absolute; top: 12px; left: 12px; z-index: 1; display: inline-flex; align-items: center; gap: 5px; padding: 2px 7px; border-radius: 5px; background: #e5332a; color: #fff; font-size: .6rem; letter-spacing: .12em; text-transform: uppercase; }
+.tx__livetag::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #fff; animation: tBlink 1s steps(2) infinite; }
+.tx__h { margin: 0 0 10px; font-size: 1.5rem; color: var(--ink); }
+.tx__photos { margin: 26px 20px 0; }
+.tx__strip { display: flex; gap: 14px; overflow-x: auto; padding: 10px 4px 16px; scroll-snap-type: x mandatory; }
+.tx__strip a { flex: none; width: 132px; padding: 6px 6px 18px; background: #fffdf8; border: 1px solid var(--line); box-shadow: 0 10px 18px -12px rgba(0,0,0,.45); transform: rotate(var(--t)); scroll-snap-align: start; transition: transform .2s; }
+.tx__strip a:hover { transform: rotate(0) scale(1.04); }
+.tx__strip img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; }
+
+/* ---- Track: delivered moment ---- */
+.tx__love { position: relative; margin: 26px 20px 0; padding: 22px 18px 20px; border-radius: 20px; background: #DDF5EA; text-align: center; }
+.tx__love::before { content: ""; position: absolute; top: -10px; left: 50%; width: 80px; height: 20px; transform: translateX(-50%) rotate(-3deg); background: rgba(255,90,31,.28); }
+.tx__faces { display: flex; justify-content: center; gap: 6px; }
+.tx__faces a { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; font-size: 2rem; text-decoration: none; background: var(--white); border: 2px solid transparent; transition: transform .2s, border-color .2s; }
+.tx__faces a:hover { transform: scale(1.18) rotate(-8deg); border-color: var(--ink); }
+.tx__lovesub { margin: 12px 0 0; font-size: .88rem; color: var(--ink-2); }
+.tx__lovesub a { color: var(--accent-ink); font-weight: 700; }
+.tx__again { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 16px; }
+.tx__confetti { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 5; }
+.tx__confetti i { position: absolute; top: -20px; animation: txFall 2.8s cubic-bezier(.25,.6,.4,1) forwards; }
+@keyframes txFall { to { transform: translate(var(--x), 900px) rotate(var(--r)); opacity: 0; } }
+.tx { position: relative; }
+
+/* ---- Track: WhatsApp updates switch ---- */
+.tx__wa { display: flex; align-items: center; gap: 14px; margin: 22px 20px 0; padding: 14px 16px; border-radius: 16px; background: #E8F9EF; border: 1.5px solid #bfe9d0; cursor: pointer; }
+.tx__wa input { position: absolute; opacity: 0; pointer-events: none; }
+.tx__switch { flex: none; position: relative; width: 46px; height: 28px; border-radius: 99px; background: #c9c4b8; transition: background .2s; }
+.tx__switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .25s cubic-bezier(.3,1.4,.5,1); }
+.tx__wa input:checked + .tx__switch { background: #25D366; }
+.tx__wa input:checked + .tx__switch::after { transform: translateX(18px); }
+.tx__wa input:focus-visible + .tx__switch { outline: 3px solid var(--accent); outline-offset: 2px; }
+.tx__wa b { display: block; font-size: .95rem; }
+.tx__wa small { display: block; font-size: .8rem; color: var(--ink-2); }
+.tx > .tx__wa + .tp__more { margin-top: 14px; }
+@media (min-width: 700px) { .tx__photos, .tx__love, .tx__wa { margin-left: 40px; margin-right: 40px; } }
