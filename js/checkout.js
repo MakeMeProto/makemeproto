@@ -97,7 +97,7 @@
       <div class="cpage copage">
         <div class="copage__main">
           ${quote.testMode ? `<div class="conotice conotice--test">🧪 <div><b>Test mode: no real money is taken</b><p>We filled in sample details. For a cheap test, use coupon <b class="mono">TESTBIG</b> (90% off). In Razorpay, choose <b>Netbanking</b>, pick any bank, then tap <b>Success</b>.</p></div></div>` : ""}
-          ${!online ? `<div class="conotice">💳 <div><b>${quote.failed ? "We couldn't reach our server" : "Online payment is coming soon"}</b><p>For now, please order your cart on WhatsApp. We'll confirm and send you a payment link.</p><a href="cart.html" class="btn btn--accent btn--sm">Order from cart on WhatsApp →</a></div></div>` : ""}
+          ${!online ? `<div class="conotice">💳 <div><b>${quote.failed ? "We couldn't reach our server" : "Online payment is coming soon"}</b><p>For now, please order your cart on WhatsApp. We'll confirm and send you a payment link.</p><a href="cart.html" class="btn btn--wa btn--sm">Order from cart on WhatsApp →</a></div></div>` : ""}
           <form id="coForm" novalidate>
             <div class="hp" aria-hidden="true"><label>Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
             <section class="cocard">

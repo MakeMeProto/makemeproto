@@ -411,7 +411,7 @@
               <div class="hp" aria-hidden="true"><label>Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
               <label class="field"><span>${"Your name"}</span><input type="text" id="cpName" autocomplete="name" maxlength="80" required value="${esc(name)}"></label>
               <label class="field"><span>WhatsApp</span><input type="tel" id="cpPhone" autocomplete="tel" inputmode="tel" maxlength="16" placeholder="98765 43210" required value="${esc(phone)}"></label>
-              <button type="submit" class="btn ${online ? "btn--ghost" : "btn--accent"} btn--block" id="cpWaBtn" ${live.length ? "" : "disabled"}>
+              <button type="submit" class="btn btn--wa btn--block" id="cpWaBtn" ${live.length ? "" : "disabled"}>
                 <svg viewBox="0 0 24 24" aria-hidden="true" width="18" height="18"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Z"/></svg>
                 ${"Send order on WhatsApp"}
               </button>

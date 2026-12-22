@@ -864,7 +864,7 @@
                   <label class="field"><span>${"Your name"}</span><input type="text" id="pdpName" autocomplete="name" maxlength="80" required></label>
                   <label class="field"><span>WhatsApp</span><input type="tel" id="pdpPhone" autocomplete="tel" inputmode="tel" maxlength="16" placeholder="98765 43210" required></label>
                 </div>
-                <button type="submit" class="btn btn--ghost btn--block pdp__order">${"Send order on WhatsApp"}</button>
+                <button type="submit" class="btn btn--wa btn--block pdp__order">${"Send order on WhatsApp"}</button>
                 <p class="pdp__hint" id="pdpWaHint" aria-live="polite"></p>
               </details>
               <ul class="pdp__trust">
