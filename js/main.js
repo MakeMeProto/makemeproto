@@ -1619,40 +1619,37 @@ function initTrack() {
         <span class="ts__here" aria-hidden="true"><svg viewBox="0 0 60 30"><path d="M56 22C40 28 20 24 6 10m0 0 2 9m-2-9 9 1"/></svg>${stage === 6 ? "yay!" : "you are here"}</span></div></li>`;
       return `<li class="ts__step ${cls}"><span class="ts__num">${i + 1}</span><div class="ts__txt"><b>${T(j.hi, j.en)}</b><small class="${done ? "mono" : "hand"}">${done ? (when ? escHtml(shortTime(when)) : "done") : "coming up"}</small></div></li>`;
     }).join("");
-    out.innerHTML = `<div class="trackres__card tcard${stopped ? " is-stopped" : ""}${r.stage === 6 ? " is-done" : ""}" style="--pct:${pct}">
-      <div class="tcard__top">
-        <div class="tcard__ticket">
-          <span class="tcard__hole" aria-hidden="true"></span>
-          <p class="tcard__ref mono">${"Order"} <b>${escHtml(r.ref)}</b></p>
-          <p class="tcard__status"><span class="tcard__pill">${escHtml(r.status)}</span>${r.expected && r.stage < 6 && !stopped ? `<span class="tcard__eta">📅 ${"Expected by"} <b>${escHtml(r.expected)}</b></span>` : ""}</p>
-          <h2 class="tcard__title">${escHtml(trackHeadline(r))}</h2>
-          <p class="tcard__next">${escHtml(trackNext(r))}</p>
-          <button type="button" class="tcard__refresh" data-refresh aria-label="${"Refresh"}">↻</button>
+    const word = stopped ? (r.state === "hold" ? T("Hold pe hai", "On hold") : T("Cancel ho gaya", "Cancelled"))
+      : r.shop && r.shop.payment !== "paid" && stage === 0 ? T("Payment baaki", "Payment pending")
+      : [T("Mil gaya!", "Got it!"), T("Confirm!", "Confirmed!"), T("Model ban raha…", "Modelling…"), T("Print ho raha…", "Printing…"), T("Check ho raha", "Quality check"), T("Raste mein!", "On its way!"), T("Pahunch gaya!", "Delivered!")][stage];
+    const exp = String(r.expected || "").match(/(\d{1,2})\s+([A-Za-z]{3})/);
+    const firstItem = sh && sh.items && sh.items[0];
+    out.innerHTML = `<div class="trackres__card tx${stopped ? " is-stopped" : ""}${stage === 6 ? " is-done" : ""}">
+      <div class="tx__hero">
+        <div class="tx__copy">
+          <p class="tx__ref mono">${"Order"} ${escHtml(r.ref)} <button type="button" class="tx__refresh" data-refresh aria-label="${"Refresh"}">↻</button></p>
+          <h2 class="tx__word">${escHtml(word)}</h2>
+          <p class="tx__line">${escHtml((r.firstName ? r.firstName + ", " : "") + trackNext(r).replace(/^./, (c) => (r.firstName ? c.toLowerCase() : c)))}</p>
         </div>
-        <div class="tcard__dial" aria-hidden="true">
-          <svg viewBox="0 0 120 120"><circle class="tcard__ring" cx="60" cy="60" r="52"/><circle class="tcard__ringfill" cx="60" cy="60" r="52" pathLength="100"/></svg>
-          ${hero ? `<img class="tcard__img" src="${escHtml(hero)}" alt="">` : ""}
-          <span class="tcard__big">${big}</span>
-          <span class="tcard__pct mono">${stopped ? "" : pct + "%"}</span>
-        </div>
+        ${hero ? `<figure class="tx__polaroid"><img src="${escHtml(hero)}" alt=""><figcaption>${escHtml(firstItem ? firstItem.title : "Your print")}</figcaption></figure>` : ""}
+        ${exp && stage < 6 && !stopped ? `<div class="tx__cal" aria-label="${"Arrives by"} ${escHtml(r.expected)}"><small>${stage >= 5 ? "arrives" : "arrives by"}</small><span class="tx__mon mono">${escHtml(exp[2].toUpperCase())}</span><b>${escHtml(exp[1])}</b></div>` : ""}
+        <svg class="tx__squig" viewBox="0 0 200 20" aria-hidden="true"><path d="M2 10c12-12 24 12 36 0s24 12 36 0 24 12 36 0 24 12 36 0 24 12 36 0"/></svg>
       </div>
-      ${stopped ? `<p class="trackres__banner">${big} ${escHtml(r.status)}</p>` : `<div class="tcard__journey"><p class="tcard__kicker mono">${"Your order's journey"}</p><ol class="ts">${story}</ol></div>`}
-      ${r.update ? `<div class="trackres__update"><span aria-hidden="true">💬</span><div><b>${"Update from us"}</b><p>${escHtml(r.update)}</p></div></div>` : ""}
+      ${stopped ? `<p class="trackres__banner">${escHtml(r.status)}</p>` : `<div class="tcard__journey"><p class="tcard__kicker mono">${"Your order's journey"}</p><ol class="ts">${story}</ol></div>`}
+      ${r.update ? `<div class="tp__update"><span class="tp__tape" aria-hidden="true"></span><b class="mono">${"Note from us"}</b><p>${escHtml(r.update)}</p></div>` : ""}
       ${(r.photos || []).length ? `<div class="trackres__photos"><b>${"Photos of your print"}</b><div>${r.photos.map((ph) => `<a href="${escHtml(ph.full)}" target="_blank" rel="noopener"><img src="${escHtml(ph.thumb)}" alt="${"Order photo"}" loading="lazy"></a>`).join("")}</div></div>` : ""}
-      ${sh ? `<div class="trackres__shop">
+      ${sh ? `<details class="tp__more">
+        <summary><span>🛍️ ${"Your order"}</span><b>${inr((sh.amounts || {}).total || 0)}</b></summary>
         <ul class="coitems">${(sh.items || []).map((x) => `<li class="coitem">${x.thumb ? `<img src="${escHtml(x.thumb)}" alt="" loading="lazy">` : `<span class="coitem__none" aria-hidden="true">🛍️</span>`}<div><b>${escHtml(x.title)}</b><small>${[x.option, x.size ? "Head " + x.size : "", x.material, x.colour, x.text ? `${x.textLabel || "Name"}: “${x.text}”` : ""].filter(Boolean).map(escHtml).join(" · ")}</small>${x.note ? `<small class="coitem__note">✏️ ${escHtml(x.note)}</small>` : ""}</div><span class="coitem__q mono">× ${x.qty}</span><b class="coitem__p">${inr(x.total)}</b></li>`).join("")}</ul>
-        <div class="trackres__pay">
-          <p class="csum__row"><span>${"Order total"}</span><b>${inr((sh.amounts || {}).total || 0)}</b></p>
-          <p class="csum__row csum__row--save"><span>${sh.payment === "paid" ? "Paid online" : "Payment"}</span><span>${sh.payment === "paid" ? inr(sh.paid) + (sh.method ? " · " + escHtml(sh.method.toUpperCase()) : "") : "Not paid yet"}</span></p>
-          ${sh.payment === "paid" && sh.paymentId ? `<p class="csum__row csum__row--muted"><span>Payment ID</span><span class="mono">${escHtml(sh.paymentId)}</span></p>` : ""}
-          ${sh.payment === "paid" && sh.paidAt ? `<p class="csum__row csum__row--muted"><span>Paid on</span><span>${escHtml(sh.paidAt)}</span></p>` : ""}
-          ${sh.due && sh.payment === "paid" ? `<p class="csum__row"><span>${"Due before dispatch"}</span><b>${inr(sh.due)}</b></p>` : ""}
-          ${sh.address ? `<p class="trackres__addr"><span class="mono">${"Delivering to"}</span>${escHtml(sh.address).replace(/\n/g, "<br>")}</p>` : ""}
-        </div>
-      </div>` : ""}
-      ${rows.length ? `<dl class="trackres__info">${rows.map(([k, v]) => `<div><dt class="mono">${escHtml(k)}</dt><dd>${escHtml(v)}</dd></div>`).join("")}</dl>` : ""}
+        <p class="csum__row csum__row--save"><span>${sh.payment === "paid" ? "Paid online" : "Payment"}</span><span>${sh.payment === "paid" ? inr(sh.paid) + (sh.method ? " · " + escHtml(sh.method.toUpperCase()) : "") : "Not paid yet"}</span></p>
+        ${sh.payment === "paid" && sh.paymentId ? `<p class="csum__row csum__row--muted"><span>Payment ID</span><span class="mono">${escHtml(sh.paymentId)}</span></p>` : ""}
+        ${sh.payment === "paid" && sh.paidAt ? `<p class="csum__row csum__row--muted"><span>Paid on</span><span>${escHtml(sh.paidAt)}</span></p>` : ""}
+        ${sh.due && sh.payment === "paid" ? `<p class="csum__row"><span>${"Due before dispatch"}</span><b>${inr(sh.due)}</b></p>` : ""}
+      </details>
+      ${sh.address ? `<details class="tp__more"><summary><span>📍 ${"Delivering to"}</span><b class="tp__short">${escHtml(String(sh.address).split("\n")[0])}</b></summary><p class="tp__addr">${escHtml(sh.address).replace(/\n/g, "<br>")}</p></details>` : ""}` : ""}
+      ${!sh && rows.length ? `<dl class="trackres__info">${rows.map(([k, v]) => `<div><dt class="mono">${escHtml(k)}</dt><dd>${escHtml(v)}</dd></div>`).join("")}</dl>` : ""}
       <div class="trackres__actions">
-        <a class="btn btn--ink" href="${waLink(waFormat("Order status 🔍", [["Reference", r.ref], ["Status shown", r.status]], "Hi! I have a question about my order."))}" target="_blank" rel="noopener">💬 ${"Ask about this order on WhatsApp"}</a>
+        <a class="btn btn--ink" href="${waLink(waFormat("Order status 🔍", [["Reference", r.ref], ["Status shown", r.status]], "Hi! I have a question about my order."))}" target="_blank" rel="noopener">${"Ask on WhatsApp"}</a>
         <button type="button" class="btn btn--ghost" data-another>${"Track another order"}</button>
       </div>
     </div>`;

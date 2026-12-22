@@ -3681,3 +3681,45 @@ html[lang="hi"] .receipt .ccoupon__form::before { content: "Coupon hai? 🏷️"
 .ts__doodle { margin-top: 4px; }
 .ts__blob { top: 14px; transform: none; animation: tsBlob2 5s ease-in-out infinite; }
 @keyframes tsBlob2 { 50% { border-radius: 42% 58% 45% 55% / 58% 42% 58% 42%; transform: rotate(12deg); } }
+
+/* =========================================================
+   Track result: bold ink hero with a polaroid and a tear-off calendar
+   ========================================================= */
+.tx { padding: 0; overflow: hidden; background: var(--white); }
+.tx__hero { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 16px; align-items: start; padding: 26px 22px 58px; background:
+  radial-gradient(circle at 92% 18%, rgba(255,90,31,.35), transparent 42%),
+  radial-gradient(rgba(255,255,255,.07) 1.2px, transparent 1.4px) 0 0 / 16px 16px, var(--ink); color: var(--paper); }
+.tx.is-done .tx__hero { background: radial-gradient(circle at 92% 18%, rgba(31,191,143,.4), transparent 42%), radial-gradient(rgba(255,255,255,.07) 1.2px, transparent 1.4px) 0 0 / 16px 16px, var(--ink); }
+.tx__copy { min-width: 0; position: relative; z-index: 1; }
+.tx__ref { display: inline-flex; align-items: center; gap: 8px; margin: 0; padding: 4px 4px 4px 12px; border-radius: 999px; background: rgba(255,255,255,.1); font-size: .74rem; letter-spacing: .06em; color: #d9d3c6; }
+.tx__refresh { width: 26px; height: 26px; border-radius: 50%; border: 0; background: var(--paper); color: var(--ink); cursor: pointer; font-size: .85rem; transition: transform .4s; }
+.tx__refresh:hover { transform: rotate(180deg); }
+.tx__word { margin: 14px 0 6px; font: 700 clamp(2.6rem, 11vw, 3.6rem)/.95 var(--f-hand); color: var(--accent); transform: rotate(-3deg); transform-origin: left; text-shadow: 3px 3px 0 rgba(0,0,0,.35); animation: txPop .6s cubic-bezier(.3,1.6,.5,1) both; }
+.tx.is-done .tx__word { color: var(--mint); }
+.tx.is-stopped .tx__word { color: #d9d3c6; }
+@keyframes txPop { from { transform: rotate(-12deg) scale(.6); opacity: 0; } }
+.tx__line { margin: 10px 0 0; max-width: 32ch; color: #e9e4d8; font-size: .95rem; line-height: 1.45; }
+.tx__polaroid { position: relative; z-index: 1; margin: 6px 0 0; width: 108px; padding: 7px 7px 0; background: #fffdf8; border-radius: 3px; box-shadow: 0 14px 24px -10px rgba(0,0,0,.6); transform: rotate(5deg); animation: txDrop .7s cubic-bezier(.3,1.4,.5,1) both .15s; }
+.tx__polaroid::before { content: ""; position: absolute; top: -10px; left: 50%; width: 52px; height: 18px; transform: translateX(-50%) rotate(-6deg); background: rgba(255, 220, 140, .85); }
+.tx__polaroid img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 2px; }
+.tx__polaroid figcaption { padding: 5px 2px 7px; font: 700 .95rem/1.05 var(--f-hand); color: var(--ink); text-align: center; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+@keyframes txDrop { from { transform: translateY(-30px) rotate(-10deg); opacity: 0; } }
+/* tear-off calendar sticker, half over the edge */
+.tx__cal { position: absolute; left: 22px; bottom: -34px; z-index: 2; width: 72px; display: grid; justify-items: center; background: var(--white); border-radius: 12px; overflow: hidden; border: 2.5px solid var(--ink); box-shadow: 4px 4px 0 var(--accent); transform: rotate(-4deg); text-align: center; }
+.tx__cal small { order: 3; padding: 0 0 6px; font: 700 .85rem/1 var(--f-hand); color: var(--muted); }
+.tx__mon { order: 1; width: 100%; padding: 4px 0 3px; background: var(--accent); color: #fff; font-size: .7rem; letter-spacing: .14em; }
+.tx__cal b { order: 2; font: 800 2rem/1.1 var(--f-display); color: var(--ink); }
+.tx__squig { position: absolute; right: 18px; bottom: 16px; width: 130px; height: 14px; fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; opacity: .8; }
+.tx.is-done .tx__squig { stroke: var(--mint); }
+.tx .tcard__journey { padding: 48px 20px 4px; }
+.tx > .trackres__banner, .tx > .tp__update, .tx > .trackres__photos, .tx > .tp__more, .tx > .trackres__info, .tx > .trackres__actions { margin-left: 20px; margin-right: 20px; }
+.tx > .trackres__banner { margin-top: 52px; }
+.tx > .tp__more:first-of-type, .tx > .tp__update { margin-top: 26px; }
+.tx > .trackres__actions { margin-bottom: 24px; justify-content: center; }
+@media (min-width: 700px) {
+  .tx__hero { padding: 36px 40px 64px; }
+  .tx__polaroid { width: 150px; }
+  .tx__cal { left: 40px; }
+  .tx .tcard__journey, .tx > .trackres__banner, .tx > .tp__update, .tx > .trackres__photos, .tx > .tp__more, .tx > .trackres__info, .tx > .trackres__actions { margin-left: 40px; margin-right: 40px; }
+  .tx .tcard__journey { padding-left: 0; padding-right: 0; }
+}
