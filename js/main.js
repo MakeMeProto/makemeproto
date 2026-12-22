@@ -1627,7 +1627,7 @@ function initTrack() {
     const src = (r.photos || []).length ? r.photos[r.photos.length - 1].thumb : (r.shop && r.shop.items && r.shop.items[0] && r.shop.items[0].thumb) || "";
     let img = null;
     if (src) img = await new Promise((res) => { const i = new Image(); i.crossOrigin = "anonymous"; i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
-    g.save(); g.translate(W / 2 + 40, 610); g.rotate(.05);
+    g.save(); g.translate(W / 2 + 40, 660); g.rotate(.05);
     g.fillStyle = "#fffdf8"; g.shadowColor = "rgba(0,0,0,.5)"; g.shadowBlur = 50; g.shadowOffsetY = 20; g.fillRect(-300, -330, 600, 690); g.shadowColor = "transparent";
     if (img) { const sz = Math.min(img.width, img.height); g.drawImage(img, (img.width - sz) / 2, (img.height - sz) / 2, sz, sz, -270, -300, 540, 540); }
     else { g.fillStyle = "#F4F1EA"; g.fillRect(-270, -300, 540, 540); }
