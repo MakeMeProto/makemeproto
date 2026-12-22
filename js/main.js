@@ -3063,11 +3063,12 @@ document.addEventListener("DOMContentLoaded", () => {
   let RE;
   try { RE = new RegExp("\\p{Extended_Pictographic}(?:\\uFE0F|\\u20E3|[\\u{1F3FB}-\\u{1F3FF}])*(?:\\u200D\\p{Extended_Pictographic}(?:\\uFE0F|[\\u{1F3FB}-\\u{1F3FF}])*)*", "gu"); } catch (e) { return; }
   const CDN = "https://cdn.jsdelivr.net/npm/@lobehub/fluent-emoji-flat@1.1.0/assets/";
+  const BASE = new URL("assets/emoji/", document.baseURI).href;   // absolute: the picture is set from CSS, which would resolve it from css/
   const SKIP = /^(SCRIPT|STYLE|TEXTAREA|INPUT|SELECT|OPTION|CODE|PRE|TITLE|NOSCRIPT|CANVAS)$/;
   const tried = new Map();   // remote names that failed → fall back to the phone's own emoji
   function pick(s) {
     const cps = [...s].map((c) => c.codePointAt(0).toString(16)), a = cps.join("-"), b = cps.filter((x) => x !== "fe0f").join("-");
-    for (const n of [a, b, a + "-fe0f"]) if (HAVE.has(n)) return { url: "assets/emoji/" + n + ".svg" };
+    for (const n of [a, b, a + "-fe0f"]) if (HAVE.has(n)) return { url: BASE + n + ".svg" };
     const first = cps[0];
     const real = parseInt(first, 16) >= 0x1f000 || s.includes("\uFE0F");
     return real ? { url: CDN + (s.includes("\uFE0F") ? a : a + "-fe0f") + ".svg", alt: CDN + b + ".svg", remote: true } : null;
