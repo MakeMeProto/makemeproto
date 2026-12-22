@@ -4074,3 +4074,5 @@ body.ssort-on::after { content: ""; position: fixed; inset: 0; z-index: 59; back
 .pdp__abouth { margin: 0 0 8px; font: 800 1.15rem/1.2 var(--f-display); }
 .pdp__about .pdp__lead { margin-bottom: 16px; }
 .pdp__about .pdp__lead p { -webkit-line-clamp: 4; }
+.pdp__about h2.pdp__abouth { margin: 0 0 8px; font: 800 1.35rem/1.2 var(--f-display); letter-spacing: -.01em; }
+.pdp__about .pdp__hl { display: none; }   /* the same lines are in the Specifications table just below */
