@@ -3953,3 +3953,5 @@ body[data-page="track"] .navicon--track { color: var(--accent-ink); }
 .tx__retnote a { color: var(--accent-ink); }
 .tx__retdone { margin: 4px 0 6px; padding: 14px 16px; border-radius: 14px; background: #DDF5EA; }
 .tx__retdone b { display: block; font: 700 1.4rem/1.1 var(--f-hand); color: #0e8f69; }
+.pdp__cta--two .pdp__add, .pdp__cta--two .pdp__now { padding: 0 .8em; white-space: nowrap; font-size: .98rem; gap: .45em; }
+@media (max-width: 380px) { .pdp__cta--two .pdp__add svg { display: none; } }

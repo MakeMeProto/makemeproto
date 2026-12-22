@@ -321,7 +321,7 @@
     function sizeGuide() {
       const h = sizeCm(); if (!h) return;
       const top = Math.max(5, Math.ceil(h / 5) * 5 + 5), perCm = 260 / top, px = (cm) => Math.round(cm * perCm);
-      const hand = Math.round(h * 10 / 1.8) / 10;   // a grown-up's hand is about 18 cm, so a "hands tall" for fun
+      const phones = h / 15;   // a phone is about 15 cm tall: an easy thing to picture
       const ticks = Array.from({ length: top + 1 }, (_, i) => i).map((i) => `<i class="sizeg__tick${i % 5 ? "" : " is-big"}" style="bottom:${px(i)}px">${i % 5 || !i ? "" : `<b>${i}</b>`}</i>`).join("");
       const d = document.createElement("dialog"); d.className = "sizeg sizeg--v2";
       d.innerHTML = `<form method="dialog" class="sizeg__box">
@@ -333,7 +333,7 @@
           <figure class="sizeg__prod2" style="height:${px(h)}px"><img src="${esc((p.images || [])[img] || (p.images || [])[0] || "")}" alt="${esc(p.title)}">
             <span class="sizeg__arrow" aria-hidden="true"><span>${h} cm</span></span></figure>
         </div>
-        <p class="sizeg__fun hand">${hand >= 1 ? `about ${hand} ${hand === 1 ? "hand" : "hands"} tall ✋` : "smaller than your palm ✋"}</p>
+        <p class="sizeg__fun hand">${phones < 0.7 ? "smaller than your phone 📱" : phones <= 1.25 ? "about as tall as your phone 📱" : `about ${Math.round(phones * 2) / 2} phones tall 📱`}</p>
         ${p.size ? `<p class="sizeg__note">${"Full size"}: <b>${esc(p.size)}</b>. ${"Drawn to scale; each print can vary by a few millimetres."}</p>` : `<p class="sizeg__note">${"Drawn to scale; each print can vary by a few millimetres."}</p>`}
       </form>`;
       document.body.appendChild(d); d.addEventListener("close", () => d.remove()); d.addEventListener("click", (e) => { if (e.target === d) d.close(); });
