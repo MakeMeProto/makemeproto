@@ -405,7 +405,7 @@ p { margin: 0 0 1em; }
 
 .field { display: flex; flex-direction: column; gap: 8px; margin-bottom: 18px; }
 .field > span { font-weight: 600; font-size: .92rem; display: flex; justify-content: space-between; }
-.field input[type="number"], .field input[type="text"], .field input[type="tel"], .field input[type="email"], .field input[type="url"], .field select, .field textarea {
+.field input[type="number"], .field input[type="date"], .field input[type="text"], .field input[type="tel"], .field input[type="email"], .field input[type="url"], .field select, .field textarea {
   font: inherit; font-size: 1rem; color: var(--ink);
   border: 1.5px solid var(--line); border-radius: 10px; padding: 12px 14px; background: var(--white);
   transition: border-color .2s, box-shadow .2s; width: 100%;
@@ -3951,7 +3951,7 @@ body[data-page="track"] .navicon--track { color: var(--accent-ink); }
 .tx__retdone { margin: 4px 0 6px; padding: 14px 16px; border-radius: 14px; background: #DDF5EA; }
 .tx__retdone b { display: block; font: 700 1.4rem/1.1 var(--f-hand); color: #0e8f69; }
 .pdp__cta--two .pdp__add, .pdp__cta--two .pdp__now { padding: 0 .8em; white-space: nowrap; font-size: .98rem; gap: .45em; }
-@media (max-width: 380px) { .pdp__cta--two .pdp__add svg { display: none; } }
+
 .clater .btn { white-space: nowrap; }
 
 /* deal card + search suggestions: softer shadow, more breathing room */
@@ -4245,3 +4245,333 @@ body[data-page="product"] .appcard { bottom: calc(96px + env(safe-area-inset-bot
 .guide.calm.tucked { translate: -58% 0; }
 .guide.calm.tucked .guide__bot { opacity: .7; }
 .guide.calm .guide__bubble { max-width: min(250px, calc(100vw - 80px)); margin-bottom: 18px; }
+
+/* ---- footer: the cities we deliver to (plain text, helps people searching from those cities) ---- */
+.footer__area { grid-column: 1 / -1; margin: 0 0 14px; font-size: .82rem; line-height: 1.6; color: #8f8a80; }
+.footer__area a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---- wishlist: share mine, or open a friend's ---- */
+.wshare { margin: 0 0 18px; }
+.wshare:empty { display: none; }
+.wshare__go { gap: 10px; }
+.wshare__go svg { width: 20px; height: 20px; }
+.wshare__card { padding: 22px; border-radius: 22px; border: 1.5px solid var(--line); background: #fff1a8; box-shadow: 0 10px 24px -18px rgba(0,0,0,.35); }
+.wshare__h { margin: 0 0 6px; font: 800 1.4rem/1.15 var(--f-display); }
+.wshare__p { margin: 0 0 16px; color: var(--ink-2); }
+.wshare__btns { display: flex; flex-wrap: wrap; gap: 10px; }
+
+/* ---- pricing: bulk & corporate orders ---- */
+.bulk { display: grid; grid-template-columns: 1fr minmax(0, 480px); gap: 48px; align-items: start; }
+.bulk .section__head { margin-bottom: 24px; }
+.bulk__uses { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.bulk__uses li { display: grid; gap: 4px; padding: 16px; border-radius: 18px; border: 1.5px solid var(--line); background: var(--white); }
+.bulk__uses b { font-size: 1rem; }
+.bulk__uses span { font-size: .88rem; color: var(--ink-2); line-height: 1.4; }
+.bulk__note { margin: 20px 0 0; font-size: 1.3rem; color: var(--accent-ink); }
+.bulk__form { border: 1.5px solid var(--line); background: var(--white); }
+.field-row--even { grid-template-columns: 1fr 1fr; }
+@media (max-width: 900px) { .bulk { grid-template-columns: 1fr; gap: 28px; } }
+@media (max-width: 560px) { .bulk__uses { grid-template-columns: 1fr; } .field-row--even { grid-template-columns: 1fr; gap: 0; } }
+
+/* =========================================================
+   Final polish pass (Dec 2026): phones never wider than the screen, one font for every control, comfy tap areas
+   ========================================================= */
+/* every button and field uses the site's font (browsers default buttons to Arial) */
+button, input, select, textarea { font-family: inherit; }
+/* file pickers look like our ghost buttons, not the browser's grey "Choose File" */
+input[type="file"] { font: 500 .9rem var(--f-body); color: var(--ink-2); max-width: 100%; }
+input[type="file"]::file-selector-button { margin-right: 12px; padding: 9px 16px; border-radius: 999px; border: 1.5px solid var(--ink); background: var(--white); color: var(--ink); font: 700 .88rem var(--f-body); cursor: pointer; transition: background .2s, color .2s; }
+input[type="file"]::file-selector-button:hover { background: var(--ink); color: var(--paper); }
+/* phones: columns may shrink below their longest word or field, so nothing pushes the page wider than the screen */
+@media (max-width: 900px) {
+  .cpage { grid-template-columns: minmax(0, 1fr); }
+  .cpage > *, .copage__main > *, .legal__wrap > * { min-width: 0; }
+}
+@media (max-width: 860px) { .legal__wrap { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) {
+  .shopbar { grid-template-columns: minmax(0, 1fr) var(--ctl) auto; }
+  .shopbar__search { min-width: 0; }
+  .shopbar__search input { min-width: 0; width: 100%; }
+}
+/* the top bar on small phones: same buttons, a little tighter, so the row fits 360–400px screens */
+@media (max-width: 460px) {
+  .nav__inner { gap: 2px; }
+  .navicons { gap: 0; }
+  .navicon, .nav__toggle { width: 38px; height: 38px; }
+  .nav__toggle span { left: 10px; right: 10px; }
+  .nav__toggle span:first-child { top: 14px; }
+  .nav__toggle span:last-child { top: 23px; }
+  .nav__toggle[aria-expanded="true"] span:first-child, .nav__toggle[aria-expanded="true"] span:last-child { top: 18.5px; }
+  .langbtn { margin: 0 2px; }
+  .nav .nav__inner { width: auto; margin: 0; padding: 0 10px 0 12px; }
+  .logo__text { font-size: 1.2rem; }
+}
+/* the wordmark never gets cut: room for all of "makemeproto" */
+@media (max-width: 1040px) { .logo__text { max-width: none; } }
+@media (max-width: 380px) { .navicon, .nav__toggle { width: 34px; height: 34px; } .nav__toggle span:first-child { top: 13px; } .nav__toggle span:last-child { top: 21px; } .nav__toggle[aria-expanded="true"] span:first-child, .nav__toggle[aria-expanded="true"] span:last-child { top: 17px; } .logo__text { font-size: 1.12rem; } }
+/* small text buttons get a bigger invisible tap area (at least ~40px) without changing how they look */
+.sfilters__clear, .pdp__sizebtn, .cline__later, .cline__remove, #sampleBtn, .ex__try, .again { position: relative; }
+.sfilters__clear::after, .pdp__sizebtn::after, .cline__later::after, .cline__remove::after, #sampleBtn::after, .ex__try::after, .again::after { content: ""; position: absolute; inset: -12px -6px; }
+/* guide articles: price tables wrap on phones instead of pushing the page sideways */
+@media (max-width: 560px) {
+  .landing__table { table-layout: fixed; font-size: .88rem; }
+  .landing__table th, .landing__table td { padding: 9px 8px; overflow-wrap: anywhere; }
+  .landing__table td:last-child { white-space: normal; }
+}
+/* cart receipt and checkout column: never wider than the phone */
+.csum, .copage__main { grid-template-columns: minmax(0, 1fr); }
+.csum > *, .copage__main > *, .receipt > * { min-width: 0; }
+/* cart lines: quantity, "Save for later" and "Remove" wrap neatly, never squeezed into two-line labels */
+.cline__row { flex-wrap: wrap; row-gap: 10px; }
+.cline__later, .cline__remove { white-space: nowrap; }
+/* checkout steps on phones: only the current step keeps its name, the others are just numbered circles */
+@media (max-width: 560px) {
+  .costeps li + li::before { width: 14px; margin: 0 6px; }
+  .costeps li:not(.is-now) { font-size: 0; gap: 0; }
+  .costeps li:not(.is-now) span { font-size: .8rem; }
+}
+dialog button:focus:not(:focus-visible), [role="dialog"] button:focus:not(:focus-visible) { outline: none; box-shadow: none; }
+
+/* ---- one empty state everywhere (cart, cart drawer, checkout, wishlist) ---- */
+.mempty { text-align: center; padding: 48px 24px 40px; margin-top: 28px; background: var(--white); border: 1.5px solid var(--line); border-radius: 22px; box-shadow: 0 14px 30px -24px rgba(0,0,0,.35); }
+.pgrid > .mempty { grid-column: 1 / -1; margin-top: 0; }
+.mempty__art { position: relative; display: inline-grid; place-items: center; width: 96px; height: 96px; margin-bottom: 18px; border-radius: 50%; background: var(--paper-2, #EAE5DA); color: var(--ink); }
+.mempty__art svg { width: 44px; height: 44px; }
+.mempty__art i { position: absolute; border-radius: 50%; background: var(--accent); }
+.mempty__art i:first-of-type { width: 12px; height: 12px; top: 8px; right: 4px; }
+.mempty__art i:last-of-type { width: 7px; height: 7px; bottom: 14px; left: 2px; background: #1FBF8F; }
+.mempty__title { margin: 0 0 8px; font: 800 1.6rem/1.15 var(--f-display); color: var(--ink); }
+.mempty__text { max-width: 36ch; margin: 0 auto; color: var(--muted); line-height: 1.55; }
+.mempty__note { margin: 10px 0 0; font-size: 1.25rem; color: var(--accent-ink); transform: rotate(-2deg); }
+.mempty__btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 24px; }
+.mempty--small { margin: 20px 20px; padding: 32px 18px; box-shadow: none; }
+.mempty--small .mempty__art { width: 76px; height: 76px; margin-bottom: 14px; }
+.mempty--small .mempty__art svg { width: 36px; height: 36px; }
+.mempty--small .mempty__title { font-size: 1.3rem; }
+.mempty + .clater { max-width: 720px; margin-left: auto; margin-right: auto; }
+@media (max-width: 560px) { .mempty__btns .btn { flex: 1 1 100%; } }
+
+/* Add to cart is always black (ink), Buy now is always orange: the two never look alike */
+.pcard__add { background: var(--ink); color: var(--paper); }
+.pcard__add:hover { background: #2b2b2b; color: var(--paper); }
+.btn--ink.pdp__add:hover, .qv__cta .btn--ink:hover, .btn--ink.pdpbar__add:hover { background: #2b2b2b; }
+/* footer on laptops: the Contact column takes the leftover room and wraps, so the email never runs off the edge */
+@media (min-width: 1181px) { .footer__top { grid-template-columns: minmax(0, .85fr) minmax(0, 1.6fr); } .footer__cols { grid-template-columns: minmax(0, 1.1fr) minmax(0, .8fr) minmax(0, 1fr) minmax(0, 1.5fr); justify-content: stretch; gap: 28px 28px; } }
+.footer__reach { min-width: 0; }
+.footer__reach a, .footer__reach span { overflow-wrap: anywhere; }
+[aria-modal="true"] button:focus:not(:focus-visible) { outline: none; box-shadow: none; }
+.footer__col { grid-template-columns: minmax(0, 1fr); }
+
+/* ---- Google review: a real button everywhere (reviews section and footer), never a plain text link ---- */
+.rv__btns { display: flex; flex-wrap: wrap; gap: 10px; }
+.rv__google { gap: 8px; }
+@media (max-width: 560px) { .rv__btns { width: 100%; } .rv__btns .btn { flex: 1 1 100%; } }
+
+/* =========================================================
+   Header, calmer (Dec 2026)
+   Laptops: Instant price · Shop · Services · More ▾ · Contact | Track · heart · bag · EN
+   Phones:  logo · bag · menu  (Track, Wishlist and the language live at the top of the menu)
+   ========================================================= */
+.nav__quick { display: none; }
+.nav__more { position: relative; }
+.nav__morebtn { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; font: 500 .97rem var(--f-body); color: var(--ink-2); cursor: pointer; }
+.nav__morebtn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s; }
+.nav__morebtn:hover, .nav__morebtn.is-here { color: var(--ink); }
+.nav__more.is-open .nav__morebtn svg { transform: rotate(180deg); }
+.nav__morelist { position: absolute; top: calc(100% + 14px); left: 50%; z-index: 60; display: grid; min-width: 190px; padding: 8px; border-radius: 18px; border: 1.5px solid var(--line); background: var(--white);
+  box-shadow: 0 18px 40px -22px rgba(0,0,0,.35); opacity: 0; visibility: hidden; transform: translate(-50%, -6px); transition: opacity .18s, transform .18s, visibility .18s; }
+.nav__more.is-open .nav__morelist { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
+.nav__morelist a:not(.btn) { padding: 11px 14px; border-radius: 12px; color: var(--ink); }
+.nav__morelist a:not(.btn)::after { display: none; }
+.nav__morelist a:not(.btn):hover, .nav__morelist a[aria-current="page"] { background: var(--paper); color: var(--accent-ink); }
+/* laptops: the language is a small single toggle showing the language you're on */
+@media (min-width: 1041px) {
+  .langbtn { margin-left: 8px; padding: 0; border: 1.5px solid var(--line); background: none; }
+  .langbtn span { padding: 0; }
+  .langbtn span:not(.on) { display: none; }
+  .langbtn span.on { display: grid; place-items: center; min-width: 38px; height: 38px; background: none; color: var(--ink); font: 700 .8rem var(--f-body); }
+  .langbtn:hover { border-color: var(--ink); }
+}
+/* phones and tablets */
+@media (max-width: 1040px) {
+  #navTrack, #navWish, .nav__inner > .langbtn { display: none; }
+  .nav__quick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 8px 0 14px; }
+  .nav__links a.nav__tile { position: relative; display: flex; align-items: center; gap: 10px; padding: 14px; border: 1.5px solid var(--line); border-radius: 16px; background: var(--white);
+    color: var(--ink); font-weight: 700; font-size: .98rem; }
+  .nav__links a.nav__tile:first-child { background: #fff1a8; border-color: var(--ink); transform: rotate(-1deg); }
+  .nav__tile svg { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linejoin: round; stroke-linecap: round; }
+  .nav__tilen { margin-left: auto; min-width: 22px; height: 22px; padding: 0 6px; display: grid; place-items: center; border-radius: 99px; background: var(--accent); color: #fff; font: 700 .72rem var(--f-body); }
+  .nav__tilen[hidden] { display: none; }
+  .nav__langsw { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 10px 10px 14px; border: 1.5px solid var(--line); border-radius: 16px; background: var(--white); cursor: pointer; }
+  .nav__langlbl { font-size: .74rem; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+  .nav__langopts { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--paper); }
+  .nav__langopts span { padding: 8px 14px; border-radius: 999px; font: 700 .88rem var(--f-body); color: var(--muted); transition: background .2s, color .2s; }
+  .nav__langopts span.on { background: var(--ink); color: var(--paper); }
+  .nav__morebtn { display: none; }
+  .nav__more { display: contents; }
+  .nav__morelist { position: static; display: contents; opacity: 1; visibility: visible; transform: none; padding: 0; border: 0; box-shadow: none; background: none; }
+  .nav__morelist a:not(.btn) { padding: 14px 4px; border-radius: 0; border-bottom: 1px solid var(--line); color: var(--ink-2); }
+  .nav__morelist a:not(.btn):hover { background: none; }
+  .nav__links { max-height: calc(100dvh - 72px); overflow-y: auto; }
+}
+
+/* ---- empty state, playful: taped paper card, yellow badge with a doodle star, squiggle under the key word ---- */
+.mempty { position: relative; padding: 52px 24px 36px; border-radius: 24px; background: var(--white); border: 1.5px solid var(--line); box-shadow: 0 18px 36px -26px rgba(0,0,0,.4); }
+.mempty__tape { position: absolute; top: -12px; left: 50%; width: 120px; height: 26px; margin-left: -60px; background: rgba(255,241,168,.85); transform: rotate(-3deg); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+.mempty__art { width: 104px; height: 104px; background: #fff1a8; border: 1.5px solid var(--ink); transform: rotate(-4deg); box-shadow: 4px 5px 0 rgba(20,20,20,.08); }
+.mempty__art svg:first-child { width: 46px; height: 46px; }
+.mempty__art .mempty__star { position: absolute; top: -10px; right: -14px; width: 26px; height: 26px; fill: none; stroke: var(--accent); stroke-width: 2.2; stroke-linecap: round; transform: rotate(12deg); }
+.mempty__art i, .mempty__art i:first-of-type, .mempty__art i:last-of-type { width: 10px; height: 10px; top: auto; right: auto; bottom: 6px; left: -8px; background: #1FBF8F; }
+.mempty__title { font-size: clamp(1.6rem, 5vw, 2rem); font-weight: 900; letter-spacing: -.01em; }
+.mempty__title .squiggle { color: var(--accent); }
+.mempty__note { position: relative; display: inline-block; margin-top: 12px; font-size: 1.35rem; }
+.mempty__btns { margin-top: 22px; }
+.mempty__picks { margin: 30px -8px 0; padding-top: 22px; border-top: 1.5px dashed var(--line); }
+.mempty__pickh { display: inline-flex; align-items: flex-end; gap: 6px; margin: 0 0 14px; font-size: 1.3rem; color: var(--accent-ink); transform: rotate(-1.5deg); }
+.mempty__pickh svg { width: 36px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transform: translateY(8px); }
+.mempty__pickrow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; text-align: left; }
+.mempty__pick { display: grid; gap: 4px; padding: 8px; border-radius: 16px; border: 1.5px solid var(--line); background: var(--paper); color: var(--ink); text-decoration: none; transition: transform .2s, border-color .2s; }
+.mempty__pick:hover { transform: translateY(-3px) rotate(-1deg); border-color: var(--ink); }
+.mempty__pick img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; background: var(--paper-2); }
+.mempty__pick b { font-size: .84rem; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.mempty__pick span { font-size: .84rem; font-weight: 800; color: var(--accent-ink); }
+.mempty--small { padding: 40px 18px 28px; }
+.mempty--small .mempty__art { width: 84px; height: 84px; }
+.mempty--small .mempty__art svg:first-child { width: 38px; height: 38px; }
+.mempty--small .mempty__title { font-size: 1.45rem; }
+
+
+/* empty cart / wishlist: the headline is handwritten (our Kalam logo font), like a note left on the desk */
+.mempty__title { font-family: var(--f-logo); font-weight: 700; font-size: clamp(2rem, 7vw, 2.5rem); line-height: 1.05; letter-spacing: 0; transform: rotate(-1.5deg); margin-bottom: 12px; }
+.mempty__title .squiggle { color: var(--accent); }
+.mempty--small .mempty__title { font-size: 1.8rem; }
+
+/* cart and wishlist empty pages are the same page: one centred card, same width, same spacing, same colours */
+.mempty, .pgrid > .mempty { width: 100%; max-width: 620px; margin: 32px auto 0; }
+.pgrid.is-empty { display: block; }
+#wishCount:empty { display: none; }
+/* the cart page, checkout and wishlist use the side sheet's empty card, a little bigger and centred */
+.cempty--page { width: 100%; max-width: 620px; margin: 32px auto 0; padding: 56px 24px 48px; }
+.cempty--page .cempty__emoji { font-size: 3.6rem; }
+.cempty--page .cempty__title { font-size: clamp(2rem, 6vw, 2.4rem); }
+.cempty--page p { max-width: 36ch; margin-left: auto; margin-right: auto; }
+.pgrid > .cempty { grid-column: 1 / -1; }
+.cempty--page + .clater { max-width: 620px; }
+
+/* ---- shop cards: big black "Add to cart", small orange round button (Buy now ⚡ or Customise ✎) ---- */
+.pcard__btns .pcard__add { flex: 1; width: auto; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 0 12px; border: 0;
+  background: var(--ink); color: var(--paper); font: 700 .9rem/1 var(--f-body); white-space: nowrap; }
+.pcard__btns .pcard__add span { overflow: hidden; text-overflow: ellipsis; }
+.pcard__btns .pcard__add svg { width: 18px; height: 18px; flex: none; }
+.pcard__btns .pcard__add:hover { background: #2b2b2b; color: var(--paper); }
+.pcard__btns .pcard__add.is-done { background: var(--mint); }
+.pcard__btns .pcard__buy { flex: none; width: 40px; padding: 0; display: grid; place-items: center; border-radius: 50%; background: var(--accent); color: #fff; }
+.pcard__btns .pcard__buy svg { width: 18px; height: 18px; }
+.pcard__btns .pcard__buy:hover { background: var(--accent-ink); }
+@media (max-width: 560px) { .pcard__btns .pcard__add { padding: 0 8px; font-size: .84rem; gap: 5px; } }
+
+
+/* ---- the customise sheet ---- */
+.qv__kicker { margin: 0 0 2px; font-size: 1.2rem; color: var(--accent-ink); transform: rotate(-2deg); transform-origin: left; }
+.qv__field { margin: 0; }
+.qv__field.field { gap: 8px; }
+.qv__lab { margin: 0 0 8px; font-weight: 700; font-size: .92rem; color: var(--ink); }
+.qv__lab b { font-weight: 500; color: var(--muted); }
+.qv__body .qv__opts { flex-wrap: wrap; }
+.qv__photo { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1.5px dashed var(--line); border-radius: 16px; background: var(--paper); cursor: pointer; transition: border-color .2s; }
+.qv__photo:hover { border-color: var(--ink); }
+.qv__photo.is-done { border-style: solid; border-color: #1FBF8F; background: color-mix(in srgb, #1FBF8F 8%, var(--white)); }
+.qv__photo img { width: 48px; height: 48px; border-radius: 10px; object-fit: cover; }
+.qv__photoicon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 12px; background: var(--white); font-size: 1.4rem; }
+.qv__photo > span:not(.qv__photoicon) { display: grid; gap: 2px; font-weight: 700; color: var(--ink); }
+.qv__photo small { font-weight: 500; color: var(--muted); font-size: .8rem; }
+.qv__err { margin: 0; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent-ink); font-weight: 600; font-size: .9rem; }
+.qv__row { display: flex; align-items: center; justify-content: space-between; }
+.qv__row .qv__lab { margin: 0; }
+
+/* ---- empty cart / wishlist / side sheet: one card, same everywhere ---- */
+.cempty { text-align: center; background: var(--white); border: 1.5px dashed var(--line); border-radius: 22px; }
+.cempty--page { width: 100%; max-width: 560px; margin: 32px auto 0; padding: 48px 28px 40px; }
+.cempty--small { margin: 22px 20px; padding: 34px 20px 26px; }
+.cempty__badge { position: relative; display: inline-grid; place-items: center; width: 96px; height: 96px; margin: 0 0 16px; border-radius: 50%; background: #fff1a8; border: 1.5px solid var(--ink); transform: rotate(-6deg); box-shadow: 4px 5px 0 rgba(20,20,20,.08); }
+.cempty__badge::after { content: "✦"; position: absolute; top: -8px; right: -10px; color: var(--accent); font-size: 1.3rem; transform: rotate(14deg); }
+.cempty__badge .cempty__emoji { margin: 0; font-size: 2.6rem; line-height: 1; }
+.cempty--small .cempty__badge { width: 80px; height: 80px; }
+.cempty--small .cempty__badge .cempty__emoji { font-size: 2.2rem; }
+.cempty .cempty__title { margin: 0 0 8px; font-family: var(--f-logo); font-weight: 700; font-size: clamp(1.9rem, 6vw, 2.3rem); line-height: 1.1; color: var(--ink); transform: rotate(-2deg); }
+.cempty .cempty__title span { color: var(--accent); }
+.cempty--small .cempty__title { font-size: 1.75rem; }
+.cempty .cempty__text { max-width: 32ch; margin: 0 auto; color: var(--muted); line-height: 1.5; }
+.cempty .cempty__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 22px; }
+.cempty--small .cempty__actions { flex-direction: column; align-items: stretch; }
+@media (max-width: 560px) { .cempty--page .cempty__actions { flex-direction: column; align-items: stretch; } }
+
+/* product photos: no side arrows or zoom icon on the photo; the dots sit under the photo, outside it */
+.pdp__nav, .pdp__zoom { display: none !important; }
+.pdp__main img { cursor: zoom-in; }
+.pdp__gallery > .pdp__dots { position: static; transform: none; display: flex; justify-content: center; gap: 6px; margin: 12px auto 0; padding: 0; background: none; }
+.pdp__gallery > .pdp__dots .pdp__dot { background: var(--line); }
+.pdp__gallery > .pdp__dots .pdp__dot.is-on { background: var(--ink); }
+/* quick look / customise sheet: dots under the photos, and no scrollbar on the side */
+.qv__dots { margin: 12px 0 0; height: auto; position: static; }
+.qv__dots i { background: var(--line); box-shadow: none; }
+.qv__dots i.is-on { background: var(--ink); }
+.qv__box { scrollbar-width: none; }
+.qv__box::-webkit-scrollbar { display: none; }
+/* full-screen photo: always opens at normal size, the whole photo visible */
+.pview__img { width: auto; height: auto; max-width: 100vw; max-height: 100dvh; transform: none; }
+.pview__x:focus, .pview__x:focus-visible { outline: none; box-shadow: 0 0 0 2px rgba(255,255,255,.3); }
+
+/* photo dots (product page and quick card): small buttons under the photo, tap one to jump to that photo */
+.pdp__gallery > .pdp__dots, .qv__dots { display: flex; justify-content: center; align-items: center; gap: 2px; margin: 10px auto 0; }
+.pdp__dots .pdp__dot, .qv__dots button { position: relative; width: 22px; height: 18px; padding: 0; border: 0; background: none; cursor: pointer; }
+.pdp__dots .pdp__dot::before, .qv__dots button::before { content: ""; position: absolute; left: 50%; top: 50%; width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; border-radius: 4px; background: var(--line); transition: width .2s, margin .2s, background .2s; }
+.pdp__dots .pdp__dot.is-on::before, .qv__dots button.is-on::before { width: 18px; margin-left: -9px; background: var(--ink); }
+.pdp__gallery > .pdp__dots .pdp__dot, .pdp__gallery > .pdp__dots .pdp__dot.is-on { background: none; width: 22px; border-radius: 0; }
+.pdp__main { touch-action: pan-y; cursor: grab; }
+.qv__pics { cursor: grab; }
+/* the quick card floats with all four corners rounded, also on phones */
+@media (max-width: 560px) {
+  .qv { width: calc(100vw - 16px); margin: auto 8px calc(8px + env(safe-area-inset-bottom)); }
+  .qv__box { border-radius: 24px; padding-bottom: 0; }
+}
+
+/* Add to cart and Buy now always carry their icon (cart bag / lightning), on every screen */
+.qv__cta .btn, .pdpbar__go { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.qv__cta .btn svg, .pdpbar__go svg { width: 19px; height: 19px; flex: none; }
+@media (max-width: 430px) {
+  .pcard__btns .pcard__add { gap: 4px; padding: 0 6px; font-size: .8rem; letter-spacing: -.01em; }
+  .pcard__btns .pcard__add svg { width: 15px; height: 15px; }
+}
+@media (max-width: 380px) { .pdp__cta--two .pdp__add, .pdp__cta--two .pdp__now { font-size: .9rem; gap: .35em; padding: 0 .6em; } .pdp__cta--two .pdp__add svg, .pdp__cta--two .pdp__now svg { width: 17px; height: 17px; } }
+.pcard__addmore { font-style: normal; }
+@media (max-width: 430px) {
+  .pcard__btns { left: 8px; right: 8px; bottom: 8px; gap: 5px; }
+  .pcard__btns .pcard__buy { width: 36px; }
+  .pcard__btns .pcard__add { font-size: .76rem; letter-spacing: -.015em; }
+  .pcard__btns .pcard__add svg { width: 14px; height: 14px; }
+}
+@media (max-width: 355px) { .pcard__addmore { display: none; } }   /* very narrow phones: cart icon + "Add" */
+.qv__cta .btn { white-space: nowrap; padding-left: 14px; padding-right: 14px; } @media (max-width: 400px) { .qv__cta .btn { font-size: .95rem; gap: 6px; } }
+
+/* =========================================================
+   WhatsApp buttons are WhatsApp green, everywhere (any button that opens WhatsApp)
+   ========================================================= */
+:root { --wa: #1DA851; --wa-dark: #168A42; }
+.btn--wa, .btn[data-wa]:not(.makeit__chip), a.btn[href*="wa.me"]:not(.makeit__chip), a.btn[href*="api.whatsapp"]:not(.makeit__chip), .xbtn.xbtn--wa {
+  background: var(--wa); border-color: var(--wa); color: #fff; box-shadow: 0 10px 22px -14px rgba(22,138,66,.9); }
+.btn--wa:hover, .btn[data-wa]:not(.makeit__chip):hover, a.btn[href*="wa.me"]:not(.makeit__chip):hover, a.btn[href*="api.whatsapp"]:not(.makeit__chip):hover, .xbtn.xbtn--wa:hover { background: var(--wa-dark); border-color: var(--wa-dark); color: #fff; }
+.btn--wa svg, .btn[data-wa]:not(.makeit__chip) svg, a.btn[href*="wa.me"]:not(.makeit__chip) svg { color: #fff; fill: currentColor; }
+.btn--wa:disabled { background: var(--wa); opacity: .5; }
+
+/* home: "Liked it? Get it made for real" – each choice is its own sticky-note colour, not three identical pills */
+.makeit__chip { border: 1.5px solid var(--ink); color: var(--ink); box-shadow: 2px 3px 0 rgba(20,20,20,.12); transition: transform .2s, box-shadow .2s; }
+.makeit__chip:nth-of-type(3n+1) { background: #fff1a8; transform: rotate(-1.5deg); }
+.makeit__chip:nth-of-type(3n+2) { background: #D7F4E8; transform: rotate(1deg); }
+.makeit__chip:nth-of-type(3n) { background: #FFD9CF; transform: rotate(-.5deg); }
+.makeit__chip:hover { transform: rotate(0) translateY(-2px); box-shadow: 3px 5px 0 rgba(20,20,20,.14); background-color: inherit; }
+.makeit__chip:nth-of-type(3n+1):hover { background: #ffe873; } .makeit__chip:nth-of-type(3n+2):hover { background: #bfeedb; } .makeit__chip:nth-of-type(3n):hover { background: #ffc6b8; }
+
+/* cart nudges: free gift and bulk discount (set in the app) */
+.cnudge { margin: 6px 0 0; padding: 9px 12px; border-radius: 12px; background: #fff1a8; color: #141414; font-size: .86rem; line-height: 1.35; text-align: center; }
+.pdp__tiers { margin: 6px 0 0; font-size: .86rem; color: #0b6a45; font-weight: 600; }

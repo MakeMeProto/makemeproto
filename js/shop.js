@@ -8,14 +8,16 @@
 (() => {
   const KEY = "mmp-shop";
   const PAGE = document.body.dataset.page;
-  if (PAGE !== "shop" && PAGE !== "product" && PAGE !== "wishlist") return;
+  if (PAGE !== "shop" && PAGE !== "product" && PAGE !== "wishlist" && PAGE !== "cart") return;
 
   const CAT_ICON = { "Home decor": "🏠", Lamps: "💡", Gifts: "🎁", "Desk & office": "🖊️", Keychains: "🔑", Planters: "🪴", "Toys & games": "🧩", "Tools & parts": "🔧" };
   const icon = (cat) => CAT_ICON[cat] || "✨";
   const esc = (v) => escHtml(v);
   const priceOf = (p) => p.price;
   const off = (p) => (p.was > p.price ? Math.round((1 - p.price / p.was) * 100) : 0);
-  const productUrl = (p) => `product.html?id=${encodeURIComponent(p.id)}&n=${encodeURIComponent(p.slug || "")}${/[?&]sample=1\b/.test(location.search) ? "&sample=1" : ""}`;
+  // every product has its own page for Google: shop/<name>.html (made by tools/build-products.py); product.html?id=… still works
+  const productUrl = (p) => (p.page || p.slug) ? `shop/${encodeURIComponent(p.page || p.slug)}.html${/[?&]sample=1\b/.test(location.search) ? "?sample=1" : ""}`
+    : `product.html?id=${encodeURIComponent(p.id)}${/[?&]sample=1\b/.test(location.search) ? "&sample=1" : ""}`;
   const colourKey = (c) => String(c.name || "").trim().toLowerCase();
   // delivery always says about 10 days: a product note promising less is not shown
   const DELIVERY_DAYS = 10;
@@ -71,32 +73,90 @@
   // product cards: Add to cart + Buy now right on the card. Products that need a choice first (a name, a photo, a head size) open their page.
   const CARD_P = new Map();
   const needsChoice = (p) => !!(p.photoUpload || p.personalise || /\b(mask|helmet|cowl|headgear|crown)\b/i.test([p.title, p.category, ...(p.tags || [])].join(" ")));
-  const cardBtns = (p) => `<span class="pcard__btns"><button type="button" class="pcard__add" data-quick="add" data-id="${esc(p.id)}" aria-label="${"Add"} ${esc(p.title)} ${"to cart"}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 8h14l-1.2 11.1a2 2 0 0 1-2 1.9H8.2a2 2 0 0 1-2-1.9L5 8Z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/><path d="M12 12.5v4M10 14.5h4" stroke-linecap="round"/></svg></button><button type="button" class="pcard__buy" data-quick="buy" data-id="${esc(p.id)}">${needsChoice(p) ? "Choose & buy" : "Buy now"}</button></span>`;
+  const CART_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 8h14l-1.2 11.1a2 2 0 0 1-2 1.9H8.2a2 2 0 0 1-2-1.9L5 8Z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/></svg>`;
+  const BOLT_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12L13 2Z"/></svg>`;
+  const PEN_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/></svg>`;
+  // big black "Add to cart" (adds straight away, or opens the customise sheet when a name, photo or head size is needed)
+  // + a small orange button: Buy now, or Customise for made-to-order designs
+  const cardBtns = (p) => `<span class="pcard__btns"><button type="button" class="pcard__add" data-quick="add" data-id="${esc(p.id)}" aria-label="${"Add to cart"}: ${esc(p.title)}">${CART_SVG}<span>${"Add"}<i class="pcard__addmore"> ${"to cart"}</i></span></button>${needsChoice(p)
+    ? `<button type="button" class="pcard__buy" data-quick="custom" data-id="${esc(p.id)}" aria-label="${"Customise"} ${esc(p.title)}" title="${"Customise"}">${PEN_SVG}</button>`
+    : `<button type="button" class="pcard__buy" data-quick="buy" data-id="${esc(p.id)}" aria-label="${"Buy now"}: ${esc(p.title)}" title="${"Buy now"}">${BOLT_SVG}</button>`}</span>`;
   const card = (p) => { CARD_P.set(p.id, p); return `<div class="pcardw has-btns">${cardLink(p)}${heart(p, "wish--card")}${cardBtns(p)}</div>`; };
   // quick look: long-press a card and it grows into a small sheet (photo, price, colour, add to cart). A normal tap opens the page.
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  function quickView(p, card) {
-    let opt = (p.options || [])[0] || null, col = (p.colours || [])[0] || null, at = 0;
+  // the customise / quick-look sheet: photos, price, size, colour and, when the design needs it, the name, photo or head size.
+  // Opens from a card's "Add to cart" when a choice is needed, from the small pen button, or by long-pressing a card.
+  const isWearable = (x) => /\b(mask|helmet|cowl|headgear|crown)\b/i.test([x.title, x.category, ...(x.tags || [])].join(" "));
+  function quickView(p, card, how) {
+    let opt = (p.options || [])[0] || null, col = (p.colours || [])[0] || null, at = 0, qty = 1, txt = "", photo = null, head = "", headCm = "", err = "";
     const imgs = p.images && p.images.length ? p.images : p.thumbs || [];
+    const SIZES = window.mmpHeadSizes ? window.mmpHeadSizes() : (typeof CONFIG !== "undefined" && CONFIG.headSizes) || [];
+    const wear = isWearable(p) && SIZES.length;
     const d = document.createElement("dialog"); d.className = "qv" + (calm ? "" : " is-morph");
     const price = () => p.price + (opt && opt.add || 0);
     const short = (p.description || "").replace(/\s+/g, " ").trim();
+    const custom = !!(p.personalise || p.photoUpload || wear);
     const draw = () => {
       d.innerHTML = `<div class="qv__box">
         <span class="qv__grab" aria-hidden="true"></span>
         <div class="qv__pics">${imgs.map((u, i) => `<img src="${esc(window.mmpLh ? mmpLh(u, 700) : u)}" alt="${i ? "" : esc(p.title)}" loading="${i ? "lazy" : "eager"}" decoding="async">`).join("") || `<span class="pmedia pmedia--none"><span class="pmedia__emoji">${icon(p.category)}</span></span>`}</div>
-        ${imgs.length > 1 ? `<span class="qv__dots" aria-hidden="true">${imgs.map((_, i) => `<i class="${i === at ? "is-on" : ""}"></i>`).join("")}</span>` : ""}
+        ${imgs.length > 1 ? `<span class="qv__dots" role="group" aria-label="${"Photos"}">${imgs.map((_, i) => `<button type="button" class="${i === at ? "is-on" : ""}" data-qdot="${i}" aria-label="${"Photo"} ${i + 1}"></button>`).join("")}</span>` : ""}
         <div class="qv__body">
-          <div class="qv__head"><div><h2 class="qv__title">${esc(p.title)}</h2>${short ? `<p class="qv__short">${esc(short)}</p>` : ""}</div>
-            <p class="qv__price"><b>${inr(price())}</b>${p.was > p.price ? `<s>${inr(p.was + (opt && opt.add || 0))}</s>` : ""}</p></div>
-          ${!needsChoice(p) && (p.options || []).length > 1 ? `<div class="qv__opts" role="group" aria-label="${"Size"}">${p.options.map((o, i) => `<button type="button" class="ochip${o === opt ? " is-on" : ""}" data-qopt="${i}" aria-pressed="${o === opt}">${esc(o.name)}</button>`).join("")}</div>` : ""}
-          ${!needsChoice(p) && (p.colours || []).length > 1 ? `<div class="qv__cols" role="group" aria-label="${"Colour"}">${p.colours.map((c, i) => `<button type="button" class="oswatch${c === col ? " is-on" : ""}" data-qcol="${i}" aria-pressed="${c === col}" title="${esc(c.name)}"><i class="cdot" style="--c:${esc(c.hex || "#8E8E8E")}"></i><span class="sr-only">${esc(c.name)}</span></button>`).join("")}<span class="qv__colname">${esc(col ? col.name : "")}</span></div>` : ""}
-          <div class="qv__cta">${needsChoice(p) ? `<a class="btn btn--accent" href="${productUrl(p)}">${"Choose & buy"} →</a>` : `<button type="button" class="btn btn--ghost" data-qgo="add">${"Add to cart"}</button><button type="button" class="btn btn--accent" data-qgo="buy">${"Buy now"}</button>`}</div>
+          <div class="qv__head"><div>${custom ? `<p class="qv__kicker hand">${"make it yours"} ✏️</p>` : ""}<h2 class="qv__title">${esc(p.title)}</h2>${short && !custom ? `<p class="qv__short">${esc(short)}</p>` : ""}</div>
+            <p class="qv__price"><b>${inr(price() * qty)}</b>${p.was > p.price ? `<s>${inr((p.was + (opt && opt.add || 0)) * qty)}</s>` : ""}</p></div>
+          ${(p.options || []).length > 1 ? `<div class="qv__field"><p class="qv__lab">${"Size"}</p><div class="qv__opts" role="group" aria-label="${"Size"}">${p.options.map((o, i) => `<button type="button" class="ochip${o === opt ? " is-on" : ""}" data-qopt="${i}" aria-pressed="${o === opt}">${esc(o.name)}${o.add ? ` <small>+${inr(o.add)}</small>` : ""}</button>`).join("")}</div></div>` : ""}
+          ${(p.colours || []).length > 1 ? `<div class="qv__field"><p class="qv__lab">${"Colour"}: <b>${esc(col ? col.name : "")}</b></p><div class="qv__cols" role="group" aria-label="${"Colour"}">${p.colours.map((c, i) => `<button type="button" class="oswatch${c === col ? " is-on" : ""}" data-qcol="${i}" aria-pressed="${c === col}" title="${esc(c.name)}"><i class="cdot" style="--c:${esc(c.hex || "#8E8E8E")}"></i><span class="sr-only">${esc(c.name)}</span></button>`).join("")}</div></div>` : ""}
+          ${p.personalise ? `<label class="field qv__field"><span class="qv__lab">${esc(p.personalise)}</span><input type="text" data-qtext maxlength="40" value="${esc(txt)}" placeholder="${"e.g. Aarav"}" autocomplete="off"></label>` : ""}
+          ${p.photoUpload ? `<div class="qv__field"><p class="qv__lab">${"Your photo"}</p>
+            <label class="qv__photo${photo && photo.id ? " is-done" : ""}">${photo && photo.thumb ? `<img src="${photo.thumb}" alt="">` : `<span class="qv__photoicon" aria-hidden="true">📷</span>`}
+              <span>${photo && photo.busy ? "Uploading…" : photo && photo.id ? `${"Added"} ✓ <small>${esc(photo.name || "")}</small>` : `${"Choose a photo"}<small>${"JPG or PNG · we check it before printing"}</small>`}</span>
+              <input type="file" accept="image/*" data-qphoto hidden></label></div>` : ""}
+          ${wear ? `<div class="qv__field"><p class="qv__lab">${"Head size"}</p><div class="qv__opts" role="radiogroup" aria-label="${"Head size"}">${SIZES.map((h) => `<button type="button" class="ochip${head === h.k ? " is-on" : ""}" data-qhead="${esc(h.k)}" role="radio" aria-checked="${head === h.k}">${esc(h.k)} <small>${esc(h.cm)}</small></button>`).join("")}<button type="button" class="ochip${head === "custom" ? " is-on" : ""}" data-qhead="custom" role="radio" aria-checked="${head === "custom"}">${"Custom cm"}</button></div>
+            ${head === "custom" ? `<label class="field"><span class="sr-only">${"Head circumference (cm)"}</span><input type="number" data-qcm inputmode="decimal" min="40" max="75" step="0.5" value="${esc(headCm)}" placeholder="${"Head size in cm, e.g. 57"}"></label>` : ""}</div>` : ""}
+          <div class="qv__row"><p class="qv__lab">${"Quantity"}</p><span class="qty"><button type="button" data-qqty="-1" aria-label="${"Less"}">−</button><output>${qty}</output><button type="button" data-qqty="1" aria-label="${"More"}">+</button></span></div>
+          ${err ? `<p class="qv__err" role="alert">${esc(err)}</p>` : ""}
+          <div class="qv__cta"><button type="button" class="btn btn--ink" data-qgo="add">${CART_SVG}<span>${"Add to cart"}</span></button><button type="button" class="btn btn--accent" data-qgo="buy">${BOLT_SVG}<span>${"Buy now"}</span></button></div>
           <a class="qv__more" href="${productUrl(p)}">${"See full details"} →</a>
         </div></div>`;
       const pics = $(".qv__pics", d);
-      if (pics) { pics.scrollLeft = at * pics.clientWidth; pics.addEventListener("scroll", () => { const i = Math.round(pics.scrollLeft / pics.clientWidth); if (i !== at) { at = i; d.querySelectorAll(".qv__dots i").forEach((x, k) => x.classList.toggle("is-on", k === at)); } }, { passive: true }); }
+      if (pics) {
+        pics.scrollLeft = at * pics.clientWidth;
+        pics.addEventListener("scroll", () => { const i = Math.round(pics.scrollLeft / pics.clientWidth); if (i !== at) { at = i; d.querySelectorAll(".qv__dots button").forEach((x, k) => x.classList.toggle("is-on", k === at)); } }, { passive: true });
+        // mouse: drag left or right to change photo (fingers already swipe natively)
+        let mx = null;
+        pics.addEventListener("pointerdown", (e) => { if (e.pointerType === "mouse") { mx = e.clientX; e.preventDefault(); } });
+        pics.addEventListener("pointerup", (e) => { if (mx == null) return; const dx = e.clientX - mx; mx = null; if (Math.abs(dx) > 30) goTo(at + (dx < 0 ? 1 : -1)); });
+        pics.addEventListener("pointerleave", () => { mx = null; });
+      }
     };
+    const goTo = (i) => { const pics = $(".qv__pics", d); if (!pics || !imgs.length) return; at = Math.max(0, Math.min(imgs.length - 1, i)); pics.scrollTo({ left: at * pics.clientWidth, behavior: "smooth" }); };
+    async function upload(file) {
+      if (!file) return;
+      if (!/^image\//.test(file.type) && !/\.(heic|heif)$/i.test(file.name)) { err = "Please choose a photo."; draw(); return; }
+      photo = { busy: true, name: file.name }; err = ""; draw();
+      try {
+        let blob = file, name = file.name, thumb = "";
+        try {
+          const bmp = await createImageBitmap(file), k = Math.min(1, 2400 / Math.max(bmp.width, bmp.height));
+          const c = document.createElement("canvas"); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k); c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+          blob = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.9)); name = name.replace(/\.[^.]+$/, "") + ".jpg";
+          const t = document.createElement("canvas"), tk = 160 / Math.max(c.width, c.height); t.width = Math.round(c.width * tk); t.height = Math.round(c.height * tk);
+          t.getContext("2d").drawImage(c, 0, 0, t.width, t.height); thumb = t.toDataURL("image/jpeg", 0.75);
+        } catch (e) { /* the browser can't read it: send the original */ }
+        if (blob.size > 12 * 1048576) throw new Error("That photo is bigger than 12 MB. Please choose a smaller one.");
+        const res = SAMPLE ? { ok: true, id: "sample-photo-0000000000000000" } : await postEntry({ form: "photo", name, data: await toBase64(blob), product: p.id, website: "" });
+        if (!res || !res.ok) throw new Error((res && res.message) || "The photo didn't upload. Please try again.");
+        photo = { id: res.id, name: file.name, thumb };
+      } catch (e) { photo = null; err = e.message || "The photo didn't upload. Please try again."; }
+      draw();
+    }
+    const check = () => {
+      if (p.personalise && !txt.trim()) return `Please fill in "${p.personalise}".`;
+      if (p.photoUpload && !(photo && photo.id)) return photo && photo.busy ? "Your photo is still uploading. One moment…" : "Please add your photo.";
+      if (wear) { const cm = Number(headCm); if (!head || (head === "custom" && !(cm >= 40 && cm <= 75))) return head === "custom" ? "Please enter your head size in cm (40 to 75)." : "Please choose your head size."; }
+      return "";
+    };
+    const headLabel = () => head === "custom" ? (headCm ? `${headCm} cm` : "") : (() => { const h = SIZES.find((x) => x.k === head); return h ? `${h.k} (${h.cm})` : ""; })();
     // the card grows into the sheet, and shrinks back into it on close
     const from = () => {
       const c = card && card.getBoundingClientRect(), t = $(".qv__box", d).getBoundingClientRect();
@@ -106,35 +166,48 @@
     const morph = (open) => {
       const box = $(".qv__box", d), m = !calm && from();
       if (!m || !box.animate) return Promise.resolve();
-      const k = [{ transform: m, borderRadius: "22px", opacity: open ? .6 : .2 }, { transform: "none", borderRadius: "24px 24px 0 0", opacity: 1 }];
+      const r = getComputedStyle(box).borderRadius || "24px";
+      const k = [{ transform: m, borderRadius: "22px", opacity: open ? .6 : .2 }, { transform: "none", borderRadius: r, opacity: 1 }];
       if (!open) k.reverse();
       const body = $(".qv__body", d);
-      body && body.animate([{ opacity: open ? 0 : 1 }, { opacity: open ? 1 : 0 }], { duration: open ? 260 : 140, delay: open ? 140 : 0, fill: "both" });
+      body && body.animate([{ opacity: open ? 0 : 1 }, { opacity: open ? 1 : 0 }], { duration: open ? 260 : 140, delay: open ? 140 : 0, fill: open ? "backwards" : "forwards" });
       if (card) card.style.visibility = "hidden";
-      return box.animate(k, { duration: open ? 380 : 260, easing: open ? "cubic-bezier(.2,.9,.25,1)" : "cubic-bezier(.4,0,.8,.4)", fill: "both" }).finished.catch(() => {});
+      const an = box.animate(k, { duration: open ? 380 : 260, easing: open ? "cubic-bezier(.2,.9,.25,1)" : "cubic-bezier(.4,0,.8,.4)", fill: open ? "none" : "forwards" });
+      return an.finished.catch(() => {});
     };
     let closing = false;
     const shut = async () => { if (closing) return; closing = true; d.classList.add("is-closing"); await morph(false); d.close(); };
     draw();
     d.addEventListener("cancel", (e) => { e.preventDefault(); shut(); });
+    d.addEventListener("input", (e) => {
+      if (e.target.matches("[data-qtext]")) txt = e.target.value;
+      if (e.target.matches("[data-qcm]")) headCm = e.target.value;
+    });
+    d.addEventListener("change", (e) => { if (e.target.matches("[data-qphoto]")) upload(e.target.files && e.target.files[0]); });
     d.addEventListener("click", (e) => {
       if (e.target === d) { shut(); return; }
-      const o = e.target.closest("[data-qopt]"), c = e.target.closest("[data-qcol]"), go = e.target.closest("[data-qgo]");
+      const dot = e.target.closest("[data-qdot]"); if (dot) { goTo(+dot.dataset.qdot); return; }
+      const o = e.target.closest("[data-qopt]"), c = e.target.closest("[data-qcol]"), q = e.target.closest("[data-qqty]"), h = e.target.closest("[data-qhead]"), go = e.target.closest("[data-qgo]");
       if (o) { opt = p.options[+o.dataset.qopt]; draw(); }
       if (c) { col = p.colours[+c.dataset.qcol]; if (col && col.photo > 0 && imgs[col.photo - 1]) at = col.photo - 1; draw(); }
+      if (q) { qty = Math.min(99, Math.max(1, qty + +q.dataset.qqty)); draw(); }
+      if (h) { head = h.dataset.qhead; err = ""; draw(); if (head === "custom") $("[data-qcm]", d)?.focus(); }
       if (go && window.mmpCart) {
+        err = check();
+        if (err) { draw(); const el = $(".qv__err", d); el && el.scrollIntoView({ block: "center", behavior: "smooth" }); return; }
         mmpCart.add({ id: p.id, slug: p.slug || "", title: p.title, category: p.category, thumb: (p.thumbs || p.images || [])[0] || "", price: price(),
-          option: opt ? opt.name : "", material: (p.materials || []).length > 1 ? p.materials[0] : "", colour: col ? col.name : "", hex: col ? col.hex || "" : "", text: "", textLabel: "", size: "", note: "", photo: "", photoName: "", qty: 1 });
+          option: opt ? opt.name : "", material: (p.materials || []).length > 1 ? p.materials[0] : "", colour: col ? col.name : "", hex: col ? col.hex || "" : "",
+          text: txt.trim(), textLabel: p.personalise || "", size: wear ? headLabel() : "", note: "", photo: photo && photo.id || "", photoName: photo && photo.name || "", qty });
         if (go.dataset.qgo === "buy") { location.href = "checkout.html"; return; }
         d.close(); mmpCart.openDrawer();
       }
     });
     // swipe the sheet down to close it
     let y0 = null;
-    d.addEventListener("touchstart", (e) => { y0 = e.target.closest(".qv__pics") ? null : e.touches[0].clientY; }, { passive: true });
-    d.addEventListener("touchend", (e) => { if (y0 != null && e.changedTouches[0].clientY - y0 > 80 && d.scrollTop <= 0) shut(); y0 = null; }, { passive: true });
+    d.addEventListener("touchstart", (e) => { y0 = e.target.closest(".qv__pics, input, label") ? null : e.touches[0].clientY; }, { passive: true });
+    d.addEventListener("touchend", (e) => { if (y0 != null && e.changedTouches[0].clientY - y0 > 80 && $(".qv__box", d).scrollTop <= 0) shut(); y0 = null; }, { passive: true });
     d.addEventListener("close", () => { if (card) card.style.visibility = ""; d.remove(); });
-    document.body.appendChild(d); d.showModal(); morph(true).then(() => d.classList.remove("is-morph"));
+    document.body.appendChild(d); d.showModal(); morph(true).then(() => { d.classList.remove("is-morph"); if (custom) $("[data-qtext]", d)?.focus({ preventScroll: true }); });
   }
   // long-press: hold a card for about half a second (no menu, no text selection); moving or scrolling cancels it
   (() => {
@@ -170,7 +243,8 @@
     e.preventDefault();
     const p = CARD_P.get(b.dataset.id);
     if (!p) return;
-    if (needsChoice(p) || !window.mmpCart) { location.href = productUrl(p); return; }
+    if (!window.mmpCart) { location.href = productUrl(p); return; }
+    if (needsChoice(p) || b.dataset.quick === "custom") { quickView(p, b.closest(".pcardw")?.querySelector(".pcard"), { buy: false }); return; }
     const opt = (p.options || [])[0], col = (p.colours || [])[0];
     mmpCart.add({ id: p.id, slug: p.slug || "", title: p.title, category: p.category, thumb: (p.thumbs || p.images || [])[0] || "", price: p.price + (opt && opt.add || 0),
       option: opt ? opt.name : "", material: (p.materials || []).length > 1 ? p.materials[0] : "", colour: col ? col.name : "", hex: col ? col.hex || "" : "", text: "", textLabel: "", size: "", note: "", photo: "", photoName: "", qty: 1 });
@@ -180,7 +254,7 @@
   });
   function cardLink(p) {
     const pct = off(p), cols = p.colours || [], from = (p.options || []).some((o) => o.add > 0);
-    const meta = p.stock > 0 && p.stock <= 5 ? `⚡ Only ${p.stock} left` : p.week >= 2 ? `🔥 ${p.week} this week` : p.orders > 0 ? `🔥 ${p.orders} ${p.orders === 1 ? "order" : "orders"}` : p.stock > 0 ? "⚡ Ready to ship" : `🚚 ${ships(p)}`;
+    const meta = p.stock > 0 && p.stock <= 5 ? `⚡ Only ${p.stock} left` : p.week >= 2 ? `🔥 ${p.week} this week` : p.orders > 0 ? `🔥 ${p.orders} ${p.orders === 1 ? "order" : "orders"}` : p.stock > 0 ? "⚡ Ready to ship" : p.stock === 0 ? "🖨️ Made to order" : `🚚 ${ships(p)}`;
     return `<a class="pcard" draggable="false" href="${productUrl(p)}" data-id="${esc(p.id)}">
       <span class="pcard__top">
         ${media(p, "pcard__media pmedia")}
@@ -235,9 +309,50 @@
     }
 
     const words = (p) => [p.title, p.category, p.description, ...(p.tags || []), ...(p.materials || []), ...(p.colours || []).map((c) => c.name)].join(" ").toLowerCase();
+    // search that forgives typos and understands Hinglish: "lamp ke liye gift", "kichain", "ganpati murti"
+    const FILLER = new Set("ke ka ki ko liye lie ek wala wali wale chahiye chaiye mujhe mere mera meri hai h kuch koi aur and for a an the of to my me with in mein se please pls plz".split(" "));
+    const SYN = {
+      keychain: "keychain key chain keyring kichain keychan keychian kechain chabi chaabi chabhi challa",
+      lamp: "lamp lamps batti lampshade nightlamp lithophane",
+      ganesh: "ganesh ganesha ganpati ganapati ganeshji vinayak bappa murti idol idols moorti",
+      gift: "gift gifts tohfa tohfaa uphaar present surprise",
+      mask: "mask masks mukhota helmet cowl",
+      planter: "planter planters pot gamla gamle plant",
+      stand: "stand holder rack organiser organizer",
+      phone: "phone mobile smartphone",
+      name: "name naam personalised personalized custom",
+      photo: "photo pic picture tasveer tasvir photograph",
+      toy: "toy toys khilona khilone dino dinosaur",
+      decor: "decor decoration sajawat showpiece home",
+      cheap: "cheap sasta saste sasti budget",
+    };
+    const SYNMAP = new Map();
+    Object.entries(SYN).forEach(([k, v]) => v.split(" ").forEach((w) => SYNMAP.set(w, k === "cheap" ? "" : v)));
+    const near = (a, b) => {   // typo distance, capped: 1 for short words, 2 for long ones
+      if (Math.abs(a.length - b.length) > 2) return 9;
+      let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+      for (let i = 1; i <= a.length; i++) { const cur = [i]; for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = cur; }
+      return prev[b.length];
+    };
+    const terms = (q) => q.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter((w) => w && !FILLER.has(w));
+    const cheap = (q) => terms(q).some((w) => SYN.cheap.split(" ").includes(w));
+    function hit(w, text, toks) {
+      const alts = (SYNMAP.has(w) ? SYNMAP.get(w) : w).split(" ").filter(Boolean);
+      if (!alts.length) return true;   // a word like "sasta" only changes the order
+      // whole words (or their start, for plurals like lamp → lamps), so "lamp" doesn't find "planter"
+      if (alts.some((a) => toks.some((t) => t === a || (a.length >= 4 && t.startsWith(a))))) return true;
+      if (w.length >= 5 && text.includes(w)) return true;
+      const lim = w.length >= 7 ? 2 : w.length >= 3 ? 1 : 0;
+      return lim > 0 && toks.some((t) => t.length >= Math.max(3, w.length) - 1 && (w.length > 3 || t.length === 4) && near(w, t) <= lim);
+    }
+    function qMatch(p, q) {
+      const ws = terms(q); if (!ws.length) return true;
+      const text = words(p), toks = text.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+      return ws.every((w) => hit(w, text, toks));
+    }
     function matches(p, skipCat) {
       if (!skipCat && S.cat !== "all" && p.category !== S.cat) return false;
-      if (S.q && !S.q.toLowerCase().split(/\s+/).every((w) => words(p).includes(w))) return false;
+      if (S.q && !qMatch(p, S.q)) return false;
       if (S.mats.size && !(p.materials || []).some((m) => S.mats.has(m))) return false;
       if (S.cols.size && !(p.colours || []).some((c) => S.cols.has(colourKey(c)))) return false;
       if (S.min !== "" && priceOf(p) < Number(S.min)) return false;
@@ -305,7 +420,7 @@
 
     function render() {
       grid.setAttribute("aria-busy", "false");
-      const list = (products || []).filter((p) => matches(p)).slice().sort(sorters[S.sort] || sorters.featured);
+      const list = (products || []).filter((p) => matches(p)).slice().sort(S.q && cheap(S.q) && S.sort === "featured" ? sorters.low : sorters[S.sort] || sorters.featured);
       $("#shopCount").innerHTML = products ? `<b>${list.length}</b> ${LANG === "en" ? (list.length === 1 ? "design" : "designs") : (list.length === 1 ? "design mila" : "designs mile")}` : "";
       if (!products) { grid.innerHTML = skeletons(8); return; }
       if (!products.length) {
@@ -427,7 +542,7 @@
       const q = search.value.trim();
       if (q.length < 2 || !products) { sugBox.hidden = true; search.setAttribute("aria-expanded", "false"); return; }
       const ql = q.toLowerCase();
-      const score = (p) => { const t = p.title.toLowerCase(); return t.startsWith(ql) ? 3 : t.split(/\s+/).some((w) => w.startsWith(ql)) ? 2 : t.includes(ql) ? 1.5 : [p.category, ...(p.tags || [])].join(" ").toLowerCase().includes(ql) ? 1 : 0; };
+      const score = (p) => { const t = p.title.toLowerCase(); return t.startsWith(ql) ? 3 : t.split(/\s+/).some((w) => w.startsWith(ql)) ? 2 : t.includes(ql) ? 1.5 : [p.category, ...(p.tags || [])].join(" ").toLowerCase().includes(ql) ? 1 : qMatch(p, q) ? .8 : 0; };
       sugList = products.map((p) => [p, score(p)]).filter((x) => x[1] > 0).sort((a, b) => b[1] - a[1] || (b[0].orders || 0) - (a[0].orders || 0)).slice(0, 6).map((x) => x[0]);
       sugAt = -1;
       sugBox.innerHTML = sugList.map((p, i) => `<li role="option" id="ssug${i}"><a href="${productUrl(p)}" class="ssug__item"><img src="${esc((p.thumbs || p.images || [])[0] || "")}" alt="" loading="lazy"><span class="ssug__t"><span>${mark(p.title, q)}</span><small>${esc(p.category || "")}</small></span><b class="ssug__p">${inr(p.price)}</b></a></li>`).join("")
@@ -517,7 +632,7 @@
      Product page
      ========================================================= */
   function initProduct() {
-    const box = $("#pdp"), params = new URLSearchParams(location.search), id = params.get("id") || "";
+    const box = $("#pdp"), params = new URLSearchParams(location.search), id = document.body.dataset.productId || params.get("id") || "";
     $$('#navLinks a[href="shop.html"]').forEach((a) => a.setAttribute("aria-current", "page"));
     let p = null, sel = {}, img = 0, shown = false, barIo = null, rating = null, descOpen = false;
     addEventListener("mmp:rating", (e) => { if (p && e.detail.product === p.id) { rating = e.detail; rerender(); } });
@@ -559,6 +674,7 @@
       const n = [];
       if (p.stock > 0 && p.stock <= 5) n.push(`<span class="pnudge pnudge--hot">⚡ Only ${p.stock} left ready to ship</span>`);
       else if (p.stock > 5) n.push(`<span class="pnudge pnudge--hot">⚡ Ready to ship</span>`);
+      else if (p.stock === 0) n.push(`<span class="pnudge">🖨️ ${"Made to order: we print yours fresh"}</span>`);
       if (p.week >= 2) n.push(`<span class="pnudge">🔥 ${p.week} people ordered this week</span>`);
       return n.length ? `<p class="pnudges">${n.join("")}</p>` : "";
     }
@@ -648,7 +764,7 @@
 
     // masks, helmets and other things worn on the head need a head size
     const wearable = (x) => /\b(mask|helmet|cowl|headgear|crown)\b/i.test([x.title, x.category, ...(x.tags || [])].join(" "));
-    const SIZES = CONFIG.headSizes || [];
+    const SIZES = window.mmpHeadSizes ? window.mmpHeadSizes() : CONFIG.headSizes || [];
     function headPicker() {
       const custom = sel.head === "custom";
       return `<div class="ogroup headsize" id="pdpHead">
@@ -667,11 +783,11 @@
     const headLabel = () => sel.head === "custom" ? (sel.headCm ? `${sel.headCm} cm` : "") : (() => { const h = SIZES.find((x) => x.k === sel.head); return h ? `${h.k} (${h.cm})` : ""; })();
 
     function seo() {
-      document.title = `${p.title} | MakeMeProto Shop`;
+      document.title = `${p.title}: 3D Printed ${p.category || "Design"} | MakeMeProto`;
       const desc = (p.description || `${p.title}, 3D printed in Ahmedabad.`).replace(/\s+/g, " ").slice(0, 155);
       $('meta[name="description"]')?.setAttribute("content", desc);
       // each product is its own page for Google: its address, not the blank product.html
-      const own = "https://makemeproto.com/" + productUrl(p).replace(/&sample=1$/, "");
+      const own = "https://makemeproto.com/" + productUrl(p).replace(/[?&]sample=1$/, "");
       let can = $('link[rel="canonical"]');
       if (!can) { can = document.createElement("link"); can.rel = "canonical"; document.head.appendChild(can); }
       can.href = own;
@@ -682,7 +798,8 @@
       if (!ld) { ld = document.createElement("script"); ld.type = "application/ld+json"; ld.id = "productLd"; document.head.appendChild(ld); }
       ld.textContent = JSON.stringify({ "@context": "https://schema.org", "@type": "Product", name: p.title, description: desc, image: p.images, sku: p.id, category: p.category,
         brand: { "@type": "Brand", name: "MakeMeProto" },
-        offers: { "@type": "Offer", priceCurrency: "INR", price: p.price, availability: "https://schema.org/MadeToOrder", url: own } });
+        offers: { "@type": "Offer", priceCurrency: "INR", price: p.price, availability: p.stock > 0 ? "https://schema.org/InStock" : "https://schema.org/MadeToOrder", url: own,
+          seller: { "@id": "https://makemeproto.com/#business" }, shippingDetails: { "@type": "OfferShippingDetails", shippingDestination: { "@type": "DefinedRegion", addressCountry: "IN" } } } });
     }
 
     function chips(list, cur, attr, label) {
@@ -701,11 +818,10 @@
         <div class="pdp__gallery">
           <div class="pdp__main">
             ${imgs.length ? `<img id="pdpImg" src="${esc(lh(imgs[img] || imgs[0], 900))}"${srcset(imgs[img] || imgs[0], [600, 900, 1400])} sizes="(max-width: 760px) 100vw, 50vw" alt="${esc(p.title)}" fetchpriority="high" decoding="async">` : `<span class="pmedia pmedia--none pdp__none"><span class="pmedia__emoji" aria-hidden="true">${icon(p.category)}</span></span>`}
-            ${imgs.length > 1 ? `<button type="button" class="pdp__nav pdp__nav--prev" data-step="-1" aria-label="${"Previous photo"}">‹</button><button type="button" class="pdp__nav pdp__nav--next" data-step="1" aria-label="${"Next photo"}">›</button><span class="pdp__dots" aria-hidden="true">${imgs.map((_, i) => `<i class="pdp__dot${i === img ? " is-on" : ""}"></i>`).join("")}</span>` : ""}
-            ${imgs.length ? `<button type="button" class="pdp__zoom" id="pdpZoom" aria-label="${"Zoom photo"}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5M11 8.5v5M8.5 11h5"/></svg></button>` : ""}
             ${p.featured ? `<span class="pcard__sticker pcard__sticker--big hand">${"Crowd favourite ⭐"}</span>` : ""}
             ${heart(p, "wish--photo")}
           </div>
+          ${imgs.length > 1 ? `<span class="pdp__dots" role="group" aria-label="${"Photos"}">${imgs.map((_, i) => `<button type="button" class="pdp__dot${i === img ? " is-on" : ""}" data-dot="${i}" aria-label="${"Photo"} ${i + 1}"></button>`).join("")}</span>` : ""}
           ${imgs.length > 1 ? `<div class="pdp__thumbs" role="group" aria-label="${"Photos"}">${(p.thumbs || imgs).map((t, i) => `<button type="button" class="pdp__thumb${i === img ? " is-on" : ""}" data-img="${i}" aria-label="${"Photo"} ${i + 1}"><img src="${esc(t)}" alt="" loading="lazy"></button>`).join("")}</div>` : ""}
         </div>
 
@@ -714,6 +830,8 @@
           <h1 class="pdp__title">${esc(p.title)}</h1>
           ${rating ? `<a class="pdp__rating" href="#reviews"><span class="pdp__rate">${rating.average.toFixed(1)} ${window.mmpFace ? mmpFace(rating.average) : "★"}</span><span>${rating.count} ${rating.count === 1 ? "review" : "reviews"}</span></a>` : ""}
           <p class="pdp__price"><span id="pdpUnit">${inr(unit())}</span>${p.was > p.price ? `<s>${inr(p.was + (sel.option ? sel.option.add || 0 : 0))}</s><span class="pbadge pbadge--sale">−${pct}%</span>` : ""}</p>
+          ${(() => { const pr = window.mmpPromo ? window.mmpPromo() : {}, t = (pr.qtyTiers || []).slice().sort((a, b) => a.min - b.min);
+            return t.length ? `<p class="pdp__tiers">📦 ${t.map((x) => `${x.min}+ ${pr.tierBy === "cart" ? "pieces in cart" : "pieces"}: ${x.pct}% off`).join(" · ")}</p>` : ""; })()}
           ${pct ? `<p class="pdp__deal hand">${"On sale right now! 🎉"}</p>` : ""}
           ${nudges()}
 
@@ -737,7 +855,7 @@
             <div class="pdp__buy">
               <div class="pdp__total"><span class="mono">${"Total"}</span><b id="pdpTotal">${inr(total())}</b></div>
               <div class="pdp__cta pdp__cta--two">
-                <button type="button" class="btn btn--ghost pdp__add" id="pdpAdd">
+                <button type="button" class="btn btn--ink pdp__add" id="pdpAdd">
                   <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 8h14l-1.2 11.1a2 2 0 0 1-2 1.9H8.2a2 2 0 0 1-2-1.9L5 8Z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/></svg>
                   ${"Add to cart"}
                 </button>
@@ -751,19 +869,19 @@
                   <label class="field"><span>${"Your name"}</span><input type="text" id="pdpName" autocomplete="name" maxlength="80" required></label>
                   <label class="field"><span>WhatsApp</span><input type="tel" id="pdpPhone" autocomplete="tel" inputmode="tel" maxlength="16" placeholder="98765 43210" required></label>
                 </div>
-                <button type="submit" class="btn btn--ghost btn--block pdp__order">${"Send order on WhatsApp"}</button>
+                <button type="submit" class="btn btn--wa btn--block pdp__order">${"Send order on WhatsApp"}</button>
                 <p class="pdp__hint" id="pdpWaHint" aria-live="polite"></p>
               </details>
               <ul class="pdp__trust">
                 <li><b>🖨️</b>${"Printed to order"}</li>
-                <li><b>📦</b>${"At your door in ~10 days"}</li>
+                <li><b>📦</b>${`At your door in ~${window.mmpDays ? window.mmpDays() : 10} days`}</li>
                 <li><b>🛟</b>${"Damaged or doesn't fit? Fixed free"}</li>
               </ul>
             </div>
           </form>
           <div class="pdp__about">
           ${p.description ? `<h2 class="pdp__abouth">${"About this design"}</h2><div class="pdp__lead${descOpen ? " is-open" : ""}"><p id="pdpDesc">${esc(p.description).replace(/\n/g, "<br>")}</p>${p.description.length > 220 ? `<button type="button" class="pdp__more-btn" id="pdpDescMore" aria-expanded="${descOpen}" aria-controls="pdpDesc">${descOpen ? "Show less" : "Read more"}</button>` : ""}</div>` : ""}
-          <ul class="pdp__facts">${[p.orders > 0 ? `<li>🔥 ${p.orders} ${p.orders === 1 ? "order so far" : "orders so far"}</li>` : "", `<li>🚚 ${p.stock > 0 ? "Ready to ship in 1–2 days" : ships(p)}</li>`, `<li>📍 ${"Printed fresh in"} ${esc(CONFIG.city)}</li>`].join("")}</ul>
+          <ul class="pdp__facts">${[p.orders > 0 ? `<li>🔥 ${p.orders} ${p.orders === 1 ? "order so far" : "orders so far"}</li>` : "", `<li>🚚 ${p.stock > 0 ? "Ready to ship in 1–2 days" : p.stock === 0 ? `${"Made to order"} · ${ships(p)}` : ships(p)}</li>`, `<li>📍 ${"Printed fresh in"} ${esc(CONFIG.city)}</li>`].join("")}</ul>
           ${(p.specs || []).length ? `<div class="pdp__hl"><p class="pdp__hlh mono">${"Highlights"}</p><ul>${p.specs.slice(0, 4).map((x) => `<li><span>${esc(x.k)}</span> ${esc(x.v)}</li>`).join("")}</ul></div>` : ""}
           </div>
 
@@ -780,7 +898,7 @@
       // phones: a bar with the total and the order button, while the real button is off screen
       let bar = $("#pdpBar");
       if (!bar) { bar = document.createElement("div"); bar.id = "pdpBar"; bar.className = "pdpbar"; document.body.appendChild(bar); }
-      bar.innerHTML = `<div class="pdpbar__price"><span class="mono">${"Total"}</span><b id="pdpBarTotal">${inr(total())}</b></div><button type="button" class="btn btn--ghost pdpbar__add" aria-label="${"Add to cart"}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 8h14l-1.2 11.1a2 2 0 0 1-2 1.9H8.2a2 2 0 0 1-2-1.9L5 8Z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/></svg></button><button type="button" class="btn btn--accent pdpbar__go">${"Buy now"}</button>`;
+      bar.innerHTML = `<div class="pdpbar__price"><span class="mono">${"Total"}</span><b id="pdpBarTotal">${inr(total())}</b></div><button type="button" class="btn btn--ink pdpbar__add" aria-label="${"Add to cart"}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 8h14l-1.2 11.1a2 2 0 0 1-2 1.9H8.2a2 2 0 0 1-2-1.9L5 8Z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/></svg></button><button type="button" class="btn btn--accent pdpbar__go">${BOLT_SVG}<span>${"Buy now"}</span></button>`;
       $(".pdpbar__add", bar).addEventListener("click", () => addToCart(false));
       $(".pdpbar__go", bar).addEventListener("click", () => addToCart(true));
       if ("IntersectionObserver" in window) {
@@ -801,7 +919,7 @@
       const d = document.createElement("dialog"); d.className = "pview";
       d.innerHTML = `<button class="pview__x" aria-label="${"Close"}">✕</button><div class="pview__stage"><img class="pview__img" alt="${esc(p.title)}"></div>
         ${imgs.length > 1 ? `<button class="pview__nav pview__nav--prev" aria-label="${"Previous photo"}">‹</button><button class="pview__nav pview__nav--next" aria-label="${"Next photo"}">›</button>` : ""}
-        <p class="pview__count mono"></p><p class="pview__hint hand">${"Tap to zoom"}</p>`;
+        <p class="pview__count mono"></p><p class="pview__hint hand">${"Pinch or double-tap to zoom"}</p>`;
       document.body.appendChild(d);
       const im = $(".pview__img", d), stage = $(".pview__stage", d);
       const apply = () => { im.style.transform = `translate(${ox}px, ${oy}px) scale(${zoom})`; d.classList.toggle("is-zoomed", zoom > 1); };
@@ -813,7 +931,7 @@
       d.addEventListener("close", () => { d.remove(); goImg(at); });
       d.addEventListener("keydown", (e) => { if (e.key === "ArrowLeft") show(at - 1); if (e.key === "ArrowRight") show(at + 1); });
       // pointers: one finger drags (or swipes when not zoomed), two fingers pinch, a tap toggles zoom
-      const pts = new Map(); let pinch0 = 0, zoom0 = 1, down = null, moved = false;
+      const pts = new Map(); let pinch0 = 0, zoom0 = 1, down = null, moved = false, lastTap = 0; const opened = Date.now();
       stage.addEventListener("pointerdown", (e) => { stage.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); down = { x: e.clientX, y: e.clientY, ox, oy }; moved = false;
         if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y); zoom0 = zoom; } });
       stage.addEventListener("pointermove", (e) => {
@@ -829,7 +947,10 @@
         const single = pts.size === 1; pts.delete(e.pointerId);
         if (!single || !down) return;
         const dx = e.clientX - down.x;
-        if (!moved) { // tap: zoom in where tapped, or back out
+        if (!moved) { // double-tap: zoom in where tapped, or back out (a single tap does nothing, so it always opens at normal size)
+          const now = Date.now(), dbl = now - lastTap < 320 && now - opened > 400; lastTap = now;
+          if (!dbl) return;
+          lastTap = 0;
           if (zoom > 1) { zoom = 1; ox = oy = 0; } else { const r = stage.getBoundingClientRect(); zoom = 2.5; ox = (r.left + r.width / 2 - e.clientX) * 1.5; oy = (r.top + r.height / 2 - e.clientY) * 1.5; }
           apply(); $(".pview__hint", d).hidden = true;
         } else if (zoom === 1 && Math.abs(dx) > 50 && imgs.length > 1) show(at + (dx < 0 ? 1 : -1));
@@ -875,11 +996,20 @@
       $("#pdpNote")?.addEventListener("input", (e) => { sel.note = e.target.value; $("#pdpNoteN").textContent = e.target.value.length; });
       // swipe between photos on phones
       const main = $(".pdp__main", box);
-      let x0 = null;
-      main.addEventListener("touchstart", (e) => { x0 = e.touches[0].clientX; }, { passive: true });
-      $("#pdpZoom")?.addEventListener("click", () => viewer(img));
-      main.querySelector("img")?.addEventListener("click", () => viewer(img));
-      main.addEventListener("touchend", (e) => { if (x0 == null || (p.images || []).length < 2) return; const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 40) goImg(img + (dx < 0 ? 1 : -1)); x0 = null; });
+      let x0 = null, y0 = null, dragged = false;
+      const startAt = (x, y) => { x0 = x; y0 = y; dragged = false; };
+      const endAt = (x, y) => {
+        if (x0 == null) return; const dx = x - x0, dy = y - y0; x0 = null;
+        if ((p.images || []).length > 1 && Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) { dragged = true; slide(dx < 0 ? 1 : -1); goImg(img + (dx < 0 ? 1 : -1)); }
+      };
+      main.addEventListener("touchstart", (e) => startAt(e.touches[0].clientX, e.touches[0].clientY), { passive: true });
+      main.addEventListener("touchend", (e) => endAt(e.changedTouches[0].clientX, e.changedTouches[0].clientY));
+      main.addEventListener("pointerdown", (e) => { if (e.pointerType === "mouse") { startAt(e.clientX, e.clientY); e.preventDefault(); } });
+      main.addEventListener("pointerup", (e) => { if (e.pointerType === "mouse") endAt(e.clientX, e.clientY); });
+      main.querySelector("img")?.addEventListener("click", () => { if (dragged) { dragged = false; return; } viewer(img); });
+      // a little slide so the change of photo is visible
+      const slide = (dir) => { const im = $("#pdpImg"); if (!im || !im.animate || matchMedia("(prefers-reduced-motion: reduce)").matches) return; im.animate([{ transform: `translateX(${dir * 40}px)`, opacity: .35 }, { transform: "none", opacity: 1 }], { duration: 260, easing: "cubic-bezier(.2,.9,.25,1)" }); };
+      box.querySelectorAll("[data-dot]").forEach((b) => b.addEventListener("click", () => { const i = +b.dataset.dot; if (i !== img) { slide(i > img ? 1 : -1); goImg(i); } }));
       $("#pdpShare").addEventListener("click", async () => {
         const url = location.href.split("#")[0];
         try { if (navigator.share) await navigator.share({ title: p.title, text: `${p.title} · MakeMeProto`, url }); else { await navigator.clipboard.writeText(url); toast({ icon: "🔗", title: "Link copied", timeout: 2500 }); } } catch (e) { /* cancelled */ }
@@ -965,7 +1095,7 @@
     }
 
     function show(final, failed) {
-      const found = (products || []).find((x) => x.id === id) || (products || []).find((x) => x.slug && x.slug === params.get("n"));
+      const found = (products || []).find((x) => x.id === id) || (products || []).find((x) => params.get("n") && (x.page === params.get("n") || x.slug === params.get("n")));
       if (!found) {
         if (!final) return;   // wait for the live list
         box.setAttribute("aria-busy", "false");
@@ -995,17 +1125,50 @@
      ========================================================= */
   function initWishlist() {
     const grid = $("#wishGrid");
+    // a wishlist someone shared: wishlist.html?list=ID1,ID2&by=Riya (read-only, with "save these to mine")
+    const U = new URLSearchParams(location.search);
+    const shared = (U.get("list") || "").split(",").map((x) => x.trim()).filter(Boolean).slice(0, 40);
+    const by = (U.get("by") || "").replace(/[<>]/g, "").slice(0, 30);
+    const top = document.createElement("div"); top.className = "wshare"; $("#wishCount").before(top);
+    function paintTop(ids) {
+      if (shared.length) {
+        top.innerHTML = `<div class="wshare__card"><p class="wshare__h">${by ? `${esc(by)}'s wishlist` : "A friend's wishlist"} 💛</p><p class="wshare__p">${"Planning a gift? Any of these will make them smile."}</p>
+          <div class="wshare__btns"><button type="button" class="btn btn--ink" data-wsave>${"Save these to my wishlist"}</button><a class="btn btn--ghost" href="wishlist.html">${"See my own wishlist"}</a></div></div>`;
+        return;
+      }
+      top.innerHTML = ids.length ? `<button type="button" class="btn btn--ghost wshare__go" data-wshare><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3m0 0L7 8m5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>${"Share my wishlist"}</button>` : "";
+    }
+    top.addEventListener("click", async (e) => {
+      if (e.target.closest("[data-wsave]") && window.mmpCart) {
+        const mine = mmpCart.wish(); shared.filter((id) => !mine.includes(id)).forEach((id) => mmpCart.toggleWish(id));
+        e.target.closest("[data-wsave]").textContent = "Saved ✓";
+      }
+      if (e.target.closest("[data-wshare]")) {
+        let name = ""; try { name = (JSON.parse(localStorage.getItem("mmp-me") || "{}").name || "").split(" ")[0]; } catch (x) {}
+        const url = new URL("wishlist.html", location.href); url.search = "";
+        url.searchParams.set("list", mmpCart.wish().join(",")); if (name) url.searchParams.set("by", name);
+        const text = "My MakeMeProto wishlist 💛 3D printed gifts I'd love:";
+        try { if (navigator.share) { await navigator.share({ title: "My wishlist", text, url: url.href }); return; } } catch (x) { if (x && x.name === "AbortError") return; }
+        open("https://wa.me/?text=" + encodeURIComponent(text + " " + url.href), "_blank", "noopener");
+      }
+    });
     function render(final) {
-      const ids = window.mmpCart ? mmpCart.wish() : [];
+      const ids = shared.length ? shared : window.mmpCart ? mmpCart.wish() : [];
+      paintTop(ids);
       const list = ids.map((id) => (products || []).find((p) => p.id === id)).filter(Boolean);
-      $("#wishCount").textContent = ids.length ? `${ids.length} ${ids.length === 1 ? "saved design" : "saved designs"}` : "";
+      $("#wishCount").textContent = ids.length ? `${ids.length} ${ids.length === 1 ? (shared.length ? "design" : "saved design") : (shared.length ? "designs" : "saved designs")}` : "";
       grid.setAttribute("aria-busy", "false");
       if (!products && ids.length) { grid.innerHTML = skeletons(Math.min(ids.length, 4)); return; }
+      grid.classList.toggle("is-empty", !list.length);
       if (!list.length) {
-        grid.innerHTML = `<div class="pgrid__empty"><p class="pgrid__emoji" aria-hidden="true">💛</p><h3>${ids.length && final ? "Your saved designs are no longer in the shop" : "Your wishlist is empty"}</h3><p>${"Tap the ♡ on any design to save it here for later."}</p><a href="shop.html" class="btn btn--accent">🛍️ ${"Browse the shop"}</a></div>`;
+        if (!shared.length) favourites();
+        grid.innerHTML = window.mmpCart ? mmpCart.empty({ icon: "heart", title: ids.length && final ? "Your saved designs are no longer in the shop" : "Your wishlist is empty",
+          text: "Tap the ♡ on any design and it shows up here." })
+          : `<div class="pgrid__empty"><h3>${"Your wishlist is empty"}</h3><a href="shop.html" class="btn btn--accent">${"Browse the shop"}</a></div>`;
         return;
       }
       grid.innerHTML = list.map(card).join("");
+      if ($("#related")) $("#related").hidden = true;
     }
     addEventListener("mmp:cart", () => render(true));
     addEventListener("mmp:lang", () => render(true));
@@ -1014,7 +1177,7 @@
     // "Notify me on WhatsApp if the price drops": sends the saved ids; the shop tells us when one gets cheaper
     const form = $("#priceAlert"), hint = $("#priceAlertHint");
     if (!form) return;
-    const sync = () => { form.hidden = !(window.mmpCart && mmpCart.wish().length); };
+    const sync = () => { form.hidden = !!shared.length || !(window.mmpCart && mmpCart.wish().length); };
     addEventListener("mmp:cart", sync); sync();
     const SENT = "mmp_alert_sent";
     try { const prev = JSON.parse(localStorage.getItem(SENT) || "null"); if (prev && prev.phone) { form.phone.value = prev.phone; form.name.value = prev.name || ""; } } catch (e) {}
@@ -1036,5 +1199,18 @@
     });
   }
 
-  document.addEventListener("DOMContentLoaded", () => (PAGE === "shop" ? initListing() : PAGE === "wishlist" ? initWishlist() : initProduct()));
+  // cart and wishlist: when they're empty, the shop's own cards ("Crowd favourites") show below, the same as on a product page
+  function favourites(skip) {
+    const sec = $("#related"), grid = $("#relatedGrid");
+    if (!sec || !grid) return;
+    const list = (products || []).filter((p) => !(skip || []).includes(p.id)).slice().sort((a, b) => (b.orders || 0) - (a.orders || 0)).slice(0, 4);
+    sec.hidden = !list.length;
+    if (list.length) { eager = 4; grid.innerHTML = list.map(card).join(""); }
+  }
+  function initCart() {
+    const sync = () => { const empty = !(window.mmpCart && mmpCart.items().filter((x) => !x.gone).length); if (empty) favourites(); else if ($("#related")) $("#related").hidden = true; };
+    addEventListener("mmp:cart", sync);
+    load(() => sync());
+  }
+  document.addEventListener("DOMContentLoaded", () => (PAGE === "shop" ? initListing() : PAGE === "wishlist" ? initWishlist() : PAGE === "cart" ? initCart() : initProduct()));
 })();

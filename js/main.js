@@ -191,7 +191,7 @@ function setLang(lang, save) {
     el.innerHTML = LANG === "en" ? el.getAttribute("data-en") : original.get(el);
     $$("[data-wa]", el).forEach((a) => { a.href = waLink(a.dataset.wa); });
   });
-  $$("#langBtn [data-lang]").forEach((s) => s.classList.toggle("on", s.dataset.lang === LANG));
+  $$("#langBtn [data-lang], [data-langswitch] [data-lang]").forEach((s) => s.classList.toggle("on", s.dataset.lang === LANG));
   if (save) { try { localStorage.setItem("mmp-lang", LANG); } catch (e) {} }
   window.dispatchEvent(new Event("mmp:lang"));
 }
@@ -202,6 +202,7 @@ function initLang() {
   const indian = langs.some((l) => /^hi|-IN$/i.test(l));
   setLang(saved || (indian ? "hi" : "en"), false);
   $("#langBtn")?.addEventListener("click", () => setLang(LANG === "en" ? "hi" : "en", true));
+  $$("[data-langswitch]").forEach((b) => b.addEventListener("click", () => setLang(LANG === "en" ? "hi" : "en", true)));   // the switch inside the phone menu
 }
 const hasRealNumber = () => /^\d{10,15}$/.test(CONFIG.whatsapp);
 
@@ -246,6 +247,16 @@ function initNav() {
     toggle.setAttribute("aria-expanded", String(open));
     nav.classList.toggle("is-menu", open);
   });
+  // laptops: Guide, Community, Gallery and About sit under "More"
+  const more = $("#navMore"), moreBtn = more && $(".nav__morebtn", more);
+  if (more) {
+    const setMore = (on) => { more.classList.toggle("is-open", on); moreBtn.setAttribute("aria-expanded", String(on)); };
+    moreBtn.addEventListener("click", (e) => { e.stopPropagation(); setMore(!more.classList.contains("is-open")); });
+    document.addEventListener("click", (e) => { if (!more.contains(e.target)) setMore(false); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") setMore(false); });
+    const page = (location.pathname.split("/").pop() || "").toLowerCase();
+    if ($$("a", more).some((a) => a.getAttribute("href") === page)) moreBtn.classList.add("is-here");
+  }
   // mark the page you're on
   const here = (location.pathname.split("/").pop() || "index.html").toLowerCase();
   $$("a", links).forEach((a) => {
@@ -1253,6 +1264,31 @@ function initContact() {
   });
 }
 
+/* ---------- Bulk & corporate orders (pricing page): goes to the same inbox as messages, marked as a bulk order ---------- */
+function initBulk() {
+  const form = $("#bulkForm"), hint = $("#bulkHint");
+  if (!form) return;
+  const btn = $('button[type="submit"]', form);
+  const d = $("#bDate"); if (d) { const t = new Date(Date.now() + 10 * 864e5); d.min = t.toISOString().slice(0, 10); }
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const name = $("#bName").value.trim(), phone = $("#bPhone").value.trim(), qty = $("#bQty").value.trim();
+    if (name.length < 2) { setHint(hint, T("Apna naam likho 🙂", "Please add your name 🙂"), true); $("#bName").focus(); return; }
+    if (!phoneOk(phone)) { setHint(hint, T("10 digit ka mobile number daalo.", "Please add a valid 10-digit mobile number."), true); $("#bPhone").focus(); return; }
+    if (!(+qty >= bulkMin())) { hint.dataset.said = "1"; setHint(hint, T(`Kitne pieces chahiye? (${bulkMin()} ya zyada)`, `How many pieces? (${bulkMin()} or more)`), true); $("#bQty").focus(); return; }
+    const org = $("#bOrg").value.trim(), kind = $("#bKind").value, by = $("#bDate").value, more = $("#bMsg").value.trim();
+    const message = [`Pieces: ${qty}`, org && `For: ${org}`, by && `Needed by: ${by}`, more].filter(Boolean).join("\n");
+    const fields = { name, phone, service: `Bulk order · ${kind}`, message };
+    const wa = waFormat("Bulk order 📦", [["Name", name], ["Phone", phone], ["For", org || null], ["Type", kind], ["Pieces", qty], ["Needed by", by || null], ["Details", more || null]]);
+    busy(btn, true, T("Bhej rahe hain…", "Sending…"));
+    const res = await sendEntry({ form: "contact", fields, wa, website: honeypot(form), label: T("Bulk order", "Bulk order"),
+      done: () => T("Bulk price WhatsApp pe bhejenge 🙌", "We'll WhatsApp you a bulk price 🙌") });
+    busy(btn, false);
+    if (res.whatsapp) setHint(hint, "WhatsApp opened. Just press send.");
+    else if (res.ok) { setHint(hint, T("Bhej diya ✓", "Sent ✓")); form.reset(); }
+  });
+}
+
 /* ---------- Careers: "Apply" picks the role; the application (and resume) is saved to our sheet and Drive ---------- */
 function initCareers() {
   const form = $("#jobForm");
@@ -1558,7 +1594,7 @@ function trackNext(r) {
     "Your order is in the print queue and will be on the printer soon.",
     "We're preparing the 3D model for printing. Next up is the printer.",
     "Once it's printed, we'll check it and pack it.",
-    "It's ready for the courier or pickup. We'll send you the details.",
+    "It's ready for the courier. We'll send you the details.",
     "Use the tracking number on the courier's website to follow it.",
     "How did it turn out? Send us a photo, we love seeing them!",
   ][Math.max(0, Math.min(6, r.stage))];
@@ -2259,7 +2295,7 @@ function initHeroProducts() {
   let chosen = [];
   const render = () => chosen.forEach((p, i) => {
     const a = snaps[i], art = $(".tile__art", a), cap = $(".snap__cap", a);
-    a.href = `product.html?id=${encodeURIComponent(p.id)}&n=${encodeURIComponent(p.slug || "")}`;
+    a.href = (p.page || p.slug) ? `shop/${encodeURIComponent(p.page || p.slug)}.html` : `product.html?id=${encodeURIComponent(p.id)}`;
     a.classList.add("snap--product");
     art.innerHTML = `<img src="${escHtml(p.thumbs[0])}" alt="${escHtml(p.title)}" decoding="async" fetchpriority="${i ? "auto" : "high"}">`;
     cap.innerHTML = `<b>${escHtml(p.title)}</b><i class="mono">${inr(p.price)}${p.options && p.options.length ? "+" : ""}</i>`;
@@ -3023,8 +3059,22 @@ function initReveal() {
   items.forEach((el) => io.observe(el));
 }
 
+// what the app sets for the whole site (Offers & charges): "about 10 days" everywhere, and the bulk orders section
+function applyDays() {
+  const n = window.mmpDays ? window.mmpDays() : 10;
+  if (n !== 10) document.querySelectorAll("[data-days]").forEach((el) => { el.textContent = n; });
+  const bulk = window.mmpPromo ? window.mmpPromo().bulk : null;
+  if (bulk) {
+    $$('a[href="pricing.html#bulk"], #bulk').forEach((el) => { el.hidden = bulk.on === false; });
+    const q = $("#bQty"); if (q && bulk.minQty) { q.min = bulk.minQty; q.placeholder = String(Math.max(bulk.minQty, 50)); }
+    const h = $("#bulkHint"); if (h && bulk.reply && !h.classList.contains("is-error") && !h.dataset.said) h.textContent = bulk.reply;
+  }
+}
+const bulkMin = () => { const b = window.mmpPromo ? window.mmpPromo().bulk : null; return (b && b.minQty) || 10; };
+addEventListener("mmp:lang", () => setTimeout(applyDays, 0));
 document.addEventListener("DOMContentLoaded", () => {
   applyConfig();
+  applyDays(); setTimeout(applyDays, 4500);   // again once a fresh product list (and its settings) has arrived
   loadPricing();     // last known prices first (if any), so the first paint is already right
   renderPricing();
   initAnalytics();
@@ -3036,7 +3086,7 @@ document.addEventListener("DOMContentLoaded", () => {
   initNav();
   initPrinter();
   initQuote();
-  initContact();
+  initContact(); initBulk();
   initPriceFloat();
   initCareers();
   initGallery();
@@ -3158,4 +3208,30 @@ document.addEventListener("DOMContentLoaded", () => {
   addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); ev = e; setTimeout(show, 6000); });
   addEventListener("appinstalled", () => { store(KEY, "yes"); document.querySelector(".appcard")?.remove(); });
   if (ios) setTimeout(show, 8000);
+})();
+
+/* visit counts for the Ops app (no cookies, no personal data): page, where the visit came from, first visit today or not.
+   Only on the live site, once per page per session. */
+(() => {
+  try {
+    if (!/(^|\.)makemeproto\.com$/.test(location.hostname) || !navigator.sendBeacon || !(typeof CONFIG !== "undefined" && CONFIG.forms && CONFIG.forms.endpoint)) return;
+    const page = (document.body.dataset.page || location.pathname.replace(/^\/|\.html$/g, "") || "index").slice(0, 60);
+    const seenKey = "mmp-vp-" + page;
+    if (sessionStorage.getItem(seenKey)) return;
+    sessionStorage.setItem(seenKey, "1");
+    const u = new URLSearchParams(location.search);
+    let src = "";
+    if (!sessionStorage.getItem("mmp-vsrc")) {   // only the first page of a visit says where it came from
+      const ref = (() => { try { return document.referrer ? new URL(document.referrer).hostname.replace(/^www\.|^m\.|^l\./, "") : ""; } catch (e) { return ""; } })();
+      src = (u.get("utm_source") || u.get("src") || "").toLowerCase().slice(0, 30)
+        || (/google\./.test(ref) ? "google" : /instagram/.test(ref) ? "instagram" : /facebook|fb\.com/.test(ref) ? "facebook" : /whatsapp|wa\.me/.test(ref) ? "whatsapp"
+        : /linkedin|lnkd/.test(ref) ? "linkedin" : /bing\./.test(ref) ? "bing" : /youtube/.test(ref) ? "youtube" : /justdial|indiamart|tradeindia/.test(ref) ? ref.split(".")[0]
+        : ref && !/makemeproto\.com$/.test(ref) ? ref.slice(0, 30) : "direct");
+      sessionStorage.setItem("mmp-vsrc", src);
+    }
+    const today = new Date().toISOString().slice(0, 10);
+    const fresh = localStorage.getItem("mmp-vday") !== today;
+    if (fresh) localStorage.setItem("mmp-vday", today);
+    navigator.sendBeacon(CONFIG.forms.endpoint, new Blob([JSON.stringify({ form: "visit", page, src, fresh, phone: matchMedia("(max-width: 760px)").matches })], { type: "text/plain" }));
+  } catch (e) { /* counting is never worth an error */ }
 })();

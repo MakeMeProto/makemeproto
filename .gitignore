@@ -13,3 +13,6 @@ desktop.ini
 
 # Netlify local folder
 .netlify/
+
+# product pages are built on deploy (tools/build-products.py)
+/shop/
