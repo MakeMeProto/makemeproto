@@ -74,6 +74,25 @@
   };
   window.mmpCart = api;
 
+  /* one empty state for cart, drawer, checkout and wishlist: drawn icon (no emoji), title, line, two distinct buttons */
+  const EMPTY_ICONS = {
+    bag: '<path d="M5 8h14l-1.2 11.1a2 2 0 0 1-2 1.9H8.2a2 2 0 0 1-2-1.9L5 8Z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/>',
+    heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z"/>',
+  };
+  api.empty = ({ icon = "bag", title, text = "", small = false, tilt = "", wish = true }) => {
+    const w = api.wish().length;
+    const second = icon === "heart"
+      ? `<a href="shop.html?gift=1" class="btn btn--ghost">${"Try the gift finder"}</a>`
+      : wish && w ? `<a href="wishlist.html" class="btn btn--ghost">${"See your wishlist"} (${w})</a>`
+      : `<a href="pricing.html#quote" class="btn btn--ghost">${"Get a custom print"}</a>`;
+    return `<div class="mempty${small ? " mempty--small" : ""}">
+      <span class="mempty__art" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${EMPTY_ICONS[icon] || EMPTY_ICONS.bag}</svg><i></i><i></i></span>
+      <h2 class="mempty__title">${title}</h2>${text ? `<p class="mempty__text">${text}</p>` : ""}
+      ${tilt ? `<p class="mempty__note hand">${tilt}</p>` : ""}
+      <div class="mempty__btns"><a href="shop.html" class="btn btn--accent">${"Browse the shop"}</a>${small ? "" : second}</div>
+    </div>`;
+  };
+
   /* ---------- deal of the day: a card with a live countdown, on the home and shop pages ---------- */
   let dealTimer = 0;
   window.mmpDeal = (deal) => {
@@ -227,7 +246,7 @@
         <p class="csum__row csum__row--muted"><span>${"Shipping"}</span><span>${shipNote()}</span></p>
         <a href="${CONFIG.checkout ? "checkout.html" : "cart.html"}" class="btn btn--accent btn--block">${CONFIG.checkout ? "Checkout" : "View cart & order"} →</a>
         ${CONFIG.checkout ? `<a href="cart.html" class="btn btn--ghost btn--block">${"View cart"}</a>` : `<button type="button" class="btn btn--ghost btn--block" data-close>${"Keep shopping"}</button>`}
-      </div>` : `<div class="cempty cempty--small"><p class="cempty__emoji" aria-hidden="true">🛒</p><p class="cempty__title hand">${"Your cart is empty"}</p><a href="shop.html" class="btn btn--accent">🛍️ ${"Browse the shop"}</a></div>`}
+      </div>` : api.empty({ title: "Your cart is empty", text: "Tap \"Add to cart\" on any design and it shows up here.", small: true })}
     </div>`;
   }
   function openDrawer() {
@@ -364,9 +383,7 @@
       if ($("#cpName")) { name = $("#cpName").value; phone = $("#cpPhone").value; }
       box.setAttribute("aria-busy", "false");
       if (!items.length) {
-        box.innerHTML = `<div class="cempty"><p class="cempty__emoji" aria-hidden="true">🛒</p><h2 class="cempty__title hand">${"Your cart is empty"}</h2>
-          <p>${"Found something you like in the Shop? Tap \"Add to cart\" and it shows up here."}</p>
-          <div class="cempty__actions"><a href="shop.html" class="btn btn--accent">🛍️ ${"Browse the shop"}</a>${api.wish().length ? `<a href="wishlist.html" class="btn btn--ghost">💛 ${"See your wishlist"} (${api.wish().length})</a>` : ""}</div></div>${laterHtml()}`;
+        box.innerHTML = api.empty({ title: "Your cart is empty", text: "Found something you like in the Shop? Tap \"Add to cart\" and it shows up here.", tilt: "printed fresh, just for you ✌️" }) + laterHtml();
         return;
       }
       const online = !!(quote && quote.online);

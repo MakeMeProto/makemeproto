@@ -77,7 +77,7 @@
       box.setAttribute("aria-busy", "false");
       const items = api.items().filter((x) => !x.gone);
       if (!items.length) {
-        box.innerHTML = `${steps(0)}<div class="cempty"><p class="cempty__emoji" aria-hidden="true">🛒</p><h2 class="cempty__title hand">Your cart is empty</h2><div class="cempty__actions"><a href="shop.html" class="btn btn--accent">🛍️ Browse the shop</a></div></div>`;
+        box.innerHTML = `${steps(0)}${api.empty({ title: "Your cart is empty", text: "Add a design to your cart first, then come back here to pay." })}`;
         return;
       }
       if (!quote) { box.innerHTML = `${steps(1)}<div class="coload"><span class="spinner" aria-hidden="true"></span>Checking prices…</div>`; return; }

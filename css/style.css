@@ -4331,3 +4331,33 @@ input[type="file"]::file-selector-button:hover { background: var(--ink); color: 
   .costeps li:not(.is-now) span { font-size: .8rem; }
 }
 dialog button:focus:not(:focus-visible), [role="dialog"] button:focus:not(:focus-visible) { outline: none; box-shadow: none; }
+
+/* ---- one empty state everywhere (cart, cart drawer, checkout, wishlist) ---- */
+.mempty { text-align: center; padding: 48px 24px 40px; margin-top: 28px; background: var(--white); border: 1.5px solid var(--line); border-radius: 22px; box-shadow: 0 14px 30px -24px rgba(0,0,0,.35); }
+.pgrid > .mempty { grid-column: 1 / -1; margin-top: 0; }
+.mempty__art { position: relative; display: inline-grid; place-items: center; width: 96px; height: 96px; margin-bottom: 18px; border-radius: 50%; background: var(--paper-2, #EAE5DA); color: var(--ink); }
+.mempty__art svg { width: 44px; height: 44px; }
+.mempty__art i { position: absolute; border-radius: 50%; background: var(--accent); }
+.mempty__art i:first-of-type { width: 12px; height: 12px; top: 8px; right: 4px; }
+.mempty__art i:last-of-type { width: 7px; height: 7px; bottom: 14px; left: 2px; background: #1FBF8F; }
+.mempty__title { margin: 0 0 8px; font: 800 1.6rem/1.15 var(--f-display); color: var(--ink); }
+.mempty__text { max-width: 36ch; margin: 0 auto; color: var(--muted); line-height: 1.55; }
+.mempty__note { margin: 10px 0 0; font-size: 1.25rem; color: var(--accent-ink); transform: rotate(-2deg); }
+.mempty__btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 24px; }
+.mempty--small { margin: 20px 20px; padding: 32px 18px; box-shadow: none; }
+.mempty--small .mempty__art { width: 76px; height: 76px; margin-bottom: 14px; }
+.mempty--small .mempty__art svg { width: 36px; height: 36px; }
+.mempty--small .mempty__title { font-size: 1.3rem; }
+.mempty + .clater { max-width: 720px; margin-left: auto; margin-right: auto; }
+@media (max-width: 560px) { .mempty__btns .btn { flex: 1 1 100%; } }
+
+/* Add to cart is always black (ink), Buy now is always orange: the two never look alike */
+.pcard__add { background: var(--ink); color: var(--paper); }
+.pcard__add:hover { background: #2b2b2b; color: var(--paper); }
+.btn--ink.pdp__add:hover, .qv__cta .btn--ink:hover, .btn--ink.pdpbar__add:hover { background: #2b2b2b; }
+/* footer on laptops: the Contact column takes the leftover room and wraps, so the email never runs off the edge */
+@media (min-width: 1181px) { .footer__top { grid-template-columns: minmax(0, .85fr) minmax(0, 1.6fr); } .footer__cols { grid-template-columns: minmax(0, 1.1fr) minmax(0, .8fr) minmax(0, 1fr) minmax(0, 1.5fr); justify-content: stretch; gap: 28px 28px; } }
+.footer__reach { min-width: 0; }
+.footer__reach a, .footer__reach span { overflow-wrap: anywhere; }
+[aria-modal="true"] button:focus:not(:focus-visible) { outline: none; box-shadow: none; }
+.footer__col { grid-template-columns: minmax(0, 1fr); }

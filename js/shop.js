@@ -91,7 +91,7 @@
             <p class="qv__price"><b>${inr(price())}</b>${p.was > p.price ? `<s>${inr(p.was + (opt && opt.add || 0))}</s>` : ""}</p></div>
           ${!needsChoice(p) && (p.options || []).length > 1 ? `<div class="qv__opts" role="group" aria-label="${"Size"}">${p.options.map((o, i) => `<button type="button" class="ochip${o === opt ? " is-on" : ""}" data-qopt="${i}" aria-pressed="${o === opt}">${esc(o.name)}</button>`).join("")}</div>` : ""}
           ${!needsChoice(p) && (p.colours || []).length > 1 ? `<div class="qv__cols" role="group" aria-label="${"Colour"}">${p.colours.map((c, i) => `<button type="button" class="oswatch${c === col ? " is-on" : ""}" data-qcol="${i}" aria-pressed="${c === col}" title="${esc(c.name)}"><i class="cdot" style="--c:${esc(c.hex || "#8E8E8E")}"></i><span class="sr-only">${esc(c.name)}</span></button>`).join("")}<span class="qv__colname">${esc(col ? col.name : "")}</span></div>` : ""}
-          <div class="qv__cta">${needsChoice(p) ? `<a class="btn btn--accent" href="${productUrl(p)}">${"Choose & buy"} →</a>` : `<button type="button" class="btn btn--ghost" data-qgo="add">${"Add to cart"}</button><button type="button" class="btn btn--accent" data-qgo="buy">${"Buy now"}</button>`}</div>
+          <div class="qv__cta">${needsChoice(p) ? `<a class="btn btn--accent" href="${productUrl(p)}">${"Choose & buy"} →</a>` : `<button type="button" class="btn btn--ink" data-qgo="add">${"Add to cart"}</button><button type="button" class="btn btn--accent" data-qgo="buy">${"Buy now"}</button>`}</div>
           <a class="qv__more" href="${productUrl(p)}">${"See full details"} →</a>
         </div></div>`;
       const pics = $(".qv__pics", d);
@@ -779,7 +779,7 @@
             <div class="pdp__buy">
               <div class="pdp__total"><span class="mono">${"Total"}</span><b id="pdpTotal">${inr(total())}</b></div>
               <div class="pdp__cta pdp__cta--two">
-                <button type="button" class="btn btn--ghost pdp__add" id="pdpAdd">
+                <button type="button" class="btn btn--ink pdp__add" id="pdpAdd">
                   <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 8h14l-1.2 11.1a2 2 0 0 1-2 1.9H8.2a2 2 0 0 1-2-1.9L5 8Z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/></svg>
                   ${"Add to cart"}
                 </button>
@@ -822,7 +822,7 @@
       // phones: a bar with the total and the order button, while the real button is off screen
       let bar = $("#pdpBar");
       if (!bar) { bar = document.createElement("div"); bar.id = "pdpBar"; bar.className = "pdpbar"; document.body.appendChild(bar); }
-      bar.innerHTML = `<div class="pdpbar__price"><span class="mono">${"Total"}</span><b id="pdpBarTotal">${inr(total())}</b></div><button type="button" class="btn btn--ghost pdpbar__add" aria-label="${"Add to cart"}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 8h14l-1.2 11.1a2 2 0 0 1-2 1.9H8.2a2 2 0 0 1-2-1.9L5 8Z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/></svg></button><button type="button" class="btn btn--accent pdpbar__go">${"Buy now"}</button>`;
+      bar.innerHTML = `<div class="pdpbar__price"><span class="mono">${"Total"}</span><b id="pdpBarTotal">${inr(total())}</b></div><button type="button" class="btn btn--ink pdpbar__add" aria-label="${"Add to cart"}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 8h14l-1.2 11.1a2 2 0 0 1-2 1.9H8.2a2 2 0 0 1-2-1.9L5 8Z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/></svg></button><button type="button" class="btn btn--accent pdpbar__go">${"Buy now"}</button>`;
       $(".pdpbar__add", bar).addEventListener("click", () => addToCart(false));
       $(".pdpbar__go", bar).addEventListener("click", () => addToCart(true));
       if ("IntersectionObserver" in window) {
@@ -1072,7 +1072,9 @@
       grid.setAttribute("aria-busy", "false");
       if (!products && ids.length) { grid.innerHTML = skeletons(Math.min(ids.length, 4)); return; }
       if (!list.length) {
-        grid.innerHTML = `<div class="pgrid__empty"><p class="pgrid__emoji" aria-hidden="true">💛</p><h3>${ids.length && final ? "Your saved designs are no longer in the shop" : "Your wishlist is empty"}</h3><p>${"Tap the ♡ on any design to save it here for later."}</p><a href="shop.html" class="btn btn--accent">🛍️ ${"Browse the shop"}</a></div>`;
+        grid.innerHTML = window.mmpCart ? mmpCart.empty({ icon: "heart", title: ids.length && final ? "Your saved designs are no longer in the shop" : "Your wishlist is empty",
+          text: "Tap the heart on any design to save it here for later.", tilt: "saved here, just for you 💛" })
+          : `<div class="pgrid__empty"><h3>${"Your wishlist is empty"}</h3><a href="shop.html" class="btn btn--accent">${"Browse the shop"}</a></div>`;
         return;
       }
       grid.innerHTML = list.map(card).join("");
