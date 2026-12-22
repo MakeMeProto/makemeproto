@@ -237,7 +237,7 @@ function initNav() {
   const nav = $(".nav");
   const toggle = $("#navToggle");
   const links = $("#navLinks");
-  const onScroll = () => { nav.classList.toggle("is-scrolled", window.scrollY > 8); nav.classList.toggle("is-compact", window.scrollY > 64); };
+  const onScroll = () => { nav.classList.toggle("is-scrolled", window.scrollY > 8); };   // the header stays the same while scrolling (no folding logo: it made the bar jump on phones)
   window.addEventListener("scroll", onScroll, { passive: true });
   onScroll();
 

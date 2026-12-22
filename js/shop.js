@@ -62,7 +62,25 @@
   const HEART = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-7.5-10.4A4.3 4.3 0 0 1 12 7.4a4.3 4.3 0 0 1 7.5 2.7c0 5.8-7.5 10.4-7.5 10.4Z"/></svg>`;
   const heart = (p, cls) => { const on = !!window.mmpCart?.hasWish(p.id); return `<button type="button" class="wish ${cls || ""}${on ? " is-on" : ""}" data-wish="${esc(p.id)}" aria-pressed="${on}" aria-label="${"Save to wishlist"}: ${esc(p.title)}">${HEART}</button>`; };
   // the card is a link, so its heart sits beside it (a button inside a link isn't allowed)
-  const card = (p) => `<div class="pcardw">${cardLink(p)}${heart(p, "wish--card")}</div>`;
+  // product cards: Add to cart + Buy now right on the card. Products that need a choice first (a name, a photo, a head size) open their page.
+  const CARD_P = new Map();
+  const needsChoice = (p) => !!(p.photoUpload || p.personalise || /\b(mask|helmet|cowl|headgear|crown)\b/i.test([p.title, p.category, ...(p.tags || [])].join(" ")));
+  const cardBtns = (p) => `<span class="pcard__btns"><button type="button" class="pcard__add" data-quick="add" data-id="${esc(p.id)}" aria-label="${"Add"} ${esc(p.title)} ${"to cart"}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 8h14l-1.2 11.1a2 2 0 0 1-2 1.9H8.2a2 2 0 0 1-2-1.9L5 8Z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/><path d="M12 12.5v4M10 14.5h4" stroke-linecap="round"/></svg></button><button type="button" class="pcard__buy" data-quick="buy" data-id="${esc(p.id)}">${needsChoice(p) ? "Choose & buy" : "Buy now"}</button></span>`;
+  const card = (p) => { CARD_P.set(p.id, p); return `<div class="pcardw has-btns">${cardLink(p)}${heart(p, "wish--card")}${cardBtns(p)}</div>`; };
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-quick]");
+    if (!b) return;
+    e.preventDefault();
+    const p = CARD_P.get(b.dataset.id);
+    if (!p) return;
+    if (needsChoice(p) || !window.mmpCart) { location.href = productUrl(p); return; }
+    const opt = (p.options || [])[0], col = (p.colours || [])[0];
+    mmpCart.add({ id: p.id, slug: p.slug || "", title: p.title, category: p.category, thumb: (p.thumbs || p.images || [])[0] || "", price: p.price + (opt && opt.add || 0),
+      option: opt ? opt.name : "", material: (p.materials || []).length > 1 ? p.materials[0] : "", colour: col ? col.name : "", hex: col ? col.hex || "" : "", text: "", textLabel: "", size: "", note: "", photo: "", photoName: "", qty: 1 });
+    if (b.dataset.quick === "buy") { location.href = "checkout.html"; return; }
+    b.classList.add("is-done"); setTimeout(() => b.classList.remove("is-done"), 1200);
+    mmpCart.openDrawer();
+  });
   function cardLink(p) {
     const pct = off(p), cols = p.colours || [], from = (p.options || []).some((o) => o.add > 0);
     const meta = p.stock > 0 && p.stock <= 5 ? `⚡ Only ${p.stock} left` : p.week >= 2 ? `🔥 ${p.week} this week` : p.orders > 0 ? `🔥 ${p.orders} ${p.orders === 1 ? "order" : "orders"}` : p.stock > 0 ? "⚡ Ready to ship" : `🚚 ${ships(p)}`;
@@ -500,15 +518,13 @@
           <p class="pdp__price"><span id="pdpUnit">${inr(unit())}</span>${p.was > p.price ? `<s>${inr(p.was + (sel.option ? sel.option.add || 0 : 0))}</s><span class="pbadge pbadge--sale">−${pct}%</span>` : ""}</p>
           ${pct ? `<p class="pdp__deal hand">${"On sale right now! 🎉"}</p>` : ""}
           ${nudges()}
-          <ul class="pdp__facts">${[p.orders > 0 ? `<li>🔥 ${p.orders} ${p.orders === 1 ? "order so far" : "orders so far"}</li>` : "", `<li>🚚 ${p.stock > 0 ? "Ready to ship in 1–2 days" : ships(p)}</li>`, `<li>📍 ${"Printed fresh in"} ${esc(CONFIG.city)}</li>`].join("")}</ul>
-          ${sizeCm() ? `<button type="button" class="pdp__sizebtn" id="pdpSize">📏 ${"Size guide: how big is it?"}</button>` : ""}
-          ${(p.specs || []).length ? `<div class="pdp__hl"><p class="pdp__hlh mono">${"Highlights"}</p><ul>${p.specs.slice(0, 4).map((x) => `<li><span>${esc(x.k)}</span> ${esc(x.v)}</li>`).join("")}</ul></div>` : ""}
 
           <form class="pdp__form" id="pdpForm" novalidate>
             <div class="hp" aria-hidden="true"><label>Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
             ${(p.options || []).length ? `<div class="ogroup"><p class="ogroup__label">${"Choose a size"}</p><div class="ogroup__chips">${chips(p.options, sel.option, "opt")}</div></div>` : ""}
             ${(p.materials || []).length > 1 ? `<div class="ogroup"><p class="ogroup__label">${"Choose a material"}</p><div class="ogroup__chips">${chips(p.materials, sel.material, "mat")}</div></div>` : ""}
             ${(p.colours || []).length ? `<div class="ogroup"><p class="ogroup__label">${"Colour"}: <b>${esc(sel.colour ? sel.colour.name : "")}</b></p><div class="ogroup__swatches">${p.colours.map((c, i) => `<button type="button" class="oswatch${sel.colour === c ? " is-on" : ""}" data-col="${i}" aria-pressed="${sel.colour === c}" title="${esc(c.name)}"><i class="cdot" style="--c:${esc(c.hex || "#8E8E8E")}"></i><span class="sr-only">${esc(c.name)}</span></button>`).join("")}</div></div>` : ""}
+            ${sizeCm() ? `<button type="button" class="pdp__sizebtn" id="pdpSize">📏 ${"Size guide: how big is it?"}</button>` : ""}
             ${p.photoUpload ? photoBox() : ""}
             ${p.personalise ? `<label class="field ogroup"><span>✏️ ${esc(p.personalise)}</span><input type="text" id="pdpText" maxlength="40" value="${esc(sel.text)}" placeholder="${"e.g. Aarav"}"></label>` : ""}
             ${wearable(p) ? headPicker() : ""}
@@ -547,6 +563,10 @@
               </ul>
             </div>
           </form>
+          <div class="pdp__about">
+          <ul class="pdp__facts">${[p.orders > 0 ? `<li>🔥 ${p.orders} ${p.orders === 1 ? "order so far" : "orders so far"}</li>` : "", `<li>🚚 ${p.stock > 0 ? "Ready to ship in 1–2 days" : ships(p)}</li>`, `<li>📍 ${"Printed fresh in"} ${esc(CONFIG.city)}</li>`].join("")}</ul>
+          ${(p.specs || []).length ? `<div class="pdp__hl"><p class="pdp__hlh mono">${"Highlights"}</p><ul>${p.specs.slice(0, 4).map((x) => `<li><span>${esc(x.k)}</span> ${esc(x.v)}</li>`).join("")}</ul></div>` : ""}
+          </div>
 
           <div class="pdp__more">
             <section class="pdp__sec"><h2 class="pdp__h">${"Specifications"}</h2>

@@ -2661,9 +2661,6 @@ body[data-page="product"] .price-float, body[data-page="shop"] .price-float { di
     transition: max-width .45s cubic-bezier(.4,0,.2,1), opacity .3s ease, margin .45s; }
   .logo__fil { transition: opacity .3s ease, transform .45s cubic-bezier(.4,0,.2,1); transform-origin: left center; }
   .logo__nozzle { transition: transform .45s cubic-bezier(.3,1.4,.5,1); }
-  .nav.is-compact:not(.is-menu) .logo__text { max-width: 0; opacity: 0; margin-right: -6px; }
-  .nav.is-compact:not(.is-menu) .logo__fil { opacity: 0; transform: scaleX(0); }
-  .nav.is-compact:not(.is-menu) .logo__nozzle { transform: rotate(0deg) scale(1.15); }
 }
 /* phones: the language switch shows only the language you're on (tap to change) */
 @media (max-width: 560px) {
@@ -4014,3 +4011,41 @@ body.ssort-on::after { content: ""; position: fixed; inset: 0; z-index: 59; back
 /* Fluent Flat emoji pictures (see the end of main.js): the character stays in the text, see-through, over its picture */
 .emo { display: inline-block; width: 1.15em; height: 1.15em; vertical-align: -0.2em; background: var(--e) center / contain no-repeat; color: transparent; overflow: hidden; line-height: 1.15em; text-align: center; white-space: nowrap; font-family: system-ui, sans-serif; user-select: text; }
 .emo--off { background: none; color: inherit; width: auto; overflow: visible; }
+
+/* ---- product page: choices at a glance (phones) ---- */
+.pdp__about { margin-top: 26px; }
+.pdp__about .pdp__facts { margin-top: 0; }
+.pdp__sizebtn { margin: 0 0 16px; }
+@media (max-width: 760px) {
+  .pdp__main { aspect-ratio: 5 / 4; }
+  .pdp__thumbs { gap: 8px; margin-top: 8px; }
+  .pdp__thumb { width: 52px; height: 52px; }
+  .pdp__info { padding-top: 4px; }
+  .pdp__title { font-size: 1.55rem; line-height: 1.15; margin: 4px 0 6px; }
+  .pdp__lead { margin: 0 0 10px; font-size: .92rem; line-height: 1.5; }
+  .pdp__lead p { -webkit-line-clamp: 2; }
+  .pdp__price { margin: 6px 0 4px; }
+  .pdp__deal { display: none; }
+  .pnudges { margin: 6px 0 2px; }
+  .pdp__form .ogroup { margin: 0 0 12px; }
+  .pdp__form .ogroup__label { margin-bottom: 6px; font-size: .9rem; }
+  .pdp__form { margin-top: 12px; }
+  .pdp__note { margin: 0 0 10px; }
+}
+
+/* ---- product cards: Add to cart + Buy now ---- */
+.pcardw.has-btns { flex-direction: column; }
+.pcardw.has-btns > .pcard { padding-bottom: 58px; flex: 1; }
+.pcard__btns { position: absolute; left: 10px; right: 10px; bottom: 10px; z-index: 2; display: flex; gap: 6px; }
+.pcard__add, .pcard__buy { height: 40px; border-radius: 999px; font: 700 .86rem/1 var(--f-body); cursor: pointer; transition: transform .12s, background .2s; }
+.pcard__add { width: 40px; flex: none; display: grid; place-items: center; padding: 0; border: 1.5px solid var(--ink); background: var(--white); color: var(--ink); }
+.pcard__add svg { width: 19px; height: 19px; }
+.pcard__add:hover { background: var(--ink); color: var(--paper); }
+.pcard__add.is-done { background: var(--mint); border-color: var(--mint); color: #fff; }
+.pcard__buy { flex: 1; min-width: 0; padding: 0 10px; border: 0; background: var(--accent); color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pcard__buy:hover { background: var(--accent-ink); }
+.pcard__add:active, .pcard__buy:active { transform: scale(.96); }
+
+/* size guide: room under the picture */
+.sizeg__stage2 { margin-bottom: 18px; }
+.sizeg__fun { margin: 4px 0 6px; }
