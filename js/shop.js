@@ -796,7 +796,8 @@
       if (!ld) { ld = document.createElement("script"); ld.type = "application/ld+json"; ld.id = "productLd"; document.head.appendChild(ld); }
       ld.textContent = JSON.stringify({ "@context": "https://schema.org", "@type": "Product", name: p.title, description: desc, image: p.images, sku: p.id, category: p.category,
         brand: { "@type": "Brand", name: "MakeMeProto" },
-        offers: { "@type": "Offer", priceCurrency: "INR", price: p.price, availability: "https://schema.org/MadeToOrder", url: own } });
+        offers: { "@type": "Offer", priceCurrency: "INR", price: p.price, availability: p.stock > 0 ? "https://schema.org/InStock" : "https://schema.org/MadeToOrder", url: own,
+          seller: { "@id": "https://makemeproto.com/#business" }, shippingDetails: { "@type": "OfferShippingDetails", shippingDestination: { "@type": "DefinedRegion", addressCountry: "IN" } } } });
     }
 
     function chips(list, cur, attr, label) {
