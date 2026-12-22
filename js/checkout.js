@@ -97,7 +97,8 @@
       <div class="cpage copage">
         <div class="copage__main">
           ${quote.testMode ? `<div class="conotice conotice--test">🧪 <div><b>Test mode: no real money is taken</b><p>We filled in sample details. For a cheap test, use coupon <b class="mono">TESTBIG</b> (90% off). In Razorpay, choose <b>Netbanking</b>, pick any bank, then tap <b>Success</b>.</p></div></div>` : ""}
-          ${!online ? `<div class="conotice">💳 <div><b>${quote.failed ? "We couldn't reach our server" : "Online payment is coming soon"}</b><p>For now, please order your cart on WhatsApp. We'll confirm and send you a payment link.</p><a href="cart.html" class="btn btn--wa btn--sm">Order from cart on WhatsApp →</a></div></div>` : ""}
+          ${!online && quote.paused ? `<div class="conotice">☕ <div><b>We're on a short break</b><p>${esc(quote.paused.text || "We're not taking new orders right now.")}${quote.paused.until ? ` Orders open again on ${new Date(quote.paused.until + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "long" })}.` : ""} Your cart stays saved.</p></div></div>`
+            : !online ? `<div class="conotice">💳 <div><b>${quote.failed ? "We couldn't reach our server" : "Online payment is off right now"}</b><p>For now, please order your cart on WhatsApp. We'll confirm and send you a payment link.</p><a href="cart.html" class="btn btn--wa btn--sm">Order from cart on WhatsApp →</a></div></div>` : ""}
           <form id="coForm" novalidate>
             <div class="hp" aria-hidden="true"><label>Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
             <section class="cocard">
@@ -148,7 +149,7 @@
           ${api.breakdownHtml(q)}
           </div>
           <ul class="csum__trust">
-            <li><b>📦</b>Delivered across India in about 10 days</li>
+            <li><b>📦</b>Delivered across India in about ${window.mmpDays()} days</li>
             <li><b>🛟</b>Damaged or doesn't fit? Tell us within 48 hours, fixed free</li>
           </ul>
         </aside>
@@ -386,7 +387,7 @@
             <li class="oknote is-now" style="--n:#fff1a8;--tilt:-2deg"><i class="oknote__here hand" aria-hidden="true">${T("aap yahan ho!", "you're here!")}</i><span aria-hidden="true">✅</span><b class="hand">Confirmed</b>Payment received, your order joins the print queue.</li>
             <li class="oknote" style="--n:#ffd9c7;--tilt:1.5deg"><span aria-hidden="true">🖨️</span><b class="hand">Printing</b>Printed fresh and hand-finished. We send you photos on WhatsApp.</li>
             <li class="oknote" style="--n:#d7f3e6;--tilt:-1deg"><span aria-hidden="true">🚚</span><b class="hand">Shipped</b>The courier tracking number shows on Track order.</li>
-            <li class="oknote" style="--n:#e3e9ff;--tilt:2deg"><span aria-hidden="true">🎉</span><b class="hand">Delivered</b>${T("~10 din mein aapke ghar. Unboxing video bana lena!", "At your door in about 10 days. Record a quick unboxing video!")}</li>
+            <li class="oknote" style="--n:#e3e9ff;--tilt:2deg"><span aria-hidden="true">🎉</span><b class="hand">Delivered</b>${T(`~${window.mmpDays()} din mein aapke ghar. Unboxing video bana lena!`, `At your door in about ${window.mmpDays()} days. Record a quick unboxing video!`)}</li>
           </ol>
         </div>
         </div>

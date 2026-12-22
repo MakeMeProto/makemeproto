@@ -3059,8 +3059,15 @@ function initReveal() {
   items.forEach((el) => io.observe(el));
 }
 
+// "about 10 days" everywhere follows the delivery time set in the app (Offers & charges)
+function applyDays() {
+  const n = window.mmpDays ? window.mmpDays() : 10;
+  if (n !== 10) document.querySelectorAll("[data-days]").forEach((el) => { el.textContent = n; });
+}
+addEventListener("mmp:lang", () => setTimeout(applyDays, 0));
 document.addEventListener("DOMContentLoaded", () => {
   applyConfig();
+  applyDays(); setTimeout(applyDays, 4500);   // again once a fresh product list (and its settings) has arrived
   loadPricing();     // last known prices first (if any), so the first paint is already right
   renderPricing();
   initAnalytics();

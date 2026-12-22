@@ -90,7 +90,7 @@
   function quickView(p, card, how) {
     let opt = (p.options || [])[0] || null, col = (p.colours || [])[0] || null, at = 0, qty = 1, txt = "", photo = null, head = "", headCm = "", err = "";
     const imgs = p.images && p.images.length ? p.images : p.thumbs || [];
-    const SIZES = (window.CONFIG && CONFIG.headSizes) || (typeof CONFIG !== "undefined" ? CONFIG.headSizes : []) || [];
+    const SIZES = window.mmpHeadSizes ? window.mmpHeadSizes() : (typeof CONFIG !== "undefined" && CONFIG.headSizes) || [];
     const wear = isWearable(p) && SIZES.length;
     const d = document.createElement("dialog"); d.className = "qv" + (calm ? "" : " is-morph");
     const price = () => p.price + (opt && opt.add || 0);
@@ -764,7 +764,7 @@
 
     // masks, helmets and other things worn on the head need a head size
     const wearable = (x) => /\b(mask|helmet|cowl|headgear|crown)\b/i.test([x.title, x.category, ...(x.tags || [])].join(" "));
-    const SIZES = CONFIG.headSizes || [];
+    const SIZES = window.mmpHeadSizes ? window.mmpHeadSizes() : CONFIG.headSizes || [];
     function headPicker() {
       const custom = sel.head === "custom";
       return `<div class="ogroup headsize" id="pdpHead">
@@ -872,7 +872,7 @@
               </details>
               <ul class="pdp__trust">
                 <li><b>🖨️</b>${"Printed to order"}</li>
-                <li><b>📦</b>${"At your door in ~10 days"}</li>
+                <li><b>📦</b>${`At your door in ~${window.mmpDays ? window.mmpDays() : 10} days`}</li>
                 <li><b>🛟</b>${"Damaged or doesn't fit? Fixed free"}</li>
               </ul>
             </div>

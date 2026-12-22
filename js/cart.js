@@ -10,6 +10,10 @@
    ========================================================= */
 (() => {
   const CART = "mmp-cart", WISH = "mmp-wish", SHOP = "mmp-shop", LATER = "mmp-later";
+  // what the app sets for the whole site (Offers & charges): delivery days, head sizes, a break
+  window.mmpPromo = () => { try { const c = JSON.parse(localStorage.getItem(SHOP) || "null"); return (c && c.d && c.d.promo) || {}; } catch (e) { return {}; } };
+  window.mmpDays = () => { const n = Math.round(Number(window.mmpPromo().deliveryDays) || 10); return n >= 2 && n <= 60 ? n : 10; };
+  window.mmpHeadSizes = () => { const s = window.mmpPromo().headSizes; return Array.isArray(s) && s.length ? s : (typeof CONFIG !== "undefined" && CONFIG.headSizes) || []; };
   const esc = (v) => escHtml(v);
   const read = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? d : v; } catch (e) { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private mode: lives for this page only */ } dispatchEvent(new Event("mmp:cart")); };
@@ -106,7 +110,7 @@
     slots.forEach((el) => {
       el.hidden = false;
       el.innerHTML = `<a class="deal" href="${url}">
-        <span class="deal__tag mono">${"Deal of the day"}</span>
+        <span class="deal__tag mono">${esc(deal.label || "Deal of the day")}</span>
         <span class="deal__pic">${deal.thumb ? `<img src="${esc(deal.thumb)}" alt="" loading="lazy">` : ""}</span>
         <span class="deal__info">
           <b class="deal__title">${esc(deal.title)}</b>
@@ -403,7 +407,8 @@
           ${quote && quote.problems && quote.problems.length || items.some((x) => x.gone) ? `<p class="csum__warn">${"Some items are no longer in the shop and won't be ordered."}</p>` : ""}
           ${online ? `<a href="checkout.html" class="btn btn--accent btn--block csum__go">${"Place order"} →</a>
             <p class="csum__secure">🔒 ${"Secure payment by Razorpay: UPI, cards, netbanking"}${quote.testMode ? ` · <b>${"TEST mode"}</b>` : ""}</p>`
-            : quote ? `<p class="csum__soon">💳 ${"Online payment is coming soon. For now, order on WhatsApp."}</p>` : ""}
+            : quote && quote.paused ? `<p class="csum__soon">☕ ${esc(quote.paused.text || "We're on a short break and not taking new orders right now.")}${quote.paused.until ? ` ${`Orders open again on ${new Date(quote.paused.until + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "long" })}.`}` : ""} ${"Your cart stays saved."}</p>`
+            : quote ? `<p class="csum__soon">💳 ${"Online payment is off right now. Order on WhatsApp and we'll send a payment link."}</p>` : ""}
           </div>
           <details class="csum__wa" id="cpWaBox"${(waOpen === null ? !online : waOpen) ? " open" : ""}>
             <summary>${online ? "Or order on WhatsApp" : "Order on WhatsApp: chat first, pay after we confirm"}</summary>
@@ -420,7 +425,7 @@
           </details>
           <ul class="csum__trust">
             <li><b>🖨️</b>${"Printed fresh for you"}</li>
-            <li><b>📦</b>${"Delivered across India in about 10 days"}</li>
+            <li><b>📦</b>${`Delivered across India in about ${window.mmpDays()} days`}</li>
             <li><b>🛟</b><a href="refund.html">${"Damaged or doesn't fit? Fixed free"}</a></li>
           </ul>
         </aside>
@@ -485,12 +490,15 @@
     let shown = null;
     const draw = (promo) => {
       if (!promo) return;
-      const b = promo.banner, sale = promo.salePct || 0;
-      if (!b && !sale) { shown?.remove(); shown = null; return; }
-      const id = b ? `b:${b.code}:${b.text}` : `s:${sale}`;
+      const b = promo.banner, sale = promo.salePct || 0, brk = promo.paused;
+      if (!b && !sale && !brk) { shown?.remove(); shown = null; return; }
+      const id = brk ? `p:${brk.until}:${brk.text}` : b ? `b:${b.code}:${b.text}` : `s:${sale}`;
       const hid = read(HIDE, null);
-      if (hid && hid.id === id && Date.now() - hid.t < 3 * 864e5) return;
-      const html = b
+      if (!brk && hid && hid.id === id && Date.now() - hid.t < 3 * 864e5) return;
+      const back = brk && brk.until ? new Date(brk.until + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : "";
+      const html = brk
+        ? `<span class="promobar__title hand">${"On a short break ☕"}</span><span class="promobar__text">${esc(brk.text || "We're not taking new orders right now.")}${back ? ` · ${`Orders open again on ${back}`}` : ""}</span>`
+        : b
         ? `<span class="promobar__title hand">${esc(b.title)}</span><span class="promobar__text">${esc(b.text)}${sale ? ` · ${`plus ${sale}% off the shop`}` : ""}</span>
            ${b.code ? `<button type="button" class="promobar__code mono" data-promo-code="${esc(b.code)}" title="${"Copy the code"}">${esc(b.code)}<small>${"tap to use"}</small></button>` : ""}`
         : `<span class="promobar__title hand">${T("Sale chal rahi hai! 🏷️", "Sale is on! 🏷️")}</span><span class="promobar__text">${sale}% off everything in the shop</span>

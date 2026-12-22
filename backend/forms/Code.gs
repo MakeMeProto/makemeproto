@@ -2261,7 +2261,7 @@ function pageNames(list) {
 }
 function products_() {
   const cache = CacheService.getScriptCache(), hit = cache.get("products");
-  if (hit) return applyDeal(JSON.parse(hit), shopSettings_().deal, new Date());
+  if (hit) { const h = JSON.parse(hit); h.promo = Object.assign({}, h.promo, { paused: pausedNow(shopSettings_().paused, new Date()) }); return applyDeal(h, shopSettings_().deal, new Date()); }
   const ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty("SHEET_ID"));
   const set = shopSettings_();
   const out = { ok: true, categories: SHOP_CATEGORIES, products: applySale(publicProducts(pageNames(rows_(ss, ADMIN_TAB_TITLES.products, ADMIN_TABS.products.length, 1000).map(productOut_))), set.salePct),
@@ -2433,20 +2433,45 @@ const SHOP = {
   couponBox: true,    // show the coupon box on the website; the ops app turns it off when there are no coupons
   maxQty: 99,         // per line
   maxLines: 20,
-  deliveryDays: 10,   // "Expected by" for a paid order
+  deliveryDays: 10,   // "about N days" on the website and "Expected by" for a paid order (the app sets it)
+  online: true,       // online payment at checkout; off = customers order on WhatsApp only
+  paused: { on: false, text: "", until: "" },   // a break: no new orders, a strip on every page says when we're back
+  headSizes: [        // the size chart for masks and helmets (head circumference)
+    { k: "S", cm: "54–55 cm" }, { k: "M", cm: "56–57 cm" }, { k: "L", cm: "58–59 cm" }, { k: "XL", cm: "60–62 cm" },
+  ],
 };
 function shopSettings_() {
   let saved = {};
   try { saved = JSON.parse(PropertiesService.getScriptProperties().getProperty("SHOP_SETTINGS") || "{}"); } catch (e) { saved = {}; }
-  return Object.assign({}, SHOP, saved, { banner: Object.assign({}, SHOP.banner, saved.banner || {}) });
+  const s = Object.assign({}, SHOP, saved, { banner: Object.assign({}, SHOP.banner, saved.banner || {}), paused: Object.assign({}, SHOP.paused, saved.paused || {}) });
+  // older saves kept one deal; now it's a list of deals (live or lined up)
+  if (!Array.isArray(s.deals)) s.deals = saved.deal ? [saved.deal] : [];
+  s.deal = liveDeal(s.deals, new Date());
+  return s;
+}
+// pure: the deal showing right now (started, not ended); the one ending soonest wins if two overlap
+function liveDeal(deals, now) {
+  const t = now.getTime();
+  return (deals || []).filter((d) => d && d.id && new Date(d.starts || 0).getTime() <= t && new Date(d.ends).getTime() > t)
+    .sort((a, b) => new Date(a.ends) - new Date(b.ends))[0] || null;
+}
+// pure: is the shop taking orders? (a break ends by itself on its "until" day)
+function pausedNow(p, now) {
+  if (!p || !p.on) return null;
+  if (p.until) { const end = new Date(p.until + "T23:59:59+05:30"); if (!isNaN(end) && now > end) return null; }
+  return { text: p.text || "", until: p.until || "" };
 }
 // pure: deal of the day from the app: a product id, a lower price and when it ends (at most 7 days ahead)
-function checkDeal(x) {
+function checkDeal(x, now) {
   if (!x || !x.id) return null;
+  now = now || new Date();
   const id = String(x.id).trim(), price = Math.round(Number(x.price) || 0), ends = new Date(String(x.ends || ""));
-  if (!/^P-[A-Z0-9]{4,12}$/.test(id) || !(price > 0) || isNaN(ends.getTime())) return null;
-  if (ends.getTime() > Date.now() + 8 * 86400000) return null;
-  return { id: id, price: price, ends: ends.toISOString() };
+  const starts = x.starts ? new Date(String(x.starts)) : new Date(now.getTime() - 60000);
+  if (!/^P-[A-Z0-9]{4,12}$/.test(id) || !(price > 0) || isNaN(ends.getTime()) || isNaN(starts.getTime())) return null;
+  if (ends <= starts || ends.getTime() < now.getTime() - 86400000) return null;          // ended more than a day ago: drop it
+  if (starts.getTime() > now.getTime() + 60 * 86400000) return null;                    // at most 60 days ahead
+  if (ends.getTime() - starts.getTime() > 7 * 86400000 + 60000) return null;            // one deal runs at most 7 days
+  return { id: id, price: price, starts: starts.toISOString(), ends: ends.toISOString(), label: clean(x.label, 30) };
 }
 // pure: put the live deal on its product (price drops, old price shown struck out) and tell the website when it ends
 function applyDeal(out, deal, now) {
@@ -2456,7 +2481,7 @@ function applyDeal(out, deal, now) {
   const was = Math.max(p.was || 0, p.price);
   return Object.assign({}, out, {
     products: out.products.map((x) => (x.id === deal.id ? Object.assign({}, x, { price: deal.price, was: was, deal: { ends: deal.ends } }) : x)),
-    promo: Object.assign({}, out.promo || {}, { deal: { id: p.id, slug: p.slug, title: p.title, thumb: (p.thumbs || [])[0] || (p.images || [])[0] || "", price: deal.price, was: was, ends: deal.ends } }) });
+    promo: Object.assign({}, out.promo || {}, { deal: { id: p.id, slug: p.slug, page: p.page, title: p.title, thumb: (p.thumbs || [])[0] || (p.images || [])[0] || "", price: deal.price, was: was, ends: deal.ends, label: deal.label || "" } }) });
 }
 // pure: tidy what the app sends for the shop settings
 function checkShopSettings(d) {
@@ -2473,8 +2498,17 @@ function checkShopSettings(d) {
   const bands = Array.isArray(d.shipBands) ? d.shipBands.slice(0, 10).map((x) => ({ name: clean(x && x.name, 40) || "Band",
     states: (Array.isArray(x && x.states) ? x.states : []).map((st) => clean(st, 60)).filter(Boolean).slice(0, 40), amount: money(x && x.amount, shipCap) }))
     .filter((x) => x.states.length) : undefined;
-  return { ok: true, settings: { shipping: shipCap, packaging: money(d.packaging, 5000), freeShipAbove: money(d.freeShipAbove, 1000000), giftWrap: d.giftWrap == null ? 49 : money(d.giftWrap, 1000),
-    deal: checkDeal(d.deal), cod: d.cod === true, codAdvance: d.codAdvance == null ? 99 : Math.max(1, money(d.codAdvance, 5000)), codMax: d.codMax == null ? 5000 : money(d.codMax, 100000),
+  const deals = (Array.isArray(d.deals) ? d.deals : d.deal ? [d.deal] : []).slice(0, 20).map((x) => checkDeal(x)).filter(Boolean)
+    .sort((a, b) => new Date(a.starts) - new Date(b.starts));
+  const days = Math.round(Number(d.deliveryDays) || SHOP.deliveryDays);
+  if (!(days >= 2 && days <= 60)) return { ok: false, error: "days", message: "Delivery time must be between 2 and 60 days." };
+  const p = d.paused || {}, until = String(p.until || "").trim();
+  if (until && !/^\d{4}-\d{2}-\d{2}$/.test(until)) return { ok: false, error: "until", message: "Pick the day you're back." };
+  const sizes = Array.isArray(d.headSizes) ? d.headSizes.slice(0, 8).map((x) => ({ k: clean(x && x.k, 6), cm: clean(x && x.cm, 24) })).filter((x) => x.k && x.cm) : SHOP.headSizes;
+  return { ok: true, settings: { deals: deals, deliveryDays: days, online: d.online !== false, headSizes: sizes.length ? sizes : SHOP.headSizes,
+    paused: { on: !!p.on, text: clean(p.text, 120), until: until },
+    shipping: shipCap, packaging: money(d.packaging, 5000), freeShipAbove: money(d.freeShipAbove, 1000000), giftWrap: d.giftWrap == null ? 49 : money(d.giftWrap, 1000),
+    cod: d.cod === true, codAdvance: d.codAdvance == null ? 99 : Math.max(1, money(d.codAdvance, 5000)), codMax: d.codMax == null ? 5000 : money(d.codMax, 100000),
     advancePct: adv, salePct: Math.round(sale), couponBox: d.couponBox !== false, shipBands: bands, banner: { on: !!b.on, title: clean(b.title, 40) || SHOP.banner.title, text: clean(b.text, 90) || SHOP.banner.text, code: code } } };
 }
 function adminSaveShop_(d) {
@@ -2493,7 +2527,8 @@ function applySale(list, pct) {
 // pure: what the website may know about offers
 function publicPromo(set) {
   return { salePct: set.salePct || 0, shipping: set.shipping, packaging: set.packaging, freeShipAbove: set.freeShipAbove || 0, giftWrap: set.giftWrap == null ? 49 : set.giftWrap,
-    banner: set.banner && set.banner.on ? { title: set.banner.title, text: set.banner.text, code: set.banner.code } : null };
+    banner: set.banner && set.banner.on ? { title: set.banner.title, text: set.banner.text, code: set.banner.code } : null,
+    paused: pausedNow(set.paused, new Date()), deliveryDays: set.deliveryDays || SHOP.deliveryDays, headSizes: set.headSizes || SHOP.headSizes };
 }
 
 // pure: one coupon row → object
@@ -2627,6 +2662,8 @@ function rzpKeys_() {
 }
 // online payment works when both keys are set; a test key only on the test sites
 function onlinePay_(b) {
+  const set = shopSettings_();
+  if (set.online === false || pausedNow(set.paused, new Date())) return { on: false };
   const k = rzpKeys_();
   if (!k.id || !k.secret) return { on: false };
   const test = /^rzp_test_/.test(k.id), live = /^https:\/\/(www\.)?makemeproto\.(com|in)\//.test(String(b.base || ""));
@@ -2747,7 +2784,8 @@ function cartQuote_(b) {
     ensureHeaders_(ss);
     const pay = onlinePay_(b);
     const priced = priceCart(b.items, shopProducts_(), couponFor_(ss, b.coupon), shipFor_(shopCfg_(pay.test), b.state), new Date(), b.gift);
-    return Object.assign({ ok: true, online: pay.on, testMode: !!pay.test, couponBox: couponBoxOn_(ss, shopSettings_(), pay.test) }, priced);
+    const set = shopSettings_();
+    return Object.assign({ ok: true, online: pay.on, testMode: !!pay.test, paused: pausedNow(set.paused, new Date()), deliveryDays: set.deliveryDays, couponBox: couponBoxOn_(ss, shopSettings_(), pay.test) }, priced);
   } catch (e) { console.error(e); return { ok: false, error: "server", message: "Couldn't load prices. Please try again." }; }
 }
 
@@ -2756,7 +2794,8 @@ function checkout_(b) {
   const c = checkCheckout(b);
   if (!c.ok) return c;
   const pay = onlinePay_(b);
-  if (!pay.on) return { ok: false, error: "offline", message: "Online payment isn't available right now. Please order on WhatsApp." };
+  if (!pay.on) return pausedNow(shopSettings_().paused, new Date()) ? { ok: false, error: "paused", message: "We're on a short break and not taking new orders right now. Please check back soon." }
+    : { ok: false, error: "offline", message: "Online payment isn't available right now. Please order on WhatsApp." };
   const cache = CacheService.getScriptCache(), key = "co" + c.customer.phone.slice(-10), n = Number(cache.get(key) || 0);
   if (n >= 8) return { ok: false, error: "slow-down", message: "Too many tries. Please wait a while or order on WhatsApp." };
   cache.put(key, String(n + 1), 3600);
@@ -2827,7 +2866,7 @@ function paymentDone_(b) {
     let amounts = {}; try { amounts = JSON.parse(String(v[25] || "{}")); } catch (e) { amounts = {}; }
     const due = Math.max(0, (Number(amounts.total) || paid) - paid);
     const now = new Date(), when = Utilities.formatDate(now, "Asia/Kolkata", "dd MMM yyyy, HH:mm");
-    const by = new Date(now.getTime() + SHOP.deliveryDays * 86400000);
+    const by = new Date(now.getTime() + (shopSettings_().deliveryDays || SHOP.deliveryDays) * 86400000);
     sh.getRange(rowN, 3).setValue("Confirmed"); statusTime_(sh, rowN, "Confirmed");
     sh.getRange(rowN, 16).setValue("Payment of ₹" + paid + " received" + (due ? " (₹" + due + " to pay before dispatch)" : "") + ". Thank you! We'll start printing your order soon.");
     sh.getRange(rowN, 19).setValue(Utilities.formatDate(by, "Asia/Kolkata", "d MMM yyyy"));
