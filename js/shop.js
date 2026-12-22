@@ -254,6 +254,14 @@
       low: (a, b) => priceOf(a) - priceOf(b),
       high: (a, b) => priceOf(b) - priceOf(a),
     };
+    // one-tap filters in the category row (they are the same filters as the panel, just closer)
+    const QUICK = [
+      { k: "u499", lbl: "Under ₹499", has: (p) => priceOf(p) <= 499, on: () => String(S.max) === "499" && S.min === "", set: (v) => { S.min = ""; S.max = v ? 499 : ""; } },
+      { k: "u999", lbl: "Under ₹999", has: (p) => priceOf(p) <= 999, on: () => String(S.max) === "999" && S.min === "", set: (v) => { S.min = ""; S.max = v ? 999 : ""; } },
+      { k: "sale", lbl: "On sale", has: (p) => !!off(p), on: () => S.sale, set: (v) => { S.sale = v; } },
+      { k: "ready", lbl: "Ready to ship", has: (p) => p.stock > 0, on: () => S.ready, set: (v) => { S.ready = v; } },
+      { k: "custom", lbl: "Personalised", has: (p) => !!(p.personalise || p.photoUpload), on: () => S.custom, set: (v) => { S.custom = v; } },
+    ];
     const filterCount = () => S.mats.size + S.cols.size + (S.min !== "" || S.max !== "" ? 1 : 0) + (S.sale ? 1 : 0) + (S.custom ? 1 : 0) + (S.ready ? 1 : 0);
 
     function buildFilters() {
@@ -261,8 +269,12 @@
       // categories that have products, in the app's order, then any others
       const used = [...new Set(all.map((p) => p.category))];
       const order = [...categories.filter((c) => used.includes(c)), ...used.filter((c) => !categories.includes(c))];
-      cats.innerHTML = [["all", `🛍️ ${"Everything"}`], ...order.map((c) => [c, `${icon(c)} ${esc(c)}`])]
-        .map(([k, lbl]) => `<button type="button" class="mfilter__btn${S.cat === k ? " is-on" : ""}" data-cat="${esc(k)}" aria-pressed="${S.cat === k}">${lbl} <b>${k === "all" ? all.length : all.filter((p) => p.category === k).length}</b></button>`).join("");
+      const quick = QUICK.filter((x) => all.some(x.has)).map((x) => { const on = x.on(); return `<button type="button" class="mfilter__btn mfilter__btn--q${on ? " is-on" : ""}" data-qf="${x.k}" aria-pressed="${on}">${x.lbl}</button>`; }).join("");
+      cats.innerHTML = `<button type="button" class="mfilter__btn mfilter__btn--gift" data-gift>🎁 ${"Gift finder"}</button>`
+        + [["all", `🛍️ ${"Everything"}`], ...order.map((c) => [c, `${icon(c)} ${esc(c)}`])]
+        .map(([k, lbl]) => `<button type="button" class="mfilter__btn${S.cat === k ? " is-on" : ""}" data-cat="${esc(k)}" aria-pressed="${S.cat === k}">${lbl} <b>${k === "all" ? all.length : all.filter((p) => p.category === k).length}</b></button>`).join("")
+        + (quick ? `<span class="shop__catsep" aria-hidden="true"></span>${quick}` : "");
+  
       const mats = [...new Set(all.flatMap((p) => p.materials || []))];
       $("#fMaterial").hidden = !mats.length;
       $("#fMaterial .sfilters__chips").innerHTML = mats.map((m) => `<button type="button" class="schip${S.mats.has(m) ? " is-on" : ""}" data-mat="${esc(m)}" aria-pressed="${S.mats.has(m)}">${esc(m)}</button>`).join("");
@@ -300,16 +312,102 @@
         grid.innerHTML = `<div class="pgrid__empty"><p class="pgrid__emoji" aria-hidden="true">🖨️</p><h3>${"The shop opens soon!"}</h3><p>${"We're printing the first designs. Meanwhile, send us your own idea."}</p><a href="pricing.html#quote" class="btn btn--accent">⚡ ${"Custom print price"}</a></div>`;
         return;
       }
-      grid.innerHTML = list.length ? list.map(card).join("") + customTile()
+      shown = list; upto = STEP; eager = 0;
+      grid.innerHTML = list.length ? list.slice(0, upto).map(card).join("") + (list.length <= upto ? customTile() : `<span class="pgrid__more" id="shopMore" aria-hidden="true"><span class="spinner"></span></span>`)
         : `<div class="pgrid__empty"><p class="pgrid__emoji" aria-hidden="true">🔍</p><h3>${"Nothing matches"}</h3><p>${"Try fewer filters, or tell us what you're looking for."}</p><button type="button" class="btn btn--ghost" data-clear>${"Clear filters"}</button></div>`;
       $("[data-clear]", grid)?.addEventListener("click", clearAll);
-      activeChips();
+      activeChips(); watchMore();
     }
+    const STEP = 12; let shown = [], upto = 0;
+    function more() {
+      const m = $("#shopMore", grid); if (!m || upto >= shown.length) return;
+      const next = shown.slice(upto, upto + STEP); upto += next.length;
+      m.insertAdjacentHTML("beforebegin", next.map(card).join(""));
+      if (upto >= shown.length) m.outerHTML = customTile();
+    }
+    // load the next cards when the end of the list is within about a screen (also after a fast fling past it)
+    let moreBusy = false;
+    function watchMore() {
+      if (moreBusy) return; moreBusy = true;
+      requestAnimationFrame(() => { moreBusy = false; const m = $("#shopMore", grid); if (m && m.getBoundingClientRect().top < innerHeight + 900) { more(); watchMore(); } });
+    }
+    addEventListener("scroll", watchMore, { passive: true });
+    const up = document.createElement("button");
+    up.type = "button"; up.className = "totop"; up.setAttribute("aria-label", "Back to top"); up.hidden = true;
+    up.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>`;
+    up.addEventListener("click", () => scrollTo({ top: 0, behavior: "smooth" }));
+    document.body.appendChild(up);
+    let upOn = false;
+    addEventListener("scroll", () => { const on = scrollY > innerHeight * 1.5; if (on !== upOn) { upOn = on; up.hidden = false; up.classList.toggle("is-on", on); } }, { passive: true });
     function update() { writeUrl(); buildFilters(); render(); }
     function clearAll() { Object.assign(S, { q: "", mats: new Set(), cols: new Set(), min: "", max: "", sale: false, custom: false, ready: false }); update(); }
 
     // events (delegated: the buttons are rebuilt on every change)
-    cats.addEventListener("click", (e) => { const b = e.target.closest("[data-cat]"); if (b) { S.cat = b.dataset.cat; update(); } });
+    cats.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-cat]"), q = e.target.closest("[data-qf]"), g = e.target.closest("[data-gift]");
+      if (b) { S.cat = b.dataset.cat; update(); toTop(); }
+      if (q) { const x = QUICK.find((y) => y.k === q.dataset.qf); x.set(!x.on()); update(); toTop(); }
+      if (g) giftFinder();
+    });
+    // after a filter tap, bring the top of the list back into view (only if we're below it)
+    const toTop = () => { const r = $(".shop__main").getBoundingClientRect(); if (r.top < 0) scrollTo({ top: scrollY + r.top - (cats.offsetHeight + navH() + 8), behavior: "smooth" }); };
+    const navH = () => ($(".nav") || {}).offsetHeight || 0;
+    const setNav = () => document.documentElement.style.setProperty("--navh", navH() + "px");
+    setNav(); addEventListener("resize", setNav, { passive: true });
+    // the row gets a soft shadow once it is stuck under the header
+    if ("IntersectionObserver" in window) {
+      const pin = document.createElement("span"); pin.className = "shop__catspin"; cats.before(pin);
+      new IntersectionObserver(([e]) => cats.classList.toggle("is-stuck", !e.isIntersecting && e.boundingClientRect.top < navH() + 10), { rootMargin: `-${navH() + 1}px 0px 0px 0px` }).observe(pin);
+    }
+
+    // 7. gift finder: who, budget, occasion, then the best matches
+    const GIFT = {
+      who: [["friend", "👫 Friend", "keychain desk fun cute gift figure stand"], ["partner", "💞 Partner", "love couple heart photo name lamp lithophane personalised"], ["kid", "🧒 Kid", "toy kids fun figure game dino animal puzzle"],
+        ["parent", "👨‍👩‍👧 Parent", "photo home decor planter lamp frame name"], ["colleague", "💼 Colleague", "desk organiser stand pen holder phone office"], ["me", "🙋 Myself", ""]],
+      budget: [["499", "Under ₹499", 0, 499], ["999", "₹500 – ₹999", 500, 999], ["1999", "₹1,000 – ₹1,999", 1000, 1999], ["any", "Any budget", 0, Infinity]],
+      when: [["bday", "🎂 Birthday", "name personalised photo gift cute"], ["anniv", "💍 Anniversary", "love couple photo lamp lithophane heart"], ["fest", "🪔 Festival", "diya decor lamp home light festive"],
+        ["thanks", "🙏 Thank you", "desk planter keychain stand"], ["just", "✨ Just because", ""]],
+    };
+    function giftFinder() {
+      const pick = {}; let step = 0;
+      const d = document.createElement("dialog"); d.className = "gift";
+      const steps = [["who", "Who is it for?"], ["budget", "What's the budget?"], ["when", "What's the occasion?"]];
+      const results = () => {
+        const [, , lo, hi] = GIFT.budget.find((x) => x[0] === pick.budget);
+        const kw = [GIFT.who.find((x) => x[0] === pick.who)[2], GIFT.when.find((x) => x[0] === pick.when)[2]].join(" ").split(/\s+/).filter(Boolean);
+        const score = (p) => { const w = words(p); return kw.reduce((n, k) => n + (w.includes(k) ? 2 : 0), 0) + (p.personalise || p.photoUpload ? (pick.when === "bday" || pick.when === "anniv" ? 2 : 1) : 0) + Math.min(3, (p.orders || 0) / 10); };
+        return (products || []).filter((p) => priceOf(p) >= lo && priceOf(p) <= hi).map((p) => [p, score(p)]).sort((a, b) => b[1] - a[1]).slice(0, 6).map((x) => x[0]);
+      };
+      const draw = () => {
+        const done = step >= steps.length, list = done ? results() : [];
+        d.innerHTML = `<div class="gift__box">
+          <button type="button" class="gift__x" aria-label="${"Close"}">✕</button>
+          <p class="gift__eyebrow hand">${"gift finder"} 🎁</p>
+          <div class="gift__steps" aria-hidden="true">${steps.map((_, i) => `<i class="${i < step ? "is-done" : i === step ? "is-on" : ""}"></i>`).join("")}</div>
+          ${done ? `<h2 class="gift__h">${list.length ? "Our picks for you" : "Nothing in that budget yet"}</h2>
+            ${list.length ? `<div class="gift__list">${list.map((p) => `<a class="gift__item" href="${productUrl(p)}">${media(p, "gift__img pmedia")}<b>${esc(p.title)}</b><span>${inr(priceOf(p))}</span></a>`).join("")}</div>` : `<p class="gift__none">${"Try another budget, or tell us your idea and we'll print it."}</p>`}
+            <div class="gift__foot"><button type="button" class="btn btn--ghost" data-gback>${"Start again"}</button><button type="button" class="btn btn--ink" data-gall>${"Show all in this budget"}</button></div>`
+          : `<h2 class="gift__h">${steps[step][1]}</h2><div class="gift__opts">${GIFT[steps[step][0]].map((o) => `<button type="button" class="gift__opt" data-g="${o[0]}">${o[1]}</button>`).join("")}</div>
+            ${step ? `<button type="button" class="gift__back" data-gprev>← ${"Back"}</button>` : ""}`}
+        </div>`;
+      };
+      draw();
+      d.addEventListener("click", (e) => {
+        if (e.target === d || e.target.closest(".gift__x")) { d.close(); return; }
+        const o = e.target.closest("[data-g]");
+        if (o) { pick[steps[step][0]] = o.dataset.g; step++; draw(); }
+        if (e.target.closest("[data-gprev]")) { step--; draw(); }
+        if (e.target.closest("[data-gback]")) { step = 0; draw(); }
+        if (e.target.closest("[data-gall]")) {
+          const [, , lo, hi] = GIFT.budget.find((x) => x[0] === pick.budget);
+          clearAll(); S.cat = "all"; S.min = lo ? lo : ""; S.max = hi === Infinity ? "" : hi; S.sort = "popular"; update(); d.close(); toTop();
+        }
+      });
+      d.addEventListener("close", () => d.remove());
+      document.body.appendChild(d); d.showModal();
+    }
+    if (new URLSearchParams(location.search).get("gift") === "1") setTimeout(() => products && products.length && giftFinder(), 600);
+
     panel.addEventListener("click", (e) => {
       const m = e.target.closest("[data-mat]"), c = e.target.closest("[data-col]"), pr = e.target.closest("[data-preset]");
       if (m) { S.mats.has(m.dataset.mat) ? S.mats.delete(m.dataset.mat) : S.mats.add(m.dataset.mat); update(); }
