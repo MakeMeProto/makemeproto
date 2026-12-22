@@ -1071,6 +1071,7 @@
       $("#wishCount").textContent = ids.length ? `${ids.length} ${ids.length === 1 ? (shared.length ? "design" : "saved design") : (shared.length ? "designs" : "saved designs")}` : "";
       grid.setAttribute("aria-busy", "false");
       if (!products && ids.length) { grid.innerHTML = skeletons(Math.min(ids.length, 4)); return; }
+      grid.classList.toggle("is-empty", !list.length);
       if (!list.length) {
         if (!shared.length) favourites();
         grid.innerHTML = window.mmpCart ? mmpCart.empty({ icon: "heart", title: ids.length && final ? "Your saved designs are no longer in the shop" : "Your wishlist is empty",
