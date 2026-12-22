@@ -1615,7 +1615,7 @@ function initTrack() {
       const when = j.key.map((k) => times[k]).find(Boolean);
       const cls = done ? "is-done" : now ? "is-now" : "is-soon";
       if (now) return `<li class="ts__step ${cls}"><span class="ts__num">${i + 1}<svg class="ts__scribble" viewBox="0 0 80 80" aria-hidden="true"><path d="M40 6C20 5 6 20 7 40s16 34 34 33 32-15 32-34S56 4 35 9"/></svg></span>
-        <div class="ts__card"><span class="ts__blob" aria-hidden="true"></span>${doodle(j.d)}<div class="ts__cardtxt"><b>${T(j.hi, j.en)}</b><p>${escHtml(j.note)}</p>${when ? `<small class="mono">${"since"} ${escHtml(shortTime(when))}</small>` : ""}${j.stage === 5 && r.courier ? courier : ""}</div>
+        <div class="ts__card"><span class="ts__blob" aria-hidden="true"></span>${doodle(j.d)}<div class="ts__cardtxt"><b>${T(j.hi, j.en)}</b><p>${escHtml(j.note)}</p>${when ? `<small class="mono">${"since"} ${escHtml(shortTime(when))}</small>` : ""}</div>${j.stage === 5 && r.courier ? courier : ""}
         <span class="ts__here" aria-hidden="true"><svg viewBox="0 0 60 30"><path d="M56 22C40 28 20 24 6 10m0 0 2 9m-2-9 9 1"/></svg>${stage === 6 ? "yay!" : "you are here"}</span></div></li>`;
       return `<li class="ts__step ${cls}"><span class="ts__num">${i + 1}</span><div class="ts__txt"><b>${T(j.hi, j.en)}</b><small class="${done ? "mono" : "hand"}">${done ? (when ? escHtml(shortTime(when)) : "done") : "coming up"}</small></div></li>`;
     }).join("");
