@@ -3608,3 +3608,6 @@ html[lang="hi"] .receipt .ccoupon__form::before { content: "Coupon hai? 🏷️"
   .tps b { font-size: .7rem; }
 }
 @media (prefers-reduced-motion: reduce) { .tp *, .tp *::before, .tp *::after { animation: none !important; } }
+.tp__ghost { opacity: .1; }
+.tp__obj::after { background: repeating-linear-gradient(0deg, rgba(0,0,0,.045) 0 1px, transparent 1px 4px); }
+.tp__real { filter: saturate(1.2) contrast(1.05); box-shadow: 0 8px 18px -10px rgba(0,0,0,.4); }
