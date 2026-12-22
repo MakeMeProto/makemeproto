@@ -4505,3 +4505,20 @@ dialog button:focus:not(:focus-visible), [role="dialog"] button:focus:not(:focus
 .cempty .cempty__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 22px; }
 .cempty--small .cempty__actions { flex-direction: column; align-items: stretch; }
 @media (max-width: 560px) { .cempty--page .cempty__actions { flex-direction: column; align-items: stretch; } }
+
+/* product photos: no side arrows or zoom icon on the photo; the dots sit under the photo, outside it */
+.pdp__nav, .pdp__zoom { display: none !important; }
+.pdp__main img { cursor: zoom-in; }
+.pdp__gallery > .pdp__dots { position: static; transform: none; display: flex; justify-content: center; gap: 6px; margin: 12px auto 0; padding: 0; background: none; }
+.pdp__gallery > .pdp__dots .pdp__dot { background: var(--line); }
+.pdp__gallery > .pdp__dots .pdp__dot.is-on { background: var(--ink); }
+@media (min-width: 761px) { .pdp__gallery > .pdp__dots { display: none; } }   /* laptops have the thumbnails instead */
+/* quick look / customise sheet: dots under the photos, and no scrollbar on the side */
+.qv__dots { margin: 12px 0 0; height: auto; position: static; }
+.qv__dots i { background: var(--line); box-shadow: none; }
+.qv__dots i.is-on { background: var(--ink); }
+.qv__box { scrollbar-width: none; }
+.qv__box::-webkit-scrollbar { display: none; }
+/* full-screen photo: always opens at normal size, the whole photo visible */
+.pview__img { width: auto; height: auto; max-width: 100vw; max-height: 100dvh; transform: none; }
+.pview__x:focus, .pview__x:focus-visible { outline: none; box-shadow: 0 0 0 2px rgba(255,255,255,.3); }

@@ -803,11 +803,10 @@
         <div class="pdp__gallery">
           <div class="pdp__main">
             ${imgs.length ? `<img id="pdpImg" src="${esc(lh(imgs[img] || imgs[0], 900))}"${srcset(imgs[img] || imgs[0], [600, 900, 1400])} sizes="(max-width: 760px) 100vw, 50vw" alt="${esc(p.title)}" fetchpriority="high" decoding="async">` : `<span class="pmedia pmedia--none pdp__none"><span class="pmedia__emoji" aria-hidden="true">${icon(p.category)}</span></span>`}
-            ${imgs.length > 1 ? `<button type="button" class="pdp__nav pdp__nav--prev" data-step="-1" aria-label="${"Previous photo"}">‹</button><button type="button" class="pdp__nav pdp__nav--next" data-step="1" aria-label="${"Next photo"}">›</button><span class="pdp__dots" aria-hidden="true">${imgs.map((_, i) => `<i class="pdp__dot${i === img ? " is-on" : ""}"></i>`).join("")}</span>` : ""}
-            ${imgs.length ? `<button type="button" class="pdp__zoom" id="pdpZoom" aria-label="${"Zoom photo"}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5M11 8.5v5M8.5 11h5"/></svg></button>` : ""}
             ${p.featured ? `<span class="pcard__sticker pcard__sticker--big hand">${"Crowd favourite ⭐"}</span>` : ""}
             ${heart(p, "wish--photo")}
           </div>
+          ${imgs.length > 1 ? `<span class="pdp__dots" aria-hidden="true">${imgs.map((_, i) => `<i class="pdp__dot${i === img ? " is-on" : ""}"></i>`).join("")}</span>` : ""}
           ${imgs.length > 1 ? `<div class="pdp__thumbs" role="group" aria-label="${"Photos"}">${(p.thumbs || imgs).map((t, i) => `<button type="button" class="pdp__thumb${i === img ? " is-on" : ""}" data-img="${i}" aria-label="${"Photo"} ${i + 1}"><img src="${esc(t)}" alt="" loading="lazy"></button>`).join("")}</div>` : ""}
         </div>
 
@@ -903,7 +902,7 @@
       const d = document.createElement("dialog"); d.className = "pview";
       d.innerHTML = `<button class="pview__x" aria-label="${"Close"}">✕</button><div class="pview__stage"><img class="pview__img" alt="${esc(p.title)}"></div>
         ${imgs.length > 1 ? `<button class="pview__nav pview__nav--prev" aria-label="${"Previous photo"}">‹</button><button class="pview__nav pview__nav--next" aria-label="${"Next photo"}">›</button>` : ""}
-        <p class="pview__count mono"></p><p class="pview__hint hand">${"Tap to zoom"}</p>`;
+        <p class="pview__count mono"></p><p class="pview__hint hand">${"Pinch or double-tap to zoom"}</p>`;
       document.body.appendChild(d);
       const im = $(".pview__img", d), stage = $(".pview__stage", d);
       const apply = () => { im.style.transform = `translate(${ox}px, ${oy}px) scale(${zoom})`; d.classList.toggle("is-zoomed", zoom > 1); };
@@ -915,7 +914,7 @@
       d.addEventListener("close", () => { d.remove(); goImg(at); });
       d.addEventListener("keydown", (e) => { if (e.key === "ArrowLeft") show(at - 1); if (e.key === "ArrowRight") show(at + 1); });
       // pointers: one finger drags (or swipes when not zoomed), two fingers pinch, a tap toggles zoom
-      const pts = new Map(); let pinch0 = 0, zoom0 = 1, down = null, moved = false;
+      const pts = new Map(); let pinch0 = 0, zoom0 = 1, down = null, moved = false, lastTap = 0; const opened = Date.now();
       stage.addEventListener("pointerdown", (e) => { stage.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); down = { x: e.clientX, y: e.clientY, ox, oy }; moved = false;
         if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y); zoom0 = zoom; } });
       stage.addEventListener("pointermove", (e) => {
@@ -931,7 +930,10 @@
         const single = pts.size === 1; pts.delete(e.pointerId);
         if (!single || !down) return;
         const dx = e.clientX - down.x;
-        if (!moved) { // tap: zoom in where tapped, or back out
+        if (!moved) { // double-tap: zoom in where tapped, or back out (a single tap does nothing, so it always opens at normal size)
+          const now = Date.now(), dbl = now - lastTap < 320 && now - opened > 400; lastTap = now;
+          if (!dbl) return;
+          lastTap = 0;
           if (zoom > 1) { zoom = 1; ox = oy = 0; } else { const r = stage.getBoundingClientRect(); zoom = 2.5; ox = (r.left + r.width / 2 - e.clientX) * 1.5; oy = (r.top + r.height / 2 - e.clientY) * 1.5; }
           apply(); $(".pview__hint", d).hidden = true;
         } else if (zoom === 1 && Math.abs(dx) > 50 && imgs.length > 1) show(at + (dx < 0 ? 1 : -1));
@@ -979,7 +981,6 @@
       const main = $(".pdp__main", box);
       let x0 = null;
       main.addEventListener("touchstart", (e) => { x0 = e.touches[0].clientX; }, { passive: true });
-      $("#pdpZoom")?.addEventListener("click", () => viewer(img));
       main.querySelector("img")?.addEventListener("click", () => viewer(img));
       main.addEventListener("touchend", (e) => { if (x0 == null || (p.images || []).length < 2) return; const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 40) goImg(img + (dx < 0 ? 1 : -1)); x0 = null; });
       $("#pdpShare").addEventListener("click", async () => {
