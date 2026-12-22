@@ -4440,3 +4440,14 @@ dialog button:focus:not(:focus-visible), [role="dialog"] button:focus:not(:focus
 .mempty--small .mempty__art svg:first-child { width: 38px; height: 38px; }
 .mempty--small .mempty__title { font-size: 1.45rem; }
 @media (min-width: 900px) { .mempty { max-width: 720px; margin-left: auto; margin-right: auto; } .pgrid > .mempty { margin-left: 0; } }
+
+/* empty cart / wishlist: the headline is handwritten (our Kalam logo font), like a note left on the desk */
+.mempty__title { font-family: var(--f-logo); font-weight: 700; font-size: clamp(2rem, 7vw, 2.5rem); line-height: 1.05; letter-spacing: 0; transform: rotate(-1.5deg); margin-bottom: 12px; }
+.mempty__title .squiggle { color: var(--accent); }
+.mempty--small .mempty__title { font-size: 1.8rem; }
+/* each one has its own colour: cart is yellow, wishlist is soft pink with mint tape */
+.mempty--heart .mempty__art { background: #FFD9CF; transform: rotate(4deg); }
+.mempty--heart .mempty__art svg:first-child { color: var(--accent-ink); }
+.mempty--heart .mempty__tape { background: rgba(31,191,143,.35); transform: rotate(3deg); }
+.mempty--heart .mempty__title { transform: rotate(1.2deg); }
+.mempty--heart .mempty__art .mempty__star { stroke: #1FBF8F; }
