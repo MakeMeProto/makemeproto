@@ -3725,3 +3725,17 @@ html[lang="hi"] .receipt .ccoupon__form::before { content: "Coupon hai? 🏷️"
 }
 .tx__ref { white-space: nowrap; }
 .tx__word { font-size: clamp(3rem, 13vw, 4rem); margin-top: 16px; }
+
+/* Track order: always one tap away in the header */
+.navicon__lbl { display: none; }
+@media (min-width: 1041px) {
+  .nav__track { display: none; }
+  .navicon--track { width: auto; padding: 0 14px 0 10px; gap: 6px; grid-auto-flow: column; border-radius: 999px; border: 1.5px solid var(--line); height: 40px; margin-right: 4px; }
+  .navicon--track .navicon__lbl { display: inline; font: 700 .86rem/1 var(--f-body); }
+  .navicon--track:hover { border-color: var(--ink); background: var(--white); }
+  .navicon--track svg { width: 20px; height: 20px; }
+}
+body[data-page="track"] .navicon--track { color: var(--accent-ink); }
+.nav__track { font-weight: 700; }
+/* the order story: no underline on finished steps */
+.ts__step.is-done .ts__txt b { text-decoration: none; }
