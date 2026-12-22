@@ -102,7 +102,7 @@
     const ends = deal && new Date(deal.ends).getTime();
     if (!deal || !(ends > Date.now())) { slots.forEach((el) => { el.hidden = true; el.innerHTML = ""; }); return; }
     const off = deal.was > deal.price ? Math.round((1 - deal.price / deal.was) * 100) : 0;
-    const url = `product.html?id=${encodeURIComponent(deal.id)}&n=${encodeURIComponent(deal.slug || "")}${/[?&]sample=1\b/.test(location.search) ? "&sample=1" : ""}`;
+    const url = deal.slug ? `shop/${encodeURIComponent(deal.page || deal.slug)}.html${/[?&]sample=1\b/.test(location.search) ? "?sample=1" : ""}` : `product.html?id=${encodeURIComponent(deal.id)}${/[?&]sample=1\b/.test(location.search) ? "&sample=1" : ""}`;
     slots.forEach((el) => {
       el.hidden = false;
       el.innerHTML = `<a class="deal" href="${url}">
@@ -163,7 +163,7 @@
   }
 
   /* ---------- shared bits ---------- */
-  const productUrl = (x) => `product.html?id=${encodeURIComponent(x.id)}&n=${encodeURIComponent(x.slug || "")}`;
+  const productUrl = (x) => (x.page || x.slug) ? `shop/${encodeURIComponent(x.page || x.slug)}.html` : `product.html?id=${encodeURIComponent(x.id)}`;
   const details = (x) => [x.option, x.size ? `${"Head"} ${x.size}` : "", x.material, x.colour, x.text ? `${x.textLabel || "Name"}: “${x.text}”` : "", x.photo ? "📷 Your photo added" : ""].filter(Boolean).map(esc).join(" · ");
   const thumb = (x, cls) => x.thumb ? `<img class="${cls}" src="${esc(x.thumb)}" alt="" loading="lazy" decoding="async">` : `<span class="${cls} ${cls}--none" aria-hidden="true">🛍️</span>`;
   const qtyBox = (x) => `<div class="qty qty--sm"><button type="button" data-q="-1" data-key="${esc(x.key)}" aria-label="${"Less"}"${x.qty <= 1 ? " disabled" : ""}>−</button><output>${x.qty}</output><button type="button" data-q="1" data-key="${esc(x.key)}" aria-label="${"More"}"${x.qty >= MAX_QTY ? " disabled" : ""}>+</button></div>`;

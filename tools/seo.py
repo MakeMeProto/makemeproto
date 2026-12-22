@@ -168,7 +168,7 @@ def site_files():
     pages.sort(key=lambda p: (p.stem != "index", p.stem))
     locs = [SITE + ('' if p.stem == 'index' else p.name) for p in pages]
     # Product pages only exist once shop.js loads a product, so Google learns them from this list.
-    # Refresh tools/product-pages.txt when products are added (one product.html?id=…&n=… address per line).
+    # tools/product-pages.txt: one shop/<name>.html per line. The deploy workflow rebuilds the product part of the sitemap from the live shop.
     listed = ROOT / "tools" / "product-pages.txt"
     if listed.exists():
         locs += [SITE + line.strip() for line in listed.read_text().splitlines() if line.strip()]

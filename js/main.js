@@ -2295,7 +2295,7 @@ function initHeroProducts() {
   let chosen = [];
   const render = () => chosen.forEach((p, i) => {
     const a = snaps[i], art = $(".tile__art", a), cap = $(".snap__cap", a);
-    a.href = `product.html?id=${encodeURIComponent(p.id)}&n=${encodeURIComponent(p.slug || "")}`;
+    a.href = (p.page || p.slug) ? `shop/${encodeURIComponent(p.page || p.slug)}.html` : `product.html?id=${encodeURIComponent(p.id)}`;
     a.classList.add("snap--product");
     art.innerHTML = `<img src="${escHtml(p.thumbs[0])}" alt="${escHtml(p.title)}" decoding="async" fetchpriority="${i ? "auto" : "high"}">`;
     cap.innerHTML = `<b>${escHtml(p.title)}</b><i class="mono">${inr(p.price)}${p.options && p.options.length ? "+" : ""}</i>`;

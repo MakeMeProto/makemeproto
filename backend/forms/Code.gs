@@ -2249,17 +2249,22 @@ function productOrder(a, b) {
 // pure: what the website may see (no who-added, no hidden products)
 function publicProducts(list) {
   return list.filter((p) => p.website && p.title && p.price > 0).sort(productOrder).map((p) => ({
-    id: p.id, slug: p.slug, title: p.title, category: p.category, description: p.description, price: p.price, was: p.was > p.price ? p.was : 0,
+    id: p.id, slug: p.slug, page: p.page || p.slug, title: p.title, category: p.category, description: p.description, price: p.price, was: p.was > p.price ? p.was : 0,
     materials: p.materials, colours: p.colours, options: p.options, images: p.images, thumbs: p.thumbs, featured: p.featured, size: p.size,
     grams: p.grams, hours: p.hours, ships: p.ships, personalise: p.personalise, tags: p.tags, orders: p.orders, added: p.added,
     specs: p.specs || [], photoUpload: !!p.photoUpload, stock: p.stock == null ? null : p.stock, week: weekOrders_(p.id) }));
+}
+// pure: each product's own web page name (shop/<page>.html): its slug, or slug-<last 4 of id> when an earlier product has the same slug
+function pageNames(list) {
+  const seen = {};
+  return list.map((p) => { const base = p.slug || "product"; const page = seen[base] ? base + "-" + String(p.id || "").slice(-4).toLowerCase() : base; seen[base] = 1; return Object.assign({}, p, { page: page }); });
 }
 function products_() {
   const cache = CacheService.getScriptCache(), hit = cache.get("products");
   if (hit) return applyDeal(JSON.parse(hit), shopSettings_().deal, new Date());
   const ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty("SHEET_ID"));
   const set = shopSettings_();
-  const out = { ok: true, categories: SHOP_CATEGORIES, products: applySale(publicProducts(rows_(ss, ADMIN_TAB_TITLES.products, ADMIN_TABS.products.length, 1000).map(productOut_)), set.salePct),
+  const out = { ok: true, categories: SHOP_CATEGORIES, products: applySale(publicProducts(pageNames(rows_(ss, ADMIN_TAB_TITLES.products, ADMIN_TABS.products.length, 1000).map(productOut_))), set.salePct),
     promo: publicPromo(set) };
   try { cache.put("products", JSON.stringify(out), 300); } catch (e) { /* too big to cache */ }
   return applyDeal(out, set.deal, new Date());

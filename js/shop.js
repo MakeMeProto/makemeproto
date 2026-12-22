@@ -15,7 +15,9 @@
   const esc = (v) => escHtml(v);
   const priceOf = (p) => p.price;
   const off = (p) => (p.was > p.price ? Math.round((1 - p.price / p.was) * 100) : 0);
-  const productUrl = (p) => `product.html?id=${encodeURIComponent(p.id)}&n=${encodeURIComponent(p.slug || "")}${/[?&]sample=1\b/.test(location.search) ? "&sample=1" : ""}`;
+  // every product has its own page for Google: shop/<name>.html (made by tools/build-products.py); product.html?id=… still works
+  const productUrl = (p) => (p.page || p.slug) ? `shop/${encodeURIComponent(p.page || p.slug)}.html${/[?&]sample=1\b/.test(location.search) ? "?sample=1" : ""}`
+    : `product.html?id=${encodeURIComponent(p.id)}${/[?&]sample=1\b/.test(location.search) ? "&sample=1" : ""}`;
   const colourKey = (c) => String(c.name || "").trim().toLowerCase();
   // delivery always says about 10 days: a product note promising less is not shown
   const DELIVERY_DAYS = 10;
@@ -630,7 +632,7 @@
      Product page
      ========================================================= */
   function initProduct() {
-    const box = $("#pdp"), params = new URLSearchParams(location.search), id = params.get("id") || "";
+    const box = $("#pdp"), params = new URLSearchParams(location.search), id = document.body.dataset.productId || params.get("id") || "";
     $$('#navLinks a[href="shop.html"]').forEach((a) => a.setAttribute("aria-current", "page"));
     let p = null, sel = {}, img = 0, shown = false, barIo = null, rating = null, descOpen = false;
     addEventListener("mmp:rating", (e) => { if (p && e.detail.product === p.id) { rating = e.detail; rerender(); } });
@@ -781,11 +783,11 @@
     const headLabel = () => sel.head === "custom" ? (sel.headCm ? `${sel.headCm} cm` : "") : (() => { const h = SIZES.find((x) => x.k === sel.head); return h ? `${h.k} (${h.cm})` : ""; })();
 
     function seo() {
-      document.title = `${p.title} | MakeMeProto Shop`;
+      document.title = `${p.title}: 3D Printed ${p.category || "Design"} | MakeMeProto`;
       const desc = (p.description || `${p.title}, 3D printed in Ahmedabad.`).replace(/\s+/g, " ").slice(0, 155);
       $('meta[name="description"]')?.setAttribute("content", desc);
       // each product is its own page for Google: its address, not the blank product.html
-      const own = "https://makemeproto.com/" + productUrl(p).replace(/&sample=1$/, "");
+      const own = "https://makemeproto.com/" + productUrl(p).replace(/[?&]sample=1$/, "");
       let can = $('link[rel="canonical"]');
       if (!can) { can = document.createElement("link"); can.rel = "canonical"; document.head.appendChild(can); }
       can.href = own;
@@ -1091,7 +1093,7 @@
     }
 
     function show(final, failed) {
-      const found = (products || []).find((x) => x.id === id) || (products || []).find((x) => x.slug && x.slug === params.get("n"));
+      const found = (products || []).find((x) => x.id === id) || (products || []).find((x) => params.get("n") && (x.page === params.get("n") || x.slug === params.get("n")));
       if (!found) {
         if (!final) return;   // wait for the live list
         box.setAttribute("aria-busy", "false");
