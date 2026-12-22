@@ -321,22 +321,25 @@
     return { local: true, count: live.reduce((a, x) => a + x.qty, 0), mrp: subtotal, subtotal, saved: 0, coupon: null, shipping: null, packaging: null, total: subtotal, online: false };
   };
   const money = (n) => (n ? inr(n) : "Free");
+  // a small ⓘ next to a label; tapping it shows a short note (see the click handler below)
+  const tip = (text) => `<button type="button" class="cinfo" data-tip="${esc(text)}" aria-label="${"More info"}" aria-expanded="false">i</button>`;
+  const shipTip = (q) => [q.stateKnown === false && q.shipping ? "The exact amount for your state is shown at checkout." : "Couriered to your door anywhere in India.",
+    q.freeShipAbove > 0 ? `Orders above ${inr(q.freeShipAbove)} ship free.` : ""].filter(Boolean).join(" ");
   api.breakdownHtml = (q) => `<div class="cbreak">
       <p class="csum__row"><span>${"Price"} (${q.count} ${q.count === 1 ? "item" : "items"})</span><span>${inr(q.mrp)}</span></p>
-      ${q.saved > 0 ? `<p class="csum__row csum__row--save"><span>${"Discount on MRP"}</span><span>−${inr(q.saved)}</span></p>` : ""}
-      ${q.bulk ? `<p class="csum__row csum__row--save"><span>${`Bulk discount (${q.bulk.pct}%)`}</span><span>−${inr(q.bulk.off)}</span></p>` : ""}
+      ${q.saved > 0 ? `<p class="csum__row csum__row--save"><span>${"Discount on MRP"}${tip("The discount on the product itself, already taken off the price.")}</span><span>−${inr(q.saved)}</span></p>` : ""}
+      ${q.bulk ? `<p class="csum__row csum__row--save"><span>${`Bulk discount (${q.bulk.pct}%)`}${tip("Taken off automatically because you're buying more pieces.")}</span><span>−${inr(q.bulk.off)}</span></p>` : ""}
       ${q.coupon && q.coupon.ok ? `<p class="csum__row csum__row--save"><span>${"Coupon"} <b class="mono">${esc(q.coupon.code)}</b></span><span>−${inr(q.coupon.off)}</span></p>` : ""}
-      <p class="csum__row"><span>${"Shipping"}</span><span>${q.shipping == null ? "At checkout" : q.stateKnown === false && q.shipping ? `up to ${inr(q.shipping)} · exact at checkout` : money(q.shipping)}</span></p>
-      ${q.freeShipAbove > 0 && q.shipping ? `<p class="csum__row csum__row--muted"><span>Orders above ${inr(q.freeShipAbove)} ship free</span></p>` : ""}
-      ${q.packaging ? `<p class="csum__row"><span>${"Packaging"}</span><span>${inr(q.packaging)}</span></p>` : ""}
+      <p class="csum__row"><span>${"Shipping"}${q.shipping == null ? "" : tip(shipTip(q))}</span><span>${q.shipping == null ? "At checkout" : q.stateKnown === false && q.shipping ? `up to ${inr(q.shipping)}` : money(q.shipping)}</span></p>
+      ${q.packaging ? `<p class="csum__row"><span>${"Packaging"}${tip("Bubble wrap and a sturdy box, so your print reaches you in one piece.")}</span><span>${inr(q.packaging)}</span></p>` : ""}
       ${q.giftWrap ? `<p class="csum__row"><span>${"Gift wrap"}</span><span>${inr(q.giftWrap)}</span></p>` : ""}
       ${q.giftBox ? `<p class="csum__row"><span>${"Gift box"}</span><span>${inr(q.giftBox)}</span></p>` : ""}
-      ${q.express ? `<p class="csum__row"><span>${`Express delivery (~${q.deliveryDays} days)`}</span><span>${inr(q.express)}</span></p>` : ""}
+      ${q.express ? `<p class="csum__row"><span>${"Express delivery"}${tip(`Printed first and at your door in about ${q.deliveryDays} days.`)}</span><span>${inr(q.express)}</span></p>` : ""}
       ${q.freeGift && q.freeGift.earned ? `<p class="csum__row csum__row--save"><span>🎁 ${esc(q.freeGift.text)}</span><span>Free</span></p>` : ""}
       ${q.gift && q.gift.message ? `<p class="csum__row csum__row--muted"><span>${"Message card"}</span><span>Free</span></p>` : ""}
       <p class="csum__row csum__row--total"><span>${"Total amount"}</span><b>${inr(q.total)}</b></p>
       ${q.saved + (q.bulk ? q.bulk.off : 0) + (q.coupon && q.coupon.ok ? q.coupon.off : 0) > 0 ? `<p class="csave">🎉 ${"You save"} <b>${inr(q.saved + (q.bulk ? q.bulk.off : 0) + (q.coupon && q.coupon.ok ? q.coupon.off : 0))}</b>${" on this order"}</p>` : ""}
-      ${q.freeGift && !q.freeGift.earned && q.freeGift.more > 0 ? `<p class="cnudge">🎁 ${`Add ${inr(q.freeGift.more)} more for a free gift: ${esc(q.freeGift.text)}`}</p>` : ""}
+      ${q.freeGift && !q.freeGift.earned && q.freeGift.more > 0 ? `<p class="cnudge">🎁 ${`Add ${inr(q.freeGift.more)} more to get ${esc(q.freeGift.text)}${/free/i.test(q.freeGift.text) ? "" : " free"}`}</p>` : ""}
       ${q.nextTier ? `<p class="cnudge">📦 ${`Add ${q.nextTier.more} more ${q.nextTier.more === 1 ? "piece" : "pieces"} to save ${q.nextTier.pct}%`}</p>` : ""}
     </div>`;
   api.couponHtml = (q, msg) => {
@@ -549,6 +552,21 @@
     const dealNow = () => { const c = read(SHOP, null); window.mmpDeal(testDeal || (c && c.d && c.d.promo && c.d.promo.deal)); };
     dealNow(); setTimeout(dealNow, 4000);
   }
+
+  // ⓘ notes in the price details: one open at a time; tap again, tap elsewhere or Esc closes it
+  const closeTips = (except) => document.querySelectorAll(".cinfo[aria-expanded=true]").forEach((b) => { if (b !== except) { b.setAttribute("aria-expanded", "false"); b.nextElementSibling?.classList.contains("cinfo__pop") && b.nextElementSibling.remove(); } });
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest(".cinfo");
+    if (!b) { if (!e.target.closest(".cinfo__pop")) closeTips(); return; }
+    e.preventDefault(); e.stopPropagation();
+    const open = b.getAttribute("aria-expanded") === "true";
+    closeTips(b);
+    if (open) { b.setAttribute("aria-expanded", "false"); b.nextElementSibling?.remove(); return; }
+    const pop = document.createElement("span");
+    pop.className = "cinfo__pop"; pop.setAttribute("role", "tooltip"); pop.textContent = b.dataset.tip;
+    b.after(pop); b.setAttribute("aria-expanded", "true");
+  });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeTips(); });
 
   document.addEventListener("DOMContentLoaded", () => {
     $("#navCart")?.addEventListener("click", (e) => { if (document.body.dataset.page === "cart") return; e.preventDefault(); openDrawer(); });

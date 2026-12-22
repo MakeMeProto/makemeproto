@@ -4575,3 +4575,32 @@ dialog button:focus:not(:focus-visible), [role="dialog"] button:focus:not(:focus
 /* cart nudges: free gift and bulk discount (set in the app) */
 .cnudge { margin: 6px 0 0; padding: 9px 12px; border-radius: 12px; background: #fff1a8; color: #141414; font-size: .86rem; line-height: 1.35; text-align: center; }
 .pdp__tiers { margin: 6px 0 0; font-size: .86rem; color: #0b6a45; font-weight: 600; }
+
+/* price details: label + ⓘ on the left, amount on the right, always one line each */
+.cbreak .csum__row { align-items: center; }
+.cbreak .csum__row > span:first-child { position: relative; display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.cbreak .csum__row > span:last-child { flex: none; text-align: right; white-space: nowrap; }
+.cinfo { display: inline-grid; place-items: center; width: 18px; height: 18px; flex: none; padding: 0; border: 1.5px solid currentColor; border-radius: 50%;
+  background: transparent; color: var(--muted); font: italic 700 .7rem/1 Georgia, serif; cursor: pointer; opacity: .8; }
+.cinfo::before { content: ""; position: absolute; inset: -12px; }   /* bigger tap area */
+.cinfo { position: relative; }
+.cinfo:hover, .cinfo[aria-expanded=true] { opacity: 1; color: var(--ink); }
+.receipt .cinfo { color: inherit; }
+.cinfo__pop { position: absolute; left: 0; top: calc(100% + 8px); z-index: 20; width: max-content; max-width: min(240px, 70vw); padding: 10px 12px; border-radius: 12px;
+  background: var(--ink); color: var(--paper); font: 500 .82rem/1.4 var(--f-body); font-style: normal; text-align: left; white-space: normal; box-shadow: 0 10px 24px rgba(0,0,0,.18);
+  animation: cinfoIn .15s ease-out; }
+.cinfo__pop::before { content: ""; position: absolute; left: 14px; top: -5px; width: 10px; height: 10px; background: inherit; transform: rotate(45deg); }
+@keyframes cinfoIn { from { opacity: 0; transform: translateY(-4px); } }
+
+/* shop cards on phones: the two buttons stacked, full width, both labelled */
+.pcard__buylab { display: none; }
+@media (max-width: 560px) {
+  .pcard__btns { flex-direction: column; align-items: stretch; gap: 8px; }
+  .pcard__btns .pcard__add, .pcard__btns .pcard__buy { width: 100%; height: 40px; flex: none; }
+  .pcard__btns .pcard__add .pcard__addmore { display: inline; }
+  .pcard__btns .pcard__buy { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: 999px; font: 700 .84rem/1 var(--f-body); }
+  .pcard__btns .pcard__buylab { display: inline; }
+}
+/* a single card button (set in the app): full width, labelled */
+.pcard__btns.is-one .pcard__buy { flex: 1; width: auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: 999px; font: 700 .86rem/1 var(--f-body); }
+.pcard__btns.is-one .pcard__buylab { display: inline; }
