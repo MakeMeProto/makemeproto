@@ -74,22 +74,36 @@
   };
   window.mmpCart = api;
 
-  /* one empty state for cart, drawer, checkout and wishlist: drawn icon (no emoji), title, line, two distinct buttons */
+  /* one playful empty state for cart, drawer, checkout and wishlist: taped card, drawn icon, squiggle title, a handwritten nudge,
+     two distinct buttons and (when the shop list is known) three crowd favourites to start from */
   const EMPTY_ICONS = {
     bag: '<path d="M5 8h14l-1.2 11.1a2 2 0 0 1-2 1.9H8.2a2 2 0 0 1-2-1.9L5 8Z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/>',
     heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z"/>',
   };
-  api.empty = ({ icon = "bag", title, text = "", small = false, tilt = "", wish = true }) => {
+  const picksHtml = (skip) => {
+    let list = [];
+    try { const c = read(SHOP, null); list = (c && c.d && c.d.products) || window.MMP_SHOP_SAMPLE && window.MMP_SHOP_SAMPLE.products || []; } catch (e) { list = []; }
+    list = list.filter((p) => p && p.id && !(skip || []).includes(p.id) && ((p.thumbs || p.images || [])[0])).sort((a, b) => (b.orders || 0) - (a.orders || 0)).slice(0, 3);
+    if (list.length < 2) return "";
+    const rs = (n) => "₹" + Math.round(n).toLocaleString("en-IN");
+    return `<div class="mempty__picks"><p class="mempty__pickh hand">${"crowd favourites, start here"} <svg viewBox="0 0 40 24" aria-hidden="true"><path d="M2 6c10 0 20 2 30 12m0 0-1-8m1 8-8-1"/></svg></p>
+      <div class="mempty__pickrow">${list.map((p) => `<a class="mempty__pick" href="${productUrl(p)}"><img src="${esc((p.thumbs || p.images)[0])}" alt="" loading="lazy" decoding="async"><b>${esc(p.title)}</b><span>${rs(p.price || 0)}</span></a>`).join("")}</div></div>`;
+  };
+  api.empty = ({ icon = "bag", title, word = "empty", text = "", small = false, tilt = "", wish = true }) => {
     const w = api.wish().length;
     const second = icon === "heart"
       ? `<a href="shop.html?gift=1" class="btn btn--ghost">${"Try the gift finder"}</a>`
       : wish && w ? `<a href="wishlist.html" class="btn btn--ghost">${"See your wishlist"} (${w})</a>`
       : `<a href="pricing.html#quote" class="btn btn--ghost">${"Get a custom print"}</a>`;
-    return `<div class="mempty${small ? " mempty--small" : ""}">
-      <span class="mempty__art" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${EMPTY_ICONS[icon] || EMPTY_ICONS.bag}</svg><i></i><i></i></span>
-      <h2 class="mempty__title">${title}</h2>${text ? `<p class="mempty__text">${text}</p>` : ""}
+    const t = String(title), i = t.lastIndexOf(word), head = i >= 0 ? `${esc(t.slice(0, i))}<span class="squiggle">${esc(word)}</span>${esc(t.slice(i + word.length))}` : esc(t);
+    return `<div class="mempty no-reveal${small ? " mempty--small" : ""}">
+      <span class="mempty__tape" aria-hidden="true"></span>
+      <span class="mempty__art" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${EMPTY_ICONS[icon] || EMPTY_ICONS.bag}</svg>
+        <svg class="mempty__star" viewBox="0 0 24 24"><path d="M12 2v6M12 16v6M2 12h6M16 12h6M5 5l3.5 3.5M15.5 15.5 19 19M19 5l-3.5 3.5M8.5 15.5 5 19"/></svg><i></i></span>
+      <h2 class="mempty__title">${head}</h2>${text ? `<p class="mempty__text">${text}</p>` : ""}
       ${tilt ? `<p class="mempty__note hand">${tilt}</p>` : ""}
       <div class="mempty__btns"><a href="shop.html" class="btn btn--accent">${"Browse the shop"}</a>${small ? "" : second}</div>
+      ${small ? "" : picksHtml()}
     </div>`;
   };
 

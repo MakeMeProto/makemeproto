@@ -191,7 +191,7 @@ function setLang(lang, save) {
     el.innerHTML = LANG === "en" ? el.getAttribute("data-en") : original.get(el);
     $$("[data-wa]", el).forEach((a) => { a.href = waLink(a.dataset.wa); });
   });
-  $$("#langBtn [data-lang]").forEach((s) => s.classList.toggle("on", s.dataset.lang === LANG));
+  $$("#langBtn [data-lang], [data-langswitch] [data-lang]").forEach((s) => s.classList.toggle("on", s.dataset.lang === LANG));
   if (save) { try { localStorage.setItem("mmp-lang", LANG); } catch (e) {} }
   window.dispatchEvent(new Event("mmp:lang"));
 }
@@ -202,6 +202,7 @@ function initLang() {
   const indian = langs.some((l) => /^hi|-IN$/i.test(l));
   setLang(saved || (indian ? "hi" : "en"), false);
   $("#langBtn")?.addEventListener("click", () => setLang(LANG === "en" ? "hi" : "en", true));
+  $$("[data-langswitch]").forEach((b) => b.addEventListener("click", () => setLang(LANG === "en" ? "hi" : "en", true)));   // the switch inside the phone menu
 }
 const hasRealNumber = () => /^\d{10,15}$/.test(CONFIG.whatsapp);
 
@@ -246,6 +247,16 @@ function initNav() {
     toggle.setAttribute("aria-expanded", String(open));
     nav.classList.toggle("is-menu", open);
   });
+  // laptops: Guide, Community, Gallery and About sit under "More"
+  const more = $("#navMore"), moreBtn = more && $(".nav__morebtn", more);
+  if (more) {
+    const setMore = (on) => { more.classList.toggle("is-open", on); moreBtn.setAttribute("aria-expanded", String(on)); };
+    moreBtn.addEventListener("click", (e) => { e.stopPropagation(); setMore(!more.classList.contains("is-open")); });
+    document.addEventListener("click", (e) => { if (!more.contains(e.target)) setMore(false); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") setMore(false); });
+    const page = (location.pathname.split("/").pop() || "").toLowerCase();
+    if ($$("a", more).some((a) => a.getAttribute("href") === page)) moreBtn.classList.add("is-here");
+  }
   // mark the page you're on
   const here = (location.pathname.split("/").pop() || "index.html").toLowerCase();
   $$("a", links).forEach((a) => {
