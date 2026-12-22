@@ -64,7 +64,9 @@
         Object.keys(demo).forEach((k) => { if (!f[k]) f[k] = demo[k]; });
         f.agree = true;
       }
+      if (pay === "cod" && !q.cod) pay = "full";
       const full = q.total, adv = q.advance || Math.ceil(q.total / 2), rest = full - adv, gift = api.gift();
+      const nowAmt = () => pay === "advance" ? adv : pay === "cod" && q.cod ? q.cod.now : full;
       const lines = (quote.lines && quote.lines.length ? quote.lines : items);
       box.innerHTML = `${steps(1)}
       <div class="cpage copage">
@@ -102,10 +104,11 @@
               <div class="copay" role="radiogroup">
                 <label class="copay__opt"><input type="radio" name="pay" value="full"${pay === "full" ? " checked" : ""}><span class="copay__box"><i class="copay__tick hand" aria-hidden="true">✓ picked</i><b>Pay in full · ${inr(full)}</b><small>One payment and you're done</small></span></label>
                 <label class="copay__opt"><input type="radio" name="pay" value="advance"${pay === "advance" ? " checked" : ""}><span class="copay__box"><i class="copay__tick hand" aria-hidden="true">✓ picked</i><b>${q.advancePct || 50}% advance · ${inr(adv)}</b><small>The other ${inr(rest)} before dispatch</small></span></label>
+                ${q.cod ? `<label class="copay__opt copay__opt--cod"><input type="radio" name="pay" value="cod"${pay === "cod" ? " checked" : ""}><span class="copay__box"><i class="copay__tick hand" aria-hidden="true">✓ picked</i><b>Cash on delivery · ${inr(q.cod.now)} now</b><small>Pay the other ${inr(q.cod.later)} in cash or UPI to the courier</small></span></label>` : ""}
               </div>
               <label class="coagree"><input type="checkbox" data-f="agree"${f.agree ? " checked" : ""}><span>I understand every piece is made to order, and I accept the <a href="refund.html" target="_blank" rel="noopener">refund & cancellation policy</a>.</span></label>
               <p class="pdp__hint" id="coHint" aria-live="polite"></p>
-              <button type="submit" class="btn btn--accent btn--block copay__go" id="coPay"${online ? "" : " disabled"}>🔒 Pay <span id="coAmt">${inr(pay === "advance" ? adv : full)}</span></button>
+              <button type="submit" class="btn btn--accent btn--block copay__go" id="coPay"${online ? "" : " disabled"}>🔒 Pay <span id="coAmt">${inr(nowAmt())}</span></button>
               <p class="csum__secure">Secured by Razorpay: UPI, cards, netbanking, wallets${quote.testMode ? ` · <b>TEST MODE</b>` : ""}</p>
             </section>
           </form>
@@ -124,7 +127,7 @@
           </ul>
         </aside>
       </div>
-      <div class="cobar" id="coBar"><div class="pdpbar__price"><span class="mono">Pay now</span><b id="coBarAmt">${inr(pay === "advance" ? adv : full)}</b></div><button type="button" class="btn btn--accent pdpbar__go" id="coBarGo"${online ? "" : " disabled"}>🔒 Pay</button></div>`;
+      <div class="cobar" id="coBar"><div class="pdpbar__price"><span class="mono">Pay now</span><b id="coBarAmt">${inr(nowAmt())}</b></div><button type="button" class="btn btn--accent pdpbar__go" id="coBarGo"${online ? "" : " disabled"}>🔒 Pay</button></div>`;
       document.body.classList.add("cobar-on");
       bind(full, adv);
     }
@@ -133,7 +136,7 @@
       const form = $("#coForm");
       form.addEventListener("change", (e) => {
         if (e.target.id === "coState") ask();
-        if (e.target.name === "pay") { pay = e.target.value; $("#coAmt").textContent = inr(pay === "advance" ? adv : full); $("#coBarAmt").textContent = inr(pay === "advance" ? adv : full); }
+        if (e.target.name === "pay") { pay = e.target.value; const v = pay === "advance" ? adv : pay === "cod" && quote && quote.cod ? quote.cod.now : full; $("#coAmt").textContent = inr(v); $("#coBarAmt").textContent = inr(v); }
       });
       form.addEventListener("submit", (e) => { e.preventDefault(); payNow(); });
       // gift: the wrap changes the total, so ask the server again; the card text is saved as it's typed

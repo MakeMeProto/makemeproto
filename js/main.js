@@ -1722,13 +1722,30 @@ function initTrack() {
         <p class="csum__row csum__row--save"><span>${sh.payment === "paid" ? "Paid online" : "Payment"}</span><span>${sh.payment === "paid" ? inr(sh.paid) + (sh.method ? " · " + escHtml(sh.method.toUpperCase()) : "") : "Not paid yet"}</span></p>
         ${sh.payment === "paid" && sh.paymentId ? `<p class="csum__row csum__row--muted"><span>Payment ID</span><span class="mono">${escHtml(sh.paymentId)}</span></p>` : ""}
         ${sh.payment === "paid" && sh.paidAt ? `<p class="csum__row csum__row--muted"><span>Paid on</span><span>${escHtml(sh.paidAt)}</span></p>` : ""}
-        ${sh.due && sh.payment === "paid" ? `<p class="csum__row"><span>${"Due before dispatch"}</span><b>${inr(sh.due)}</b></p>` : ""}
+        ${sh.due && sh.payment === "paid" ? `<p class="csum__row"><span>${sh.cod ? "Pay on delivery (cash or UPI)" : "Due before dispatch"}</span><b>${inr(sh.due)}</b></p>` : ""}
       </details>
       ${sh.address ? `<details class="tp__more"><summary><span>📍 ${"Delivering to"}</span><b class="tp__short">${escHtml(String(sh.address).split("\n")[0])}</b></summary><p class="tp__addr">${escHtml(sh.address).replace(/\n/g, "<br>")}</p></details>` : ""}` : ""}
+      ${stage >= 5 && !stopped ? `<details class="tp__more tx__ret">
+        <summary><span>${"Something wrong? Return or replace"}</span></summary>
+        <form class="tx__retform" data-retform novalidate>
+          <div class="hp" aria-hidden="true"><label>Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+          <p class="tx__retlabel">${"What would you like?"}</p>
+          <div class="tx__chips">${["Replacement", "Return & refund", "Repair"].map((x, i) => `<label class="tx__chip"><input type="radio" name="type" value="${x}"${i ? "" : " checked"}><span>${x}</span></label>`).join("")}</div>
+          <p class="tx__retlabel">${"What went wrong?"}</p>
+          <div class="tx__chips">${["Arrived damaged", "Wrong item or colour", "Doesn't fit", "Not as expected", "Something else"].map((x) => `<label class="tx__chip"><input type="radio" name="reason" value="${escHtml(x)}"><span>${escHtml(x)}</span></label>`).join("")}</div>
+          ${sh && (sh.items || []).length > 1 ? `<p class="tx__retlabel">${"Which items?"}</p><div class="tx__chips">${sh.items.map((x) => `<label class="tx__chip"><input type="checkbox" name="item" value="${escHtml(x.title)}" checked><span>${escHtml(x.title)}</span></label>`).join("")}</div>` : ""}
+          <label class="field"><span>${"Tell us more"} <em>${"optional"}</em></span><textarea name="details" rows="3" maxlength="800" placeholder="${"e.g. the base cracked in one corner"}"></textarea></label>
+          <label class="field tx__retphotos"><span>📷 ${"Photos"} <em>${"up to 4, helps us fix it faster"}</em></span><span class="filepick"><input type="file" name="photos" accept="image/*" multiple data-retphotos><span class="filepick__hint" data-retphotoname>${"Add photos of the problem"}</span></span></label>
+          <p class="tx__rethint" data-rethint role="status"></p>
+          <button type="submit" class="btn btn--accent btn--block">${"Send request"}</button>
+          <p class="tx__retnote">${"We reply on WhatsApp within a day. See our"} <a href="refund.html">${"refund & replacement policy"}</a>.</p>
+        </form>
+      </details>` : ""}
       ${!sh && rows.length ? `<dl class="trackres__info">${rows.map(([k, v]) => `<div><dt class="mono">${escHtml(k)}</dt><dd>${escHtml(v)}</dd></div>`).join("")}</dl>` : ""}
       <div class="trackres__actions">
         <button type="button" class="xbtn xbtn--sticker" data-share><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 8 5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg><span>${"Share my order story"}</span></button>
         <a class="xbtn xbtn--wa" href="${waLink(waFormat("Order status 🔍", [["Reference", r.ref], ["Status shown", r.status]], "Hi! I have a question about my order."))}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.3-.4.8-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.8 11.9 11.9 0 0 0 4.6 4c1.7.7 2.4.8 3.2.7.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3Z"/></svg><span>${"Ask us on WhatsApp"}</span></a>
+        ${r.invoice ? `<button type="button" class="xbtn xbtn--swatch" data-invoice><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5M12 11v6m0 0-3-3m3 3 3-3"/></svg><span>${"Download invoice"}</span></button>` : ""}
         <button type="button" class="xbtn xbtn--link" data-another>${"Track another order"} <span aria-hidden="true">→</span></button>
       </div>
     </div>`;
@@ -1761,6 +1778,25 @@ function initTrack() {
   }
 
   form.addEventListener("submit", (e) => { e.preventDefault(); lookup(); });
+
+  // "Download invoice": the same PDF the app makes, drawn here (js/invoice.js loads only when asked)
+  async function downloadInvoice(btn) {
+    const label = btn.querySelector("span"), was = label.textContent;
+    label.textContent = "Making your invoice…"; btn.disabled = true;
+    try {
+      if (!window.mmpInvoicePdf) await new Promise((res, rej) => { const s = document.createElement("script"); s.src = "js/invoice.js?v=" + (document.querySelector('script[src*="main.js"]')?.src.split("v=")[1] || "1"); s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+      const data = demo ? { ok: true, doc: { type: "Invoice", number: "INV-2026-0042", date: "2026-12-19", customer: "Aarav Shah", phone: "9876543210", ref: last.ref,
+          items: [{ name: "Moon lamp · Warm white", qty: 1, rate: 899, was: 1099 }, { name: "Shipping", qty: 1, rate: 99, was: 0 }, { name: "Packaging", qty: 1, rate: 49, was: 0 }, { name: "Gift wrap", qty: 1, rate: 49, was: 0 }],
+          subtotal: 1096, discount: 0, gst: 0, total: 1096, customerGstin: "", paid: 1096 }, settings: { gstPct: 0, quoteValidDays: 7, business: { name: "MakeMeProto", address: "Ahmedabad, Gujarat", email: "contact@makemeproto.com" } } }
+        : await postEntry({ form: "invoice", fields: { ref: last.ref, phone: lastPhone || phone.value } });
+      if (!data || !data.ok) { toast({ kind: "error", title: "Invoice not ready", text: (data && data.message) || "Please try again.", timeout: 5000 }); return; }
+      const blob = await window.mmpInvoicePdf(data), name = data.doc.number + ".pdf";
+      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+      toast({ kind: "ok", title: "Invoice downloaded", text: name, timeout: 3500 });
+    } catch (err) { toast({ kind: "error", title: "Couldn't make the invoice", text: "Please try again.", timeout: 4500 }); }
+    finally { label.textContent = was; btn.disabled = false; }
+  }
 
   // orders tracked on this phone, so next time it's one tap (kept only in this browser)
   let lastPhone = "";
@@ -1808,7 +1844,7 @@ function initTrack() {
     const keep = ["Confirmed", "3D modeling", "Printing", "Ready", "Shipped", "Delivered"].slice(0, Math.max(0, at));
     const label = { 1: "Confirmed", 2: "3D modeling", 3: "Printing", 4: "Ready", 5: "Shipped", 6: "Delivered", "-1": "On hold" }[at];
     last = { ok: true, ref: "Q-2612-DMO", firstName: "Aarav", status: label, stage: at, state: at < 0 ? "hold" : at === 6 ? "delivered" : "active",
-      received: "19 Dec 2026", expected: "29 Dec 2026", item: {}, times: Object.fromEntries(keep.map((k) => [k, all[k]])),
+      received: "19 Dec 2026", expected: "29 Dec 2026", item: {}, invoice: true, times: Object.fromEntries(keep.map((k) => [k, all[k]])),
       courier: at >= 5 ? "Delhivery" : "", tracking: at >= 5 ? "1490 2231 8876" : "", courierUrl: "https://www.delhivery.com/track/package/149022318876",
       update: at === 3 ? "Your lamp is about 60% printed. Looking lovely in Sage green! 🌿" : "",
       photos: at >= 3 ? [{ thumb: "assets/shop-sample/moon-lamp.jpg", full: "assets/shop-sample/moon-lamp.jpg" }, { thumb: "assets/shop-sample/moon-lamp-2.jpg", full: "assets/shop-sample/moon-lamp-2.jpg" }] : [],
@@ -1816,6 +1852,42 @@ function initTrack() {
         amounts: { total: 1148 }, address: "Aarav Shah\nB-12, Sunrise Apartments\nBopal, Ahmedabad 380058" } };
     ref.value = last.ref; phone.value = "98765 43210"; render(last);
   }
+  // return / replacement request: photos upload first, then the request goes to the Inbox in the app
+  let retPhotos = [];
+  out.addEventListener("change", async (e) => {
+    const fi = e.target.closest("[data-retphotos]");
+    if (!fi) return;
+    const name = $("[data-retphotoname]", out), files = [...fi.files].slice(0, 4);
+    retPhotos = [];
+    if (!files.length) { name.textContent = "Add photos of the problem"; return; }
+    if (demo) { name.textContent = `📷 ${files.length} ${files.length === 1 ? "photo" : "photos"} added ✓`; return; }
+    name.textContent = "Uploading…";
+    for (const f of files) {
+      try {
+        const small = await shrinkPhoto(f);
+        const res = await fetch(CONFIG.forms.endpoint, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ form: "photo", name: small === f ? f.name : f.name.replace(/\.[^.]+$/, "") + ".jpg", data: await toBase64(small), product: "return " + (last ? last.ref : "") }) }).then((x) => x.json());
+        if (res && res.ok) retPhotos.push(res.id);
+      } catch (err) { /* skip that one */ }
+    }
+    name.textContent = retPhotos.length ? `📷 ${retPhotos.length} ${retPhotos.length === 1 ? "photo" : "photos"} added ✓` : "The photos didn't upload. You can send the request anyway.";
+  });
+  out.addEventListener("submit", async (e) => {
+    const f = e.target.closest("[data-retform]");
+    if (!f) return;
+    e.preventDefault();
+    const hint = $("[data-rethint]", f), fd = new FormData(f), btn = $("button[type=submit]", f);
+    if (!fd.get("reason")) { setHint(hint, "Please choose what went wrong.", true); return; }
+    if (fd.get("reason") === "Something else" && String(fd.get("details") || "").trim().length < 5) { setHint(hint, "Tell us a little about what went wrong.", true); return; }
+    setHint(hint, "");
+    if (demo) { f.innerHTML = `<p class="tx__retdone"><b>${"Request sent!"}</b> ${"We'll WhatsApp you within a day."}</p>`; return; }
+    busy(btn, true, "Sending…");
+    try {
+      const r = await postEntry({ form: "returnreq", fields: { ref: last.ref, phone: lastPhone || phone.value }, type: fd.get("type"), reason: fd.get("reason"),
+        details: String(fd.get("details") || ""), items: fd.getAll("item"), photos: retPhotos, website: fd.get("website") || "" });
+      if (r && r.ok) f.innerHTML = `<p class="tx__retdone"><b>${"Request sent!"}</b> ${"We'll WhatsApp you within a day."}${r.ref ? ` <span class="mono">${escHtml(r.ref)}</span>` : ""}</p>`;
+      else { busy(btn, false); setHint(hint, (r && r.message) || "That didn't send. Please try again.", true); }
+    } catch (err) { busy(btn, false); setHint(hint, "No internet? Please try again.", true); }
+  });
   out.addEventListener("change", async (e) => {
     const t = e.target.closest("[data-wa]");
     if (!t || !last) return;
@@ -1828,6 +1900,8 @@ function initTrack() {
   });
   out.addEventListener("click", (e) => {
     if (e.target.closest("[data-share]") && last) { shareStory(last); return; }
+    const ib = e.target.closest("[data-invoice]");
+    if (ib && last) { downloadInvoice(ib); return; }
     if (e.target.closest("[data-reorder]") && last && last.shop && window.mmpCart) {
       last.shop.items.filter((x) => x.id).forEach((x) => mmpCart.add({ id: x.id, slug: x.slug, title: x.title, thumb: x.thumb, price: Math.round((x.total || 0) / Math.max(1, x.qty || 1)),
         option: x.option || "", size: x.size || "", material: x.material || "", colour: x.colour || "", text: x.text || "", textLabel: x.textLabel || "", qty: x.qty || 1 }));

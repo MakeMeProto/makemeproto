@@ -5,6 +5,7 @@ window.MMP_SHOP_SAMPLE = (() => {
   const P = (o) => Object.assign({ was: 0, materials: ["PLA"], colours: [], options: [], images: [], featured: false, size: "", grams: 0, hours: 0, ships: "About 10 days", personalise: "", tags: [], orders: 0, added: "2026-11-20", description: "" }, o, { thumbs: o.images || [] });
   return {
     ok: true,
+    promo: { deal: { id: "P-SAMPLE01", slug: "moon-lamp", title: "Moon lamp", thumb: "assets/shop-sample/moon-lamp.jpg", price: 699, was: 1099, ends: new Date(Date.now() + 5.5 * 3600e3).toISOString() } },
     categories: ["Home decor", "Lamps", "Gifts", "Desk & office", "Keychains", "Planters", "Toys & games", "Tools & parts"],
     products: [
       P({ id: "P-SAMPLE01", slug: "moon-lamp", title: "Moon lamp", category: "Lamps", price: 899, was: 1099, featured: true, orders: 23, stock: 3, week: 12, added: "2026-11-25",

@@ -9,7 +9,7 @@
    Uses helpers from main.js: $, $$, T, inr, escHtml, waLink, waFormat, postEntry, toast, phoneOk, CONFIG, LANG.
    ========================================================= */
 (() => {
-  const CART = "mmp-cart", WISH = "mmp-wish", SHOP = "mmp-shop";
+  const CART = "mmp-cart", WISH = "mmp-wish", SHOP = "mmp-shop", LATER = "mmp-later";
   const esc = (v) => escHtml(v);
   const read = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? d : v; } catch (e) { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private mode: lives for this page only */ } dispatchEvent(new Event("mmp:cart")); };
@@ -48,6 +48,22 @@
       save(CART, list);
     },
     clear: () => save(CART, []),
+    // "Save for later": out of the cart, kept in this browser, one tap to bring back
+    saved: () => read(LATER, []).filter((x) => x && x.id),
+    saveForLater(key) {
+      const list = api.items(), i = list.findIndex((y) => y.key === key);
+      if (i < 0) return;
+      const [x] = list.splice(i, 1);
+      localStorage.setItem(LATER, JSON.stringify([x, ...api.saved().filter((y) => y.key !== key)].slice(0, 30)));
+      save(CART, list);
+    },
+    moveToCart(key) {
+      const later = api.saved(), x = later.find((y) => y.key === key);
+      if (!x) return;
+      localStorage.setItem(LATER, JSON.stringify(later.filter((y) => y.key !== key)));
+      api.add({ ...x, qty: x.qty || 1 });
+    },
+    dropSaved(key) { localStorage.setItem(LATER, JSON.stringify(api.saved().filter((y) => y.key !== key))); dispatchEvent(new Event("mmp:cart")); },
     wish: () => read(WISH, []),
     hasWish: (id) => api.wish().includes(id),
     toggleWish(id) {
@@ -57,6 +73,40 @@
     },
   };
   window.mmpCart = api;
+
+  /* ---------- deal of the day: a card with a live countdown, on the home and shop pages ---------- */
+  let dealTimer = 0;
+  window.mmpDeal = (deal) => {
+    const slots = [...document.querySelectorAll("[data-deal]")];
+    if (!slots.length) return;
+    clearInterval(dealTimer);
+    const ends = deal && new Date(deal.ends).getTime();
+    if (!deal || !(ends > Date.now())) { slots.forEach((el) => { el.hidden = true; el.innerHTML = ""; }); return; }
+    const off = deal.was > deal.price ? Math.round((1 - deal.price / deal.was) * 100) : 0;
+    const url = `product.html?id=${encodeURIComponent(deal.id)}&n=${encodeURIComponent(deal.slug || "")}${/[?&]sample=1\b/.test(location.search) ? "&sample=1" : ""}`;
+    slots.forEach((el) => {
+      el.hidden = false;
+      el.innerHTML = `<a class="deal" href="${url}">
+        <span class="deal__tag mono">${"Deal of the day"}</span>
+        <span class="deal__pic">${deal.thumb ? `<img src="${esc(deal.thumb)}" alt="" loading="lazy">` : ""}</span>
+        <span class="deal__info">
+          <b class="deal__title">${esc(deal.title)}</b>
+          <span class="deal__price"><b>${inr(deal.price)}</b>${deal.was > deal.price ? `<s>${inr(deal.was)}</s>` : ""}${off ? `<i class="deal__off">${off}% off</i>` : ""}</span>
+          <span class="deal__clock" aria-label="${"Ends in"}"><small class="hand">${"ends in"}</small><span data-dc="h">00</span><em>:</em><span data-dc="m">00</span><em>:</em><span data-dc="s">00</span></span>
+        </span>
+        <span class="deal__go btn btn--accent">${"Grab it"} →</span>
+      </a>`;
+    });
+    const tick = () => {
+      const left = Math.max(0, ends - Date.now()), pad = (n) => String(n).padStart(2, "0");
+      if (!left) { window.mmpDeal(null); return; }
+      const h = Math.floor(left / 3600000), m = Math.floor(left / 60000) % 60, sec = Math.floor(left / 1000) % 60;
+      document.querySelectorAll("[data-dc=h]").forEach((x) => (x.textContent = pad(h)));
+      document.querySelectorAll("[data-dc=m]").forEach((x) => (x.textContent = pad(m)));
+      document.querySelectorAll("[data-dc=s]").forEach((x) => (x.textContent = pad(sec)));
+    };
+    tick(); dealTimer = setInterval(tick, 1000);
+  };
 
   /* ---------- live prices: the same product list the Shop uses ---------- */
   let fetching = null;
@@ -101,6 +151,17 @@
   const removeBtn = (x, label) => `<button type="button" class="cline__remove" data-remove="${esc(x.key)}">${label ? "Remove" : `<span aria-hidden="true">✕</span><span class="sr-only">${"Remove"} ${esc(x.title)}</span>`}</button>`;
   const shipNote = () => CONFIG.shipping != null ? (CONFIG.shipping ? inr(CONFIG.shipping) : "Free") : "At checkout";
 
+  // the "Saved for later" list under the cart
+  const laterHtml = () => {
+    const list = api.saved();
+    if (!list.length) return "";
+    return `<section class="clater"><h3 class="clater__h">${"Saved for later"} <span class="mono">(${list.length})</span></h3>
+      <ul class="clines clines--big clater__list">${list.map((x, i) => `<li class="cline" style="--tilt:${[2, -2.5, 1.5, -3][i % 4]}deg">
+        <a class="cline__media" href="${productUrl(x)}" tabindex="-1" aria-hidden="true">${thumb(x, "cline__img")}</a>
+        <div class="cline__info"><a class="cline__title" href="${productUrl(x)}">${esc(x.title)}</a>${details(x) ? `<p class="cline__opts">${details(x)}</p>` : ""}
+          <div class="cline__row"><button type="button" class="btn btn--ghost btn--sm" data-move="${esc(x.key)}">${"Move to cart"}</button><button type="button" class="cline__remove" data-drop="${esc(x.key)}">${"Remove"}</button></div></div>
+        <div class="cline__end"><b class="cline__price">${inr(x.price * (x.qty || 1))}</b></div></li>`).join("")}</ul></section>`;
+  };
   function line(x, big) {
     const price = x.gone ? `<span class="cline__gone">${"No longer in the shop"}</span>` : `<b class="cline__price">${inr(x.price * x.qty)}</b>${x.qty > 1 ? `<small class="cline__each mono">${inr(x.price)} ${"each"}</small>` : ""}`;
     return `<li style="--tilt:${[-3, 2, -1.5, 3][Math.abs(api.items().findIndex((y) => y.key === x.key)) % 4]}deg" class="cline${big ? " cline--big" : ""}${x.gone ? " is-gone" : ""}">
@@ -110,7 +171,7 @@
         ${details(x) ? `<p class="cline__opts">${details(x)}</p>` : ""}
         ${x.note ? `<p class="cline__note"><span class="cline__notehead mono">${"Your note"}</span>${esc(x.note)}</p>` : ""}
         ${x.was && !x.gone && x.was !== x.price ? `<p class="cline__changed">${"Price updated"}: <s>${inr(x.was)}</s> → ${inr(x.price)}</p>` : ""}
-        <div class="cline__row">${x.gone ? "" : qtyBox(x)}${removeBtn(x, big)}</div>
+        <div class="cline__row">${x.gone ? "" : qtyBox(x)}${big && !x.gone ? `<button type="button" class="cline__later" data-later="${esc(x.key)}">${"Save for later"}</button>` : ""}${removeBtn(x, big)}</div>
       </div>
       <div class="cline__end">${price}</div>
     </li>`;
@@ -119,6 +180,10 @@
   function bindLines(root) {
     root.addEventListener("click", (e) => {
       const q = e.target.closest("[data-q]"), r = e.target.closest("[data-remove]");
+      const later = e.target.closest("[data-later]"), mv = e.target.closest("[data-move]"), dr = e.target.closest("[data-drop]");
+      if (later) { api.saveForLater(later.dataset.later); toast({ icon: "🔖", title: "Saved for later", text: "It's just below your cart.", timeout: 3500 }); return; }
+      if (mv) { api.moveToCart(mv.dataset.move); toast({ icon: "🛒", title: "Moved to cart", timeout: 3000 }); return; }
+      if (dr) { api.dropSaved(dr.dataset.drop); return; }
       if (q) { const x = api.items().find((y) => y.key === q.dataset.key); if (x) api.setQty(x.key, x.qty + +q.dataset.q); }
       if (r) {
         const removed = api.remove(r.dataset.remove);
@@ -301,7 +366,7 @@
       if (!items.length) {
         box.innerHTML = `<div class="cempty"><p class="cempty__emoji" aria-hidden="true">🛒</p><h2 class="cempty__title hand">${"Your cart is empty"}</h2>
           <p>${"Found something you like in the Shop? Tap \"Add to cart\" and it shows up here."}</p>
-          <div class="cempty__actions"><a href="shop.html" class="btn btn--accent">🛍️ ${"Browse the shop"}</a>${api.wish().length ? `<a href="wishlist.html" class="btn btn--ghost">💛 ${"See your wishlist"} (${api.wish().length})</a>` : ""}</div></div>`;
+          <div class="cempty__actions"><a href="shop.html" class="btn btn--accent">🛍️ ${"Browse the shop"}</a>${api.wish().length ? `<a href="wishlist.html" class="btn btn--ghost">💛 ${"See your wishlist"} (${api.wish().length})</a>` : ""}</div></div>${laterHtml()}`;
         return;
       }
       const online = !!(quote && quote.online);
@@ -310,6 +375,7 @@
           <div class="cpage__listhead"><p class="mono">${n} ${n === 1 ? "item" : "items"}</p><button type="button" class="cline__remove" id="cpClear">${"Empty cart"}</button></div>
           <ul class="clines clines--big">${items.map((x) => line(x, true)).join("")}</ul>
           <a href="shop.html" class="handlink cpage__more"><svg viewBox="0 0 28 18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M2 9h22m0 0-7-6m7 6-7 6"/></svg>${"Keep shopping"}</a>
+          ${laterHtml()}
         </div>
         <aside class="csum" aria-label="${"Price details"}">
           <div class="receipt">
@@ -440,6 +506,12 @@
     if (!fresh && page !== "index" && page !== "shop" && page !== "product") products().then(() => { const c = read(SHOP, null); draw(c && c.d && c.d.promo); });
     else setTimeout(() => { const c = read(SHOP, null); draw(c && c.d && c.d.promo); }, 4000);
     addEventListener("mmp:lang", () => { const c = read(SHOP, null); draw(c && c.d && c.d.promo); });
+    // deal of the day: from the same product list (shop.js shows the sample one on the test site)
+    if (/[?&]sample=1\b/.test(location.search)) return;
+    const testDeal = /github\.io$|^localhost$/.test(location.hostname) && /[?&]dealdemo=1\b/.test(location.search)
+      ? { id: "P-SAMPLE01", slug: "moon-lamp", title: "Moon lamp", thumb: "assets/shop-sample/moon-lamp.jpg", price: 699, was: 1099, ends: new Date(Date.now() + 5.5 * 3600e3).toISOString() } : null;
+    const dealNow = () => { const c = read(SHOP, null); window.mmpDeal(testDeal || (c && c.d && c.d.promo && c.d.promo.deal)); };
+    dealNow(); setTimeout(dealNow, 4000);
   }
 
   document.addEventListener("DOMContentLoaded", () => {

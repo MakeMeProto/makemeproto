@@ -43,6 +43,7 @@
       if (!d || !d.ok || !Array.isArray(d.products)) { if (!products) { products = []; onData(true, true); } return; }
       const same = JSON.stringify(d.products) === JSON.stringify(products);
       products = d.products; categories = d.categories || [];
+      if (window.mmpDeal) mmpDeal(d.promo && d.promo.deal);
       try { if (!SAMPLE) localStorage.setItem(KEY, JSON.stringify({ t: Date.now(), d })); } catch (e) { /* no storage */ }
       if (!same || !cached) onData(true);
     });
@@ -202,6 +203,46 @@
     });
     let qt;
     search.addEventListener("input", () => { clearTimeout(qt); qt = setTimeout(() => { S.q = search.value.trim(); writeUrl(); render(); }, 180); });
+    // suggestions under the search box: products with a photo and price, as you type
+    const sugBox = document.createElement("ul");
+    sugBox.className = "ssug"; sugBox.id = "shopSug"; sugBox.setAttribute("role", "listbox"); sugBox.hidden = true;
+    search.closest(".shopbar__search").appendChild(sugBox);
+    search.setAttribute("role", "combobox"); search.setAttribute("aria-controls", "shopSug"); search.setAttribute("aria-expanded", "false"); search.setAttribute("aria-autocomplete", "list");
+    let sugAt = -1, sugList = [];
+    const mark = (t, q) => { const i = t.toLowerCase().indexOf(q.toLowerCase()); return i < 0 ? esc(t) : esc(t.slice(0, i)) + "<mark>" + esc(t.slice(i, i + q.length)) + "</mark>" + esc(t.slice(i + q.length)); };
+    function suggest() {
+      const q = search.value.trim();
+      if (q.length < 2 || !products) { sugBox.hidden = true; search.setAttribute("aria-expanded", "false"); return; }
+      const ql = q.toLowerCase();
+      const score = (p) => { const t = p.title.toLowerCase(); return t.startsWith(ql) ? 3 : t.split(/\s+/).some((w) => w.startsWith(ql)) ? 2 : t.includes(ql) ? 1.5 : [p.category, ...(p.tags || [])].join(" ").toLowerCase().includes(ql) ? 1 : 0; };
+      sugList = products.map((p) => [p, score(p)]).filter((x) => x[1] > 0).sort((a, b) => b[1] - a[1] || (b[0].orders || 0) - (a[0].orders || 0)).slice(0, 6).map((x) => x[0]);
+      sugAt = -1;
+      sugBox.innerHTML = sugList.map((p, i) => `<li role="option" id="ssug${i}"><a href="${productUrl(p)}" class="ssug__item"><img src="${esc((p.thumbs || p.images || [])[0] || "")}" alt="" loading="lazy"><span class="ssug__t">${mark(p.title, q)}<small>${esc(p.category || "")}</small></span><b class="ssug__p">${inr(p.price)}</b></a></li>`).join("")
+        + `<li role="option" id="ssug${sugList.length}"><button type="button" class="ssug__all">${sugList.length ? "See all results for" : "No match yet. Search all for"} “${esc(q)}” →</button></li>`;
+      sugBox.hidden = false; search.setAttribute("aria-expanded", "true");
+    }
+    const moveSug = (d) => {
+      const items = $$("li", sugBox); if (!items.length) return;
+      sugAt = (sugAt + d + items.length) % items.length;
+      items.forEach((li, i) => li.classList.toggle("is-on", i === sugAt));
+      search.setAttribute("aria-activedescendant", "ssug" + sugAt);
+    };
+    search.addEventListener("input", suggest);
+    search.addEventListener("focus", suggest);
+    search.addEventListener("keydown", (e) => {
+      if (sugBox.hidden) return;
+      if (e.key === "ArrowDown") { e.preventDefault(); moveSug(1); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); moveSug(-1); }
+      else if (e.key === "Escape") { sugBox.hidden = true; }
+      else if (e.key === "Enter") {
+        e.preventDefault();
+        const on = $$("li", sugBox)[sugAt];
+        if (on && on.querySelector("a")) location.href = on.querySelector("a").href;
+        else { sugBox.hidden = true; S.q = search.value.trim(); writeUrl(); render(); search.blur(); }
+      }
+    });
+    sugBox.addEventListener("click", (e) => { if (e.target.closest(".ssug__all")) { sugBox.hidden = true; S.q = search.value.trim(); writeUrl(); render(); grid.scrollIntoView({ behavior: "smooth", block: "start" }); } });
+    search.addEventListener("blur", () => setTimeout(() => { sugBox.hidden = true; search.setAttribute("aria-expanded", "false"); }, 180));
     sort.addEventListener("change", () => { S.sort = sort.value; update(); });
     const num = (el, k) => el.addEventListener("change", () => { S[k] = el.value === "" ? "" : String(Math.max(0, Math.round(+el.value))); update(); });
     num($("#fMin"), "min"); num($("#fMax"), "max");
@@ -276,27 +317,24 @@
       const v = Number(m[1]) / (/mm/i.test(m[2] || "") ? 10 : 1);
       return v >= 2 && v <= 200 ? v : 0;
     }
-    // a 1:1 picture: the product next to a coffee mug (9.5 cm) on a ruler, so people can judge the size
+    // size guide: the product on a ruler, drawn to scale, with its height in big friendly numbers
     function sizeGuide() {
       const h = sizeCm(); if (!h) return;
-      // one scale for the ruler, the product and the mug: as big as fits both the height and the width of the screen
-      const room = Math.min(window.innerWidth, 560) - 150, max = Math.max(h, 9.5) * 1.15;
-      const perCm = Math.min(300 / max, room / (h + 8.2 + 3)), px = (cm) => Math.round(cm * perCm);
-      const ticks = Array.from({ length: Math.floor(max) + 1 }, (_, i) => i).map((i) => `<line x1="20" x2="${i % 5 ? 28 : 34}" y1="${330 - px(i)}" y2="${330 - px(i)}"/>${i % 5 === 0 && i ? `<text x="38" y="${334 - px(i)}">${i}</text>` : ""}`).join("");
-      const mug = px(9.5), mw = px(8.2);
-      const d = document.createElement("dialog"); d.className = "sizeg";
+      const top = Math.max(5, Math.ceil(h / 5) * 5 + 5), perCm = 260 / top, px = (cm) => Math.round(cm * perCm);
+      const hand = Math.round(h * 10 / 1.8) / 10;   // a grown-up's hand is about 18 cm, so a "hands tall" for fun
+      const ticks = Array.from({ length: top + 1 }, (_, i) => i).map((i) => `<i class="sizeg__tick${i % 5 ? "" : " is-big"}" style="bottom:${px(i)}px">${i % 5 || !i ? "" : `<b>${i}</b>`}</i>`).join("");
+      const d = document.createElement("dialog"); d.className = "sizeg sizeg--v2";
       d.innerHTML = `<form method="dialog" class="sizeg__box">
         <button class="sizeg__x" aria-label="Close">✕</button>
         <p class="sizeg__kicker mono">${"Size guide"}</p>
-        <h2>${esc(p.title)} is about <span class="squiggle">${h} cm</span> tall</h2>
-        <div class="sizeg__stage" style="height:${Math.max(px(h), px(9.5)) + 60}px">
-          <svg class="sizeg__ruler" viewBox="0 ${340 - Math.max(px(h), px(9.5)) - 60} 60 ${Math.max(px(h), px(9.5)) + 60}" style="height:${Math.max(px(h), px(9.5)) + 60}px" aria-hidden="true">${ticks}</svg>
-          <div class="sizeg__items">
-            <figure class="sizeg__prod" style="height:${px(h)}px;width:${px(h)}px;max-width:none"><img src="${esc((p.images || [])[img] || (p.images || [])[0] || "")}" alt="${esc(p.title)}"><figcaption>${h} cm</figcaption></figure>
-            <figure class="sizeg__mug" style="height:${mug}px;width:${mw}px"><svg viewBox="0 0 82 95" preserveAspectRatio="none" aria-hidden="true"><path d="M6 6h58v66a17 17 0 0 1-17 17H23A17 17 0 0 1 6 72V6Z"/><path d="M64 22h6a10 10 0 0 1 0 20h-6" fill="none"/></svg><figcaption>${"Coffee mug"} · 9.5 cm</figcaption></figure>
-          </div>
+        <div class="sizeg__big"><b>${h}</b><span>cm<small>${"tall"}</small></span></div>
+        <div class="sizeg__stage2">
+          <div class="sizeg__ruler2">${ticks}</div>
+          <figure class="sizeg__prod2" style="height:${px(h)}px"><img src="${esc((p.images || [])[img] || (p.images || [])[0] || "")}" alt="${esc(p.title)}">
+            <span class="sizeg__arrow" aria-hidden="true"><span>${h} cm</span></span></figure>
         </div>
-        <p class="sizeg__note">${"Drawn to scale. Sizes can vary by a few millimetres between prints."}</p>
+        <p class="sizeg__fun hand">${hand >= 1 ? `about ${hand} ${hand === 1 ? "hand" : "hands"} tall ✋` : "smaller than your palm ✋"}</p>
+        ${p.size ? `<p class="sizeg__note">${"Full size"}: <b>${esc(p.size)}</b>. ${"Drawn to scale; each print can vary by a few millimetres."}</p>` : `<p class="sizeg__note">${"Drawn to scale; each print can vary by a few millimetres."}</p>`}
       </form>`;
       document.body.appendChild(d); d.addEventListener("close", () => d.remove()); d.addEventListener("click", (e) => { if (e.target === d) d.close(); });
       d.showModal();
@@ -447,13 +485,13 @@
             </div>
             <div class="pdp__buy">
               <div class="pdp__total"><span class="mono">${"Total"}</span><b id="pdpTotal">${inr(total())}</b></div>
-              <div class="pdp__cta">
-                <button type="button" class="btn btn--accent pdp__add" id="pdpAdd">
+              <div class="pdp__cta pdp__cta--two">
+                <button type="button" class="btn btn--ghost pdp__add" id="pdpAdd">
                   <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 8h14l-1.2 11.1a2 2 0 0 1-2 1.9H8.2a2 2 0 0 1-2-1.9L5 8Z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/></svg>
                   ${"Add to cart"}
                 </button>
+                <button type="button" class="btn btn--accent pdp__now" id="pdpNow"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/></svg>${"Buy now"}</button>
               </div>
-              <button type="button" class="btn btn--ink btn--block pdp__now" id="pdpNow">${"Buy now"} →</button>
               <p class="pdp__hint" id="pdpHint" aria-live="polite"></p>
               <details class="pdp__wa">
                 <summary><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Z"/></svg>${"Prefer to order on WhatsApp?"}</summary>
@@ -486,8 +524,9 @@
       // phones: a bar with the total and the order button, while the real button is off screen
       let bar = $("#pdpBar");
       if (!bar) { bar = document.createElement("div"); bar.id = "pdpBar"; bar.className = "pdpbar"; document.body.appendChild(bar); }
-      bar.innerHTML = `<div class="pdpbar__price"><span class="mono">${"Total"}</span><b id="pdpBarTotal">${inr(total())}</b></div><button type="button" class="btn btn--accent pdpbar__go">${"Add to cart"}</button>`;
-      $(".pdpbar__go", bar).addEventListener("click", () => addToCart(false));
+      bar.innerHTML = `<div class="pdpbar__price"><span class="mono">${"Total"}</span><b id="pdpBarTotal">${inr(total())}</b></div><button type="button" class="btn btn--ghost pdpbar__add" aria-label="${"Add to cart"}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 8h14l-1.2 11.1a2 2 0 0 1-2 1.9H8.2a2 2 0 0 1-2-1.9L5 8Z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/></svg></button><button type="button" class="btn btn--accent pdpbar__go">${"Buy now"}</button>`;
+      $(".pdpbar__add", bar).addEventListener("click", () => addToCart(false));
+      $(".pdpbar__go", bar).addEventListener("click", () => addToCart(true));
       if ("IntersectionObserver" in window) {
         barIo?.disconnect();
         barIo = new IntersectionObserver(([e]) => { const show = !e.isIntersecting && e.boundingClientRect.top > 0; bar.classList.toggle("is-on", show); document.body.classList.toggle("pdpbar-on", show); });
