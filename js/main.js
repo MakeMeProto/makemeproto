@@ -1275,7 +1275,7 @@ function initBulk() {
     const name = $("#bName").value.trim(), phone = $("#bPhone").value.trim(), qty = $("#bQty").value.trim();
     if (name.length < 2) { setHint(hint, T("Apna naam likho 🙂", "Please add your name 🙂"), true); $("#bName").focus(); return; }
     if (!phoneOk(phone)) { setHint(hint, T("10 digit ka mobile number daalo.", "Please add a valid 10-digit mobile number."), true); $("#bPhone").focus(); return; }
-    if (!(+qty >= 10)) { setHint(hint, T("Kitne pieces chahiye? (10 ya zyada)", "How many pieces? (10 or more)"), true); $("#bQty").focus(); return; }
+    if (!(+qty >= bulkMin())) { hint.dataset.said = "1"; setHint(hint, T(`Kitne pieces chahiye? (${bulkMin()} ya zyada)`, `How many pieces? (${bulkMin()} or more)`), true); $("#bQty").focus(); return; }
     const org = $("#bOrg").value.trim(), kind = $("#bKind").value, by = $("#bDate").value, more = $("#bMsg").value.trim();
     const message = [`Pieces: ${qty}`, org && `For: ${org}`, by && `Needed by: ${by}`, more].filter(Boolean).join("\n");
     const fields = { name, phone, service: `Bulk order · ${kind}`, message };
@@ -3059,11 +3059,18 @@ function initReveal() {
   items.forEach((el) => io.observe(el));
 }
 
-// "about 10 days" everywhere follows the delivery time set in the app (Offers & charges)
+// what the app sets for the whole site (Offers & charges): "about 10 days" everywhere, and the bulk orders section
 function applyDays() {
   const n = window.mmpDays ? window.mmpDays() : 10;
   if (n !== 10) document.querySelectorAll("[data-days]").forEach((el) => { el.textContent = n; });
+  const bulk = window.mmpPromo ? window.mmpPromo().bulk : null;
+  if (bulk) {
+    $$('a[href="pricing.html#bulk"], #bulk').forEach((el) => { el.hidden = bulk.on === false; });
+    const q = $("#bQty"); if (q && bulk.minQty) { q.min = bulk.minQty; q.placeholder = String(Math.max(bulk.minQty, 50)); }
+    const h = $("#bulkHint"); if (h && bulk.reply && !h.classList.contains("is-error") && !h.dataset.said) h.textContent = bulk.reply;
+  }
 }
+const bulkMin = () => { const b = window.mmpPromo ? window.mmpPromo().bulk : null; return (b && b.minQty) || 10; };
 addEventListener("mmp:lang", () => setTimeout(applyDays, 0));
 document.addEventListener("DOMContentLoaded", () => {
   applyConfig();

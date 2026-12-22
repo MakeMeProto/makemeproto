@@ -4571,3 +4571,7 @@ dialog button:focus:not(:focus-visible), [role="dialog"] button:focus:not(:focus
 .makeit__chip:nth-of-type(3n) { background: #FFD9CF; transform: rotate(-.5deg); }
 .makeit__chip:hover { transform: rotate(0) translateY(-2px); box-shadow: 3px 5px 0 rgba(20,20,20,.14); background-color: inherit; }
 .makeit__chip:nth-of-type(3n+1):hover { background: #ffe873; } .makeit__chip:nth-of-type(3n+2):hover { background: #bfeedb; } .makeit__chip:nth-of-type(3n):hover { background: #ffc6b8; }
+
+/* cart nudges: free gift and bulk discount (set in the app) */
+.cnudge { margin: 6px 0 0; padding: 9px 12px; border-radius: 12px; background: #fff1a8; color: #141414; font-size: .86rem; line-height: 1.35; text-align: center; }
+.pdp__tiers { margin: 6px 0 0; font-size: .86rem; color: #0b6a45; font-weight: 600; }

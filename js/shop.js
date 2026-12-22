@@ -830,6 +830,8 @@
           <h1 class="pdp__title">${esc(p.title)}</h1>
           ${rating ? `<a class="pdp__rating" href="#reviews"><span class="pdp__rate">${rating.average.toFixed(1)} ${window.mmpFace ? mmpFace(rating.average) : "★"}</span><span>${rating.count} ${rating.count === 1 ? "review" : "reviews"}</span></a>` : ""}
           <p class="pdp__price"><span id="pdpUnit">${inr(unit())}</span>${p.was > p.price ? `<s>${inr(p.was + (sel.option ? sel.option.add || 0 : 0))}</s><span class="pbadge pbadge--sale">−${pct}%</span>` : ""}</p>
+          ${(() => { const pr = window.mmpPromo ? window.mmpPromo() : {}, t = (pr.qtyTiers || []).slice().sort((a, b) => a.min - b.min);
+            return t.length ? `<p class="pdp__tiers">📦 ${t.map((x) => `${x.min}+ ${pr.tierBy === "cart" ? "pieces in cart" : "pieces"}: ${x.pct}% off`).join(" · ")}</p>` : ""; })()}
           ${pct ? `<p class="pdp__deal hand">${"On sale right now! 🎉"}</p>` : ""}
           ${nudges()}
 

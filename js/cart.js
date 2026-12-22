@@ -18,7 +18,8 @@
   const read = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? d : v; } catch (e) { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private mode: lives for this page only */ } dispatchEvent(new Event("mmp:cart")); };
   const keyOf = (x) => [x.id, x.option || "", x.material || "", x.colour || "", x.text || "", x.size || "", x.note || "", x.photo || ""].join("|").toLowerCase();
-  const MAX_QTY = 99;
+  // pieces per item: the app sets it (Offers & charges → Checkout limits)
+  const maxQty = () => { try { const c = JSON.parse(localStorage.getItem("mmp-shop") || "null"), n = c && c.d && c.d.promo && c.d.promo.maxQty; return n >= 1 && n <= 999 ? n : 99; } catch (e) { return 99; } };
 
   const api = {
     items: () => read(CART, []).filter((x) => x && x.id && x.qty > 0),
@@ -27,15 +28,15 @@
     /** item: { id, slug, title, thumb, category, price (one piece), option, material, colour, hex, text, textLabel, photo (Drive id of the customer's photo), photoName, qty } */
     add(item) {
       const list = api.items(), key = keyOf(item), found = list.find((x) => x.key === key);
-      if (found) found.qty = Math.min(MAX_QTY, found.qty + (item.qty || 1));
-      else list.push({ ...item, key, qty: Math.min(MAX_QTY, item.qty || 1), added: Date.now() });
+      if (found) found.qty = Math.min(maxQty(), found.qty + (item.qty || 1));
+      else list.push({ ...item, key, qty: Math.min(maxQty(), item.qty || 1), added: Date.now() });
       save(CART, list);
       return key;
     },
     setQty(key, qty) {
       const list = api.items(), x = list.find((y) => y.key === key);
       if (!x) return;
-      x.qty = Math.max(1, Math.min(MAX_QTY, qty));
+      x.qty = Math.max(1, Math.min(maxQty(), qty));
       save(CART, list);
     },
     remove(key) {
@@ -170,7 +171,7 @@
   const productUrl = (x) => (x.page || x.slug) ? `shop/${encodeURIComponent(x.page || x.slug)}.html` : `product.html?id=${encodeURIComponent(x.id)}`;
   const details = (x) => [x.option, x.size ? `${"Head"} ${x.size}` : "", x.material, x.colour, x.text ? `${x.textLabel || "Name"}: “${x.text}”` : "", x.photo ? "📷 Your photo added" : ""].filter(Boolean).map(esc).join(" · ");
   const thumb = (x, cls) => x.thumb ? `<img class="${cls}" src="${esc(x.thumb)}" alt="" loading="lazy" decoding="async">` : `<span class="${cls} ${cls}--none" aria-hidden="true">🛍️</span>`;
-  const qtyBox = (x) => `<div class="qty qty--sm"><button type="button" data-q="-1" data-key="${esc(x.key)}" aria-label="${"Less"}"${x.qty <= 1 ? " disabled" : ""}>−</button><output>${x.qty}</output><button type="button" data-q="1" data-key="${esc(x.key)}" aria-label="${"More"}"${x.qty >= MAX_QTY ? " disabled" : ""}>+</button></div>`;
+  const qtyBox = (x) => `<div class="qty qty--sm"><button type="button" data-q="-1" data-key="${esc(x.key)}" aria-label="${"Less"}"${x.qty <= 1 ? " disabled" : ""}>−</button><output>${x.qty}</output><button type="button" data-q="1" data-key="${esc(x.key)}" aria-label="${"More"}"${x.qty >= maxQty() ? " disabled" : ""}>+</button></div>`;
   const removeBtn = (x, label) => `<button type="button" class="cline__remove" data-remove="${esc(x.key)}">${label ? "Remove" : `<span aria-hidden="true">✕</span><span class="sr-only">${"Remove"} ${esc(x.title)}</span>`}</button>`;
   const shipNote = () => CONFIG.shipping != null ? (CONFIG.shipping ? inr(CONFIG.shipping) : "Free") : "At checkout";
 
@@ -302,12 +303,15 @@
   const savedState = () => { try { return (JSON.parse(localStorage.getItem("mmp-address") || "{}").state || ""); } catch (e) { return ""; } };
   // gift wrap and a printed message card, chosen at checkout (kept in this browser until the order is placed)
   const GIFT = "mmp-gift";
-  api.gift = () => { const g = read(GIFT, null) || {}; return { wrap: !!g.wrap, message: String(g.message || "").slice(0, 160) }; };
-  api.setGift = (g) => save(GIFT, g && (g.wrap || g.message) ? { wrap: !!g.wrap, message: String(g.message || "").slice(0, 160) } : null);
+  api.gift = () => { const g = read(GIFT, null) || {}; return { wrap: !!g.wrap, box: !!g.box, message: String(g.message || "").slice(0, 160) }; };
+  api.setGift = (g) => save(GIFT, g && (g.wrap || g.box || g.message) ? { wrap: !!g.wrap, box: !!g.box, message: String(g.message || "").slice(0, 160) } : null);
+  // express delivery, picked at checkout
+  api.express = () => !!read("mmp-express", false);
+  api.setExpress = (on) => save("mmp-express", on ? true : null);
   api.quote = (coupon, state) => {
     const st = state || savedState();
     return (CONFIG.forms && CONFIG.forms.endpoint)
-      ? postEntry({ form: "cart", items: api.lines(), coupon: coupon == null ? api.coupon() : coupon, state: st, gift: api.gift(), base: api.base() })
+      ? postEntry({ form: "cart", items: api.lines(), coupon: coupon == null ? api.coupon() : coupon, state: st, gift: api.gift(), express: api.express(), base: api.base() })
           .then((q) => (q && q.ok ? Object.assign(q, { stateKnown: !!st }) : null)).catch(() => null)
       : Promise.resolve(null);
   };
@@ -320,14 +324,20 @@
   api.breakdownHtml = (q) => `<div class="cbreak">
       <p class="csum__row"><span>${"Price"} (${q.count} ${q.count === 1 ? "item" : "items"})</span><span>${inr(q.mrp)}</span></p>
       ${q.saved > 0 ? `<p class="csum__row csum__row--save"><span>${"Discount on MRP"}</span><span>−${inr(q.saved)}</span></p>` : ""}
+      ${q.bulk ? `<p class="csum__row csum__row--save"><span>${`Bulk discount (${q.bulk.pct}%)`}</span><span>−${inr(q.bulk.off)}</span></p>` : ""}
       ${q.coupon && q.coupon.ok ? `<p class="csum__row csum__row--save"><span>${"Coupon"} <b class="mono">${esc(q.coupon.code)}</b></span><span>−${inr(q.coupon.off)}</span></p>` : ""}
       <p class="csum__row"><span>${"Shipping"}</span><span>${q.shipping == null ? "At checkout" : q.stateKnown === false && q.shipping ? `up to ${inr(q.shipping)} · exact at checkout` : money(q.shipping)}</span></p>
       ${q.freeShipAbove > 0 && q.shipping ? `<p class="csum__row csum__row--muted"><span>Orders above ${inr(q.freeShipAbove)} ship free</span></p>` : ""}
       ${q.packaging ? `<p class="csum__row"><span>${"Packaging"}</span><span>${inr(q.packaging)}</span></p>` : ""}
       ${q.giftWrap ? `<p class="csum__row"><span>${"Gift wrap"}</span><span>${inr(q.giftWrap)}</span></p>` : ""}
+      ${q.giftBox ? `<p class="csum__row"><span>${"Gift box"}</span><span>${inr(q.giftBox)}</span></p>` : ""}
+      ${q.express ? `<p class="csum__row"><span>${`Express delivery (~${q.deliveryDays} days)`}</span><span>${inr(q.express)}</span></p>` : ""}
+      ${q.freeGift && q.freeGift.earned ? `<p class="csum__row csum__row--save"><span>🎁 ${esc(q.freeGift.text)}</span><span>Free</span></p>` : ""}
       ${q.gift && q.gift.message ? `<p class="csum__row csum__row--muted"><span>${"Message card"}</span><span>Free</span></p>` : ""}
       <p class="csum__row csum__row--total"><span>${"Total amount"}</span><b>${inr(q.total)}</b></p>
-      ${q.saved + (q.coupon && q.coupon.ok ? q.coupon.off : 0) > 0 ? `<p class="csave">🎉 ${"You save"} <b>${inr(q.saved + (q.coupon && q.coupon.ok ? q.coupon.off : 0))}</b>${" on this order"}</p>` : ""}
+      ${q.saved + (q.bulk ? q.bulk.off : 0) + (q.coupon && q.coupon.ok ? q.coupon.off : 0) > 0 ? `<p class="csave">🎉 ${"You save"} <b>${inr(q.saved + (q.bulk ? q.bulk.off : 0) + (q.coupon && q.coupon.ok ? q.coupon.off : 0))}</b>${" on this order"}</p>` : ""}
+      ${q.freeGift && !q.freeGift.earned && q.freeGift.more > 0 ? `<p class="cnudge">🎁 ${`Add ${inr(q.freeGift.more)} more for a free gift: ${esc(q.freeGift.text)}`}</p>` : ""}
+      ${q.nextTier ? `<p class="cnudge">📦 ${`Add ${q.nextTier.more} more ${q.nextTier.more === 1 ? "piece" : "pieces"} to save ${q.nextTier.pct}%`}</p>` : ""}
     </div>`;
   api.couponHtml = (q, msg) => {
     const code = api.coupon(), on = q && q.coupon && q.coupon.ok;
@@ -407,6 +417,7 @@
           ${quote && quote.problems && quote.problems.length || items.some((x) => x.gone) ? `<p class="csum__warn">${"Some items are no longer in the shop and won't be ordered."}</p>` : ""}
           ${online ? `<a href="checkout.html" class="btn btn--accent btn--block csum__go">${"Place order"} →</a>
             <p class="csum__secure">🔒 ${"Secure payment by Razorpay: UPI, cards, netbanking"}${quote.testMode ? ` · <b>${"TEST mode"}</b>` : ""}</p>`
+            : quote && quote.minOnline ? `<p class="csum__soon">💳 ${`Online payment is for orders of ${inr(quote.minOnline)} or more. Add a little more, or order on WhatsApp below.`}</p>`
             : quote && quote.paused ? `<p class="csum__soon">☕ ${esc(quote.paused.text || "We're on a short break and not taking new orders right now.")}${quote.paused.until ? ` ${`Orders open again on ${new Date(quote.paused.until + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "long" })}.`}` : ""} ${"Your cart stays saved."}</p>`
             : quote ? `<p class="csum__soon">💳 ${"Online payment is off right now. Order on WhatsApp and we'll send a payment link."}</p>` : ""}
           </div>

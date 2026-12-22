@@ -738,7 +738,7 @@ function adminAction_(ss, action, d, who) {
     case "printerLog": return { ok: true, log: rows_(ss, ADMIN_TAB_TITLES.printlog, ADMIN_TABS.printlog.length, 1000).map(logOut_) };
     case "addLog": return adminAddLog_(ss, d, who);
     case "deleteLog": return adminDeleteById_(ss, ADMIN_TAB_TITLES.printlog, d.id);
-    case "products": return { ok: true, products: rows_(ss, ADMIN_TAB_TITLES.products, ADMIN_TABS.products.length, 1000).map(productOut_).sort(productOrder), categories: SHOP_CATEGORIES };
+    case "products": return { ok: true, products: rows_(ss, ADMIN_TAB_TITLES.products, ADMIN_TABS.products.length, 1000).map(productOut_).sort(productOrder), categories: shopSettings_().categories.map((x) => x.name) };
     case "saveProduct": return adminSaveProduct_(ss, d, who);
     case "deleteProduct": return adminDeleteProduct_(ss, d);
     case "moveProduct": return adminMoveProduct_(ss, d);
@@ -2264,7 +2264,9 @@ function products_() {
   if (hit) { const h = JSON.parse(hit); h.promo = Object.assign({}, h.promo, { paused: pausedNow(shopSettings_().paused, new Date()) }); return applyDeal(h, shopSettings_().deal, new Date()); }
   const ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty("SHEET_ID"));
   const set = shopSettings_();
-  const out = { ok: true, categories: SHOP_CATEGORIES, products: applySale(publicProducts(pageNames(rows_(ss, ADMIN_TAB_TITLES.products, ADMIN_TABS.products.length, 1000).map(productOut_))), set.salePct),
+  const hiddenCats = (set.categories || []).filter((x) => x.hidden).map((x) => x.name);
+  const out = { ok: true, categories: (set.categories || []).filter((x) => !x.hidden).map((x) => x.name),
+    products: applySale(publicProducts(pageNames(rows_(ss, ADMIN_TAB_TITLES.products, ADMIN_TABS.products.length, 1000).map(productOut_))).filter((p) => hiddenCats.indexOf(p.category) < 0), set.salePct),
     promo: publicPromo(set) };
   try { cache.put("products", JSON.stringify(out), 300); } catch (e) { /* too big to cache */ }
   return applyDeal(out, set.deal, new Date());
@@ -2436,6 +2438,15 @@ const SHOP = {
   deliveryDays: 10,   // "about N days" on the website and "Expected by" for a paid order (the app sets it)
   online: true,       // online payment at checkout; off = customers order on WhatsApp only
   paused: { on: false, text: "", until: "" },   // a break: no new orders, a strip on every page says when we're back
+  qtyTiers: [],       // bulk discounts in the cart: [{ min: 5, pct: 5 }, { min: 10, pct: 10 }]
+  tierBy: "item",     // "item": pieces of one product; "cart": all pieces in the cart
+  bulk: { on: true, minQty: 10, reply: "We reply on WhatsApp with a price, usually the same day." },   // the Bulk & corporate section on Pricing
+  giftWrapOn: true,   // offer gift wrap at checkout (its price is giftWrap)
+  giftBox: { on: false, price: 149 },   // a premium gift box, instead of the wrap
+  freeGift: { on: false, above: 1499, text: "a free name keychain" },   // a free gift on orders at or above this (after discounts)
+  express: { on: false, price: 199, days: 5 },   // faster delivery for an extra charge
+  minOnline: 0,       // online payment only from this order total (₹); 0 = any amount
+  categories: [],     // the shop's categories in order: [{ name, hidden }]; empty = SHOP_CATEGORIES
   headSizes: [        // the size chart for masks and helmets (head circumference)
     { k: "S", cm: "54–55 cm" }, { k: "M", cm: "56–57 cm" }, { k: "L", cm: "58–59 cm" }, { k: "XL", cm: "60–62 cm" },
   ],
@@ -2443,7 +2454,10 @@ const SHOP = {
 function shopSettings_() {
   let saved = {};
   try { saved = JSON.parse(PropertiesService.getScriptProperties().getProperty("SHOP_SETTINGS") || "{}"); } catch (e) { saved = {}; }
-  const s = Object.assign({}, SHOP, saved, { banner: Object.assign({}, SHOP.banner, saved.banner || {}), paused: Object.assign({}, SHOP.paused, saved.paused || {}) });
+  const s = Object.assign({}, SHOP, saved, { banner: Object.assign({}, SHOP.banner, saved.banner || {}), paused: Object.assign({}, SHOP.paused, saved.paused || {}),
+    bulk: Object.assign({}, SHOP.bulk, saved.bulk || {}), giftBox: Object.assign({}, SHOP.giftBox, saved.giftBox || {}),
+    freeGift: Object.assign({}, SHOP.freeGift, saved.freeGift || {}), express: Object.assign({}, SHOP.express, saved.express || {}) });
+  if (!Array.isArray(s.categories) || !s.categories.length) s.categories = SHOP_CATEGORIES.map((n) => ({ name: n, hidden: false }));
   // older saves kept one deal; now it's a list of deals (live or lined up)
   if (!Array.isArray(s.deals)) s.deals = saved.deal ? [saved.deal] : [];
   s.deal = liveDeal(s.deals, new Date());
@@ -2505,7 +2519,26 @@ function checkShopSettings(d) {
   const p = d.paused || {}, until = String(p.until || "").trim();
   if (until && !/^\d{4}-\d{2}-\d{2}$/.test(until)) return { ok: false, error: "until", message: "Pick the day you're back." };
   const sizes = Array.isArray(d.headSizes) ? d.headSizes.slice(0, 8).map((x) => ({ k: clean(x && x.k, 6), cm: clean(x && x.cm, 24) })).filter((x) => x.k && x.cm) : SHOP.headSizes;
-  return { ok: true, settings: { deals: deals, deliveryDays: days, online: d.online !== false, headSizes: sizes.length ? sizes : SHOP.headSizes,
+  const tiers = (Array.isArray(d.qtyTiers) ? d.qtyTiers : []).slice(0, 5).map((x) => ({ min: Math.round(Number(x && x.min) || 0), pct: Math.round(Number(x && x.pct) || 0) }))
+    .filter((x) => x.min >= 2 && x.min <= 999 && x.pct >= 1 && x.pct <= 50).sort((a, b) => a.min - b.min);
+  const maxQty = Math.round(Number(d.maxQty) || SHOP.maxQty), maxLines = Math.round(Number(d.maxLines) || SHOP.maxLines);
+  if (!(maxQty >= 1 && maxQty <= 999)) return { ok: false, error: "maxQty", message: "Pieces per item must be between 1 and 999." };
+  if (!(maxLines >= 1 && maxLines <= 50)) return { ok: false, error: "maxLines", message: "Different items per order must be between 1 and 50." };
+  const bk = d.bulk || {}, gb = d.giftBox || {}, fg = d.freeGift || {}, ex = d.express || {};
+  const exDays = Math.round(Number(ex.days) || 5);
+  if (ex.on && !(exDays >= 1 && exDays < days)) return { ok: false, error: "express", message: "Express delivery must be faster than the normal " + days + " days." };
+  if (fg.on && !clean(fg.text, 60)) return { ok: false, error: "gift", message: "Say what the free gift is." };
+  // categories: names in order, some hidden; renamed ones move their products too (done in adminSaveShop_)
+  const seenCat = {};
+  const cats = (Array.isArray(d.categories) ? d.categories : []).slice(0, 30).map((x) => ({ name: clean(x && x.name, 40), hidden: !!(x && x.hidden) }))
+    .filter((x) => x.name && !seenCat[x.name.toLowerCase()] && (seenCat[x.name.toLowerCase()] = 1));
+  return { ok: true, settings: { qtyTiers: tiers, tierBy: d.tierBy === "cart" ? "cart" : "item", maxQty: maxQty, maxLines: maxLines,
+    bulk: { on: bk.on !== false, minQty: Math.max(2, Math.min(10000, Math.round(Number(bk.minQty) || 10))), reply: clean(bk.reply, 120) || SHOP.bulk.reply },
+    giftWrapOn: d.giftWrapOn !== false, giftBox: { on: !!gb.on, price: money(gb.price, 5000) },
+    freeGift: { on: !!fg.on, above: money(fg.above, 1000000), text: clean(fg.text, 60) || SHOP.freeGift.text },
+    express: { on: !!ex.on, price: money(ex.price, 5000), days: exDays }, minOnline: money(d.minOnline, 100000),
+    categories: cats.length ? cats : undefined,
+    deals: deals, deliveryDays: days, online: d.online !== false, headSizes: sizes.length ? sizes : SHOP.headSizes,
     paused: { on: !!p.on, text: clean(p.text, 120), until: until },
     shipping: shipCap, packaging: money(d.packaging, 5000), freeShipAbove: money(d.freeShipAbove, 1000000), giftWrap: d.giftWrap == null ? 49 : money(d.giftWrap, 1000),
     cod: d.cod === true, codAdvance: d.codAdvance == null ? 99 : Math.max(1, money(d.codAdvance, 5000)), codMax: d.codMax == null ? 5000 : money(d.codMax, 100000),
@@ -2514,6 +2547,19 @@ function checkShopSettings(d) {
 function adminSaveShop_(d) {
   const c = checkShopSettings(d);
   if (!c.ok) return c;
+  // a renamed category: its products move with it
+  const ren = d && d.renames && typeof d.renames === "object" ? d.renames : {};
+  const pairs = Object.keys(ren).map((k) => [clean(k, 40), clean(ren[k], 40)]).filter((x) => x[0] && x[1] && x[0] !== x[1]).slice(0, 30);
+  if (pairs.length) {
+    const ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty("SHEET_ID"));
+    const sh = ss.getSheetByName(ADMIN_TAB_TITLES.products), last = sh ? sh.getLastRow() : 0;
+    if (last >= 2) {
+      const col = sh.getRange(2, 3, last - 1, 1), v = col.getValues();
+      let changed = false;
+      v.forEach((r) => { const hit = pairs.find((x) => x[0] === String(r[0]).trim()); if (hit) { r[0] = hit[1]; changed = true; } });
+      if (changed) col.setValues(v);
+    }
+  }
   PropertiesService.getScriptProperties().setProperty("SHOP_SETTINGS", JSON.stringify(c.settings));
   CacheService.getScriptCache().remove("products");   // the website shows new sale prices and the banner straight away
   return { ok: true, settings: shopSettings_() };
@@ -2528,7 +2574,10 @@ function applySale(list, pct) {
 function publicPromo(set) {
   return { salePct: set.salePct || 0, shipping: set.shipping, packaging: set.packaging, freeShipAbove: set.freeShipAbove || 0, giftWrap: set.giftWrap == null ? 49 : set.giftWrap,
     banner: set.banner && set.banner.on ? { title: set.banner.title, text: set.banner.text, code: set.banner.code } : null,
-    paused: pausedNow(set.paused, new Date()), deliveryDays: set.deliveryDays || SHOP.deliveryDays, headSizes: set.headSizes || SHOP.headSizes };
+    paused: pausedNow(set.paused, new Date()), deliveryDays: set.deliveryDays || SHOP.deliveryDays, headSizes: set.headSizes || SHOP.headSizes,
+    qtyTiers: set.qtyTiers || [], tierBy: set.tierBy || "item", maxQty: set.maxQty || SHOP.maxQty, maxLines: set.maxLines || SHOP.maxLines,
+    bulk: set.bulk || SHOP.bulk, freeGift: set.freeGift && set.freeGift.on ? { above: set.freeGift.above, text: set.freeGift.text } : null,
+    express: set.express && set.express.on ? { price: set.express.price, days: set.express.days } : null, minOnline: set.minOnline || 0 };
 }
 
 // pure: one coupon row → object
@@ -2554,7 +2603,8 @@ function applyCoupon(c, subtotal, today, cartTotal) {
   return { ok: true, off: off, message: c.type === "%" ? c.value + "% off" + (c.max > 0 ? " (up to ₹" + Math.round(c.max) + ")" : "") : "₹" + Math.round(c.value) + " off" };
 }
 // pure: the cart, priced from our product list. items: [{ id, option, size, material, colour, text, note, qty }]
-function priceCart(items, products, coupon, shop, today, gift) {
+function priceCart(items, products, coupon, shop, today, gift, opts) {
+  opts = opts || {};
   const lines = [], problems = [];
   (Array.isArray(items) ? items : []).slice(0, shop.maxLines).forEach((x) => {
     const p = products.find((y) => y.id === String(x && x.id || ""));
@@ -2572,6 +2622,13 @@ function priceCart(items, products, coupon, shop, today, gift) {
     if (p.photoUpload && !lines[lines.length - 1].photo) problems.push({ id: p.id, message: "Add your photo for " + p.title });
   });
   const subtotal = lines.reduce((a, l) => a + l.total, 0), mrpTotal = lines.reduce((a, l) => a + l.mrp * l.qty, 0);
+  // bulk discount: the best tier for each line's pieces (or for all pieces in the cart)
+  const tiers = (shop.qtyTiers || []).slice().sort((a, b) => b.min - a.min), cartPcs = lines.reduce((a, l) => a + l.qty, 0);
+  let bulkOff = 0, bulkPct = 0;
+  lines.forEach((l) => { const n = shop.tierBy === "cart" ? cartPcs : l.qty, t = tiers.find((x) => n >= x.min);
+    if (t) { l.bulkPct = t.pct; l.bulkOff = Math.round(l.total * t.pct / 100); bulkOff += l.bulkOff; bulkPct = Math.max(bulkPct, t.pct); } });
+  const lowest = (shop.qtyTiers || []).slice().sort((a, b) => a.min - b.min);
+  const nextTier = shop.tierBy === "cart" ? lowest.find((x) => cartPcs < x.min) : null;
   // a coupon for some products only takes off their share of the cart
   const only = coupon && coupon.c && coupon.c.products && coupon.c.products.length ? coupon.c.products : null;
   const eligible = only ? lines.filter((l) => only.indexOf(l.id) >= 0).reduce((a, l) => a + l.total, 0) : subtotal;
@@ -2581,16 +2638,24 @@ function priceCart(items, products, coupon, shop, today, gift) {
     cp = { ok: false, off: 0, message: "This coupon works only on " + (names.length ? names.join(", ") : "selected products") + "." };
   } else if (coupon) cp = applyCoupon(coupon.c, eligible, today, subtotal);
   if (cp && cp.ok && only) cp.message += " on selected products";
-  const couponOff = cp && cp.ok ? cp.off : 0;
-  const freeShip = shop.freeShipAbove > 0 && subtotal - couponOff >= shop.freeShipAbove;
+  const couponOff = cp && cp.ok ? Math.min(cp.off, subtotal - bulkOff) : 0;
+  if (cp && cp.ok) cp.off = couponOff;
+  const afterOff = subtotal - bulkOff - couponOff;
+  const freeShip = shop.freeShipAbove > 0 && afterOff >= shop.freeShipAbove;
   const shipping = lines.length && !freeShip ? shop.shipping : 0, packaging = lines.length ? shop.packaging : 0;
   // gift wrap (+₹ from the shop settings) and a free printed message card
-  const g = gift && lines.length ? { wrap: !!gift.wrap, message: clean(gift.message, 160).replace(/https?:\/\/\S+/gi, "") } : { wrap: false, message: "" };
-  const giftWrap = g.wrap ? (shop.giftWrap == null ? 49 : shop.giftWrap) : 0;
-  const total = Math.max(0, subtotal - couponOff + shipping + packaging + giftWrap);
+  const boxOn = !!(shop.giftBox && shop.giftBox.on), wrapOn = shop.giftWrapOn !== false;
+  const g = gift && lines.length ? { box: boxOn && !!gift.box, wrap: wrapOn && !!gift.wrap && !(boxOn && gift.box), message: clean(gift.message, 160).replace(/https?:\/\/\S+/gi, "") } : { box: false, wrap: false, message: "" };
+  const giftWrap = g.wrap ? (shop.giftWrap == null ? 49 : shop.giftWrap) : 0, giftBox = g.box ? shop.giftBox.price || 0 : 0;
+  const ex = shop.express && shop.express.on && opts.express && lines.length ? shop.express : null, express = ex ? ex.price || 0 : 0;
+  const fg = shop.freeGift && shop.freeGift.on && lines.length ? { text: shop.freeGift.text, above: shop.freeGift.above, earned: afterOff >= shop.freeGift.above, more: Math.max(0, shop.freeGift.above - afterOff) } : null;
+  const total = Math.max(0, afterOff + shipping + packaging + giftWrap + giftBox + express);
   return { lines: lines, problems: problems, count: lines.reduce((a, l) => a + l.qty, 0), mrp: mrpTotal, subtotal: subtotal, saved: mrpTotal - subtotal,
     coupon: coupon ? { code: coupon.code, ok: !!(cp && cp.ok), off: couponOff, message: cp ? cp.message : "" } : null,
-    shipping: shipping, packaging: packaging, giftWrap: giftWrap, giftWrapPrice: shop.giftWrap == null ? 49 : shop.giftWrap, gift: g, freeShipAbove: shop.freeShipAbove || 0, total: total, advance: Math.ceil(total * shop.advancePct / 100), advancePct: shop.advancePct,
+    shipping: shipping, packaging: packaging, giftWrap: giftWrap, giftWrapPrice: shop.giftWrap == null ? 49 : shop.giftWrap, gift: g, freeShipAbove: shop.freeShipAbove || 0, total: total,
+    bulk: bulkOff ? { off: bulkOff, pct: bulkPct } : null, nextTier: nextTier ? { min: nextTier.min, pct: nextTier.pct, more: nextTier.min - cartPcs } : null,
+    giftWrapOn: wrapOn, giftBox: giftBox, giftBoxPrice: boxOn ? shop.giftBox.price || 0 : null, freeGift: fg,
+    express: express, expressOffer: shop.express && shop.express.on ? { price: shop.express.price, days: shop.express.days, picked: !!ex } : null, deliveryDays: ex ? ex.days : shop.deliveryDays || 10, advance: Math.ceil(total * shop.advancePct / 100), advancePct: shop.advancePct,
     // cash on delivery: a small token now, the rest to the courier (only up to codMax, and when the advance is less than the total)
     cod: shop.cod && total > (shop.codAdvance || 99) && total <= (shop.codMax || 5000) ? { now: shop.codAdvance || 99, later: total - (shop.codAdvance || 99) } : null };
 }
@@ -2783,9 +2848,9 @@ function cartQuote_(b) {
     const ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty("SHEET_ID"));
     ensureHeaders_(ss);
     const pay = onlinePay_(b);
-    const priced = priceCart(b.items, shopProducts_(), couponFor_(ss, b.coupon), shipFor_(shopCfg_(pay.test), b.state), new Date(), b.gift);
-    const set = shopSettings_();
-    return Object.assign({ ok: true, online: pay.on, testMode: !!pay.test, paused: pausedNow(set.paused, new Date()), deliveryDays: set.deliveryDays, couponBox: couponBoxOn_(ss, shopSettings_(), pay.test) }, priced);
+    const priced = priceCart(b.items, shopProducts_(), couponFor_(ss, b.coupon), shipFor_(shopCfg_(pay.test), b.state), new Date(), b.gift, { express: !!b.express });
+    const set = shopSettings_(), below = set.minOnline > 0 && priced.total < set.minOnline;
+    return Object.assign({ ok: true, online: pay.on && !below, testMode: !!pay.test, paused: pausedNow(set.paused, new Date()), minOnline: below ? set.minOnline : 0, couponBox: couponBoxOn_(ss, shopSettings_(), pay.test) }, priced);
   } catch (e) { console.error(e); return { ok: false, error: "server", message: "Couldn't load prices. Please try again." }; }
 }
 
@@ -2803,7 +2868,9 @@ function checkout_(b) {
   const ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty("SHEET_ID"));
   ensureHeaders_(ss);
   const cp = couponFor_(ss, b.coupon);
-  const priced = priceCart(b.items, shopProducts_(), cp, shipFor_(shopCfg_(pay.test), (c.address || {}).state), new Date(), b.gift);
+  const priced = priceCart(b.items, shopProducts_(), cp, shipFor_(shopCfg_(pay.test), (c.address || {}).state), new Date(), b.gift, { express: !!b.express });
+  const minOnline = shopSettings_().minOnline || 0;
+  if (minOnline > 0 && priced.total < minOnline) return { ok: false, error: "min", message: "Online payment is for orders of ₹" + minOnline + " or more. Add a little more, or order on WhatsApp." };
   if (!priced.lines.length) return { ok: false, error: "empty", message: "Your cart is empty or its items are no longer in the shop." };
   if (priced.problems.length) return { ok: false, error: "changed", message: "Some items in your cart changed. Please check your cart again.", problems: priced.problems };
   if (b.coupon && !(priced.coupon && priced.coupon.ok)) return { ok: false, error: "coupon", message: (priced.coupon && priced.coupon.message) || "That coupon can't be used." };
@@ -2823,10 +2890,13 @@ function checkout_(b) {
   const notes = ["🛒 Website checkout, " + L.length + (L.length === 1 ? " item:" : " items:")].concat(L.map((l, i) => (i + 1) + ". " + l.title +
     [l.option, l.size && "Head " + l.size, l.material, l.colour, l.text && (l.textLabel || "Name") + ": " + l.text].filter(Boolean).map((x) => " · " + x).join("") +
     " × " + l.qty + " = ₹" + l.total + (l.note ? "\n   ✏️ " + l.note : "") + (l.photo ? "\n   📷 Photo: " + photoUrl(l.photo) : ""))).join("\n") +
-    (priced.gift.wrap ? "\n🎁 Gift wrap (+₹" + priced.giftWrap + ")" : "") + (priced.gift.message ? "\n💌 Message card: “" + priced.gift.message + "”" : "") +
+    (priced.gift.wrap ? "\n🎁 Gift wrap (+₹" + priced.giftWrap + ")" : "") + (priced.gift.box ? "\n🎁 GIFT BOX (+₹" + priced.giftBox + ")" : "") +
+    (priced.bulk ? "\n📦 Bulk discount " + priced.bulk.pct + "% (−₹" + priced.bulk.off + ")" : "") + (priced.express ? "\n⚡ EXPRESS DELIVERY: about " + priced.deliveryDays + " days (+₹" + priced.express + ")" : "") +
+    (priced.freeGift && priced.freeGift.earned ? "\n🎉 FREE GIFT to include: " + priced.freeGift.text : "") + (priced.gift.message ? "\n💌 Message card: “" + priced.gift.message + "”" : "") +
     (c.pay === "cod" ? "\n💵 CASH ON DELIVERY: ₹" + priced.cod.now + " paid online, collect ₹" + priced.cod.later + " from the customer on delivery" : "");
   const amounts = { mrp: priced.mrp, subtotal: priced.subtotal, saved: priced.saved, coupon: priced.coupon && priced.coupon.ok ? { code: priced.coupon.code, off: priced.coupon.off } : null,
-    shipping: priced.shipping, packaging: priced.packaging, giftWrap: priced.giftWrap, gift: priced.gift.wrap || priced.gift.message ? priced.gift : null, total: priced.total, payNow: amount, pay: c.pay };
+    shipping: priced.shipping, packaging: priced.packaging, giftWrap: priced.giftWrap, gift: priced.gift.wrap || priced.gift.box || priced.gift.message ? priced.gift : null, total: priced.total, payNow: amount, pay: c.pay,
+    giftBox: priced.giftBox, bulk: priced.bulk, express: priced.express, days: priced.deliveryDays, freeGift: priced.freeGift && priced.freeGift.earned ? priced.freeGift.text : "" };
   const sh = ss.getSheetByName(TAB_TITLES.quote);
   const row = [when, ref, "New", cell(c.customer.name), cell(c.customer.phone), cell(uniq("material")), "", cell(uniq("colour")), String(priced.count), "", cell(uniq("size")),
     "₹" + priced.total, cell(notes), "", cell(clean(b.source, 80) + " · checkout"), "Waiting for your online payment.", "", "", "", "",
@@ -2866,7 +2936,7 @@ function paymentDone_(b) {
     let amounts = {}; try { amounts = JSON.parse(String(v[25] || "{}")); } catch (e) { amounts = {}; }
     const due = Math.max(0, (Number(amounts.total) || paid) - paid);
     const now = new Date(), when = Utilities.formatDate(now, "Asia/Kolkata", "dd MMM yyyy, HH:mm");
-    const by = new Date(now.getTime() + (shopSettings_().deliveryDays || SHOP.deliveryDays) * 86400000);
+    const by = new Date(now.getTime() + (Number(amounts.days) || shopSettings_().deliveryDays || SHOP.deliveryDays) * 86400000);
     sh.getRange(rowN, 3).setValue("Confirmed"); statusTime_(sh, rowN, "Confirmed");
     sh.getRange(rowN, 16).setValue("Payment of ₹" + paid + " received" + (due ? " (₹" + due + " to pay before dispatch)" : "") + ". Thank you! We'll start printing your order soon.");
     sh.getRange(rowN, 19).setValue(Utilities.formatDate(by, "Asia/Kolkata", "d MMM yyyy"));

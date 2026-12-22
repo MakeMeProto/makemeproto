@@ -97,7 +97,8 @@
       <div class="cpage copage">
         <div class="copage__main">
           ${quote.testMode ? `<div class="conotice conotice--test">🧪 <div><b>Test mode: no real money is taken</b><p>We filled in sample details. For a cheap test, use coupon <b class="mono">TESTBIG</b> (90% off). In Razorpay, choose <b>Netbanking</b>, pick any bank, then tap <b>Success</b>.</p></div></div>` : ""}
-          ${!online && quote.paused ? `<div class="conotice">☕ <div><b>We're on a short break</b><p>${esc(quote.paused.text || "We're not taking new orders right now.")}${quote.paused.until ? ` Orders open again on ${new Date(quote.paused.until + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "long" })}.` : ""} Your cart stays saved.</p></div></div>`
+          ${!online && quote.minOnline ? `<div class="conotice">💳 <div><b>Online payment starts at ${inr(quote.minOnline)}</b><p>Add a little more to your cart, or order it on WhatsApp and we'll send you a payment link.</p><a href="cart.html" class="btn btn--wa btn--sm">Order from cart on WhatsApp →</a></div></div>`
+            : !online && quote.paused ? `<div class="conotice">☕ <div><b>We're on a short break</b><p>${esc(quote.paused.text || "We're not taking new orders right now.")}${quote.paused.until ? ` Orders open again on ${new Date(quote.paused.until + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "long" })}.` : ""} Your cart stays saved.</p></div></div>`
             : !online ? `<div class="conotice">💳 <div><b>${quote.failed ? "We couldn't reach our server" : "Online payment is off right now"}</b><p>For now, please order your cart on WhatsApp. We'll confirm and send you a payment link.</p><a href="cart.html" class="btn btn--wa btn--sm">Order from cart on WhatsApp →</a></div></div>` : ""}
           <form id="coForm" novalidate>
             <div class="hp" aria-hidden="true"><label>Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
@@ -123,9 +124,14 @@
             </section>
             <section class="cocard cogift">
               <h2 class="cocard__h"><span class="cocard__n hand" aria-hidden="true">🎁</span>Sending it as a gift?<span class="cocard__hint hand" aria-hidden="true">${T("lamps aur idols ke liye perfect", "perfect for lamps & idols")}</span></h2>
-              <label class="cogift__opt"><input type="checkbox" id="coWrap"${gift.wrap ? " checked" : ""}><span class="cogift__box"><span class="cogift__ribbon" aria-hidden="true">🎀</span><span><b>Gift wrap it · +${inr(q.giftWrapPrice || 49)}</b><small>Kraft paper, twine and a MakeMeProto sticker. No prices inside.</small></span></span></label>
+              ${q.giftWrapOn !== false ? `<label class="cogift__opt"><input type="checkbox" id="coWrap"${gift.wrap && !(gift.box && q.giftBoxPrice != null) ? " checked" : ""}><span class="cogift__box"><span class="cogift__ribbon" aria-hidden="true">🎀</span><span><b>Gift wrap it · ${q.giftWrapPrice ? "+" + inr(q.giftWrapPrice) : "free"}</b><small>Kraft paper, twine and a MakeMeProto sticker. No prices inside.</small></span></span></label>` : ""}
+              ${q.giftBoxPrice != null ? `<label class="cogift__opt"><input type="checkbox" id="coBox"${gift.box ? " checked" : ""}><span class="cogift__box"><span class="cogift__ribbon" aria-hidden="true">🎁</span><span><b>Premium gift box · ${q.giftBoxPrice ? "+" + inr(q.giftBoxPrice) : "free"}</b><small>A sturdy box with tissue and a ribbon, ready to hand over. No prices inside.</small></span></span></label>` : ""}
               <label class="field cogift__card"><span>💌 Printed message card <em>free, optional</em></span><textarea id="coGiftMsg" rows="2" maxlength="160" placeholder="Happy Diwali, Maa! Love, Aarav">${esc(gift.message)}</textarea><small class="cogift__count mono" id="coGiftCount">${gift.message.length}/160</small></label>
             </section>
+            ${q.expressOffer ? `<section class="cocard cogift">
+              <h2 class="cocard__h"><span class="cocard__n hand" aria-hidden="true">⚡</span>Need it sooner?</h2>
+              <label class="cogift__opt"><input type="checkbox" id="coExpress"${q.expressOffer.picked ? " checked" : ""}><span class="cogift__box"><span class="cogift__ribbon" aria-hidden="true">🚀</span><span><b>Express delivery · +${inr(q.expressOffer.price)}</b><small>Printed first and at your door in about ${q.expressOffer.days} days, instead of ${window.mmpDays()}.</small></span></span></label>
+            </section>` : ""}
             <section class="cocard">
               <h2 class="cocard__h"><span class="cocard__n hand" aria-hidden="true">3</span>How much to pay now?<span class="cocard__hint hand" aria-hidden="true">${T("aapki marzi 😉", "your call 😉")}</span></h2>
               <div class="copay" role="radiogroup">
@@ -149,7 +155,7 @@
           ${api.breakdownHtml(q)}
           </div>
           <ul class="csum__trust">
-            <li><b>📦</b>Delivered across India in about ${window.mmpDays()} days</li>
+            <li><b>📦</b>Delivered across India in about ${q.deliveryDays || window.mmpDays()} days</li>
             <li><b>🛟</b>Damaged or doesn't fit? Tell us within 48 hours, fixed free</li>
           </ul>
         </aside>
@@ -167,7 +173,9 @@
       });
       form.addEventListener("submit", (e) => { e.preventDefault(); payNow(); });
       // gift: the wrap changes the total, so ask the server again; the card text is saved as it's typed
-      $("#coWrap").addEventListener("change", (e) => { api.setGift({ ...api.gift(), wrap: e.target.checked }); pending = null; ask(); });
+      $("#coWrap")?.addEventListener("change", (e) => { api.setGift({ ...api.gift(), wrap: e.target.checked, box: e.target.checked ? false : api.gift().box }); pending = null; ask(); });
+      $("#coBox")?.addEventListener("change", (e) => { api.setGift({ ...api.gift(), box: e.target.checked, wrap: e.target.checked ? false : api.gift().wrap }); pending = null; ask(); });
+      $("#coExpress")?.addEventListener("change", (e) => { api.setExpress(e.target.checked); pending = null; ask(); });
       const msg = $("#coGiftMsg"); let msgT = 0;
       msg.addEventListener("input", () => {
         $("#coGiftCount").textContent = msg.value.length + "/160"; pending = null;
@@ -229,11 +237,11 @@
       const k = (a) => (a.line1 + "|" + a.pincode).toLowerCase().replace(/\s+/g, " ");
       keep(ADDRS, [{ ...customer, ...address }, ...(read(ADDRS, []) || []).filter((a) => a && k(a) !== k(address))].slice(0, 5));
       // the same order can be retried after closing the payment window, as long as nothing changed
-      const sig = JSON.stringify([api.lines(), api.coupon(), customer, address, pay, api.gift()]);
+      const sig = JSON.stringify([api.lines(), api.coupon(), customer, address, pay, api.gift(), api.express()]);
       setBusy(true, "Opening payment…");
       try {
         if (!pending || pending.sig !== sig) {
-          const r = await postEntry({ form: "checkout", items: api.lines(), coupon: api.coupon(), customer, address, pay, gift: api.gift(), agree: true, expectTotal: quote.total,
+          const r = await postEntry({ form: "checkout", items: api.lines(), coupon: api.coupon(), customer, address, pay, gift: api.gift(), express: api.express(), agree: true, expectTotal: quote.total,
             website: $('#coForm input[name="website"]').value, source: location.hostname || "local file", base: api.base(), lang: LANG });
           if (!r || !r.ok) {
             setBusy(false);
@@ -331,7 +339,7 @@
           if (!ok && v && v.error !== "capture") break;
         } catch (e) { await new Promise((w) => setTimeout(w, 1500)); }
       }
-      api.clear(); api.setCoupon(""); api.setGift(null); pending = null;
+      api.clear(); api.setCoupon(""); api.setGift(null); api.setExpress(false); pending = null;
       payState = "idle";
       location.href = `order-success.html?ref=${encodeURIComponent(r.ref)}${ok ? "" : "&check=1"}${!ok && msg ? "&m=" + encodeURIComponent(msg) : ""}`;
     }
