@@ -3056,19 +3056,18 @@ document.addEventListener("DOMContentLoaded", () => {
 
 /* ---------- Emoji: Microsoft's Fluent Flat set everywhere (MIT licence) ----------
    Each emoji in the page is wrapped as <span class="emo"> with its Fluent picture as the background; the character
-   stays inside (see-through), so copying text and code that reads textContent still work. The ones the site uses live
-   in assets/emoji/; anything else (e.g. typed in a review) comes from the same set on jsDelivr. */
+   stays inside (see-through), so copying text and code that reads textContent still work. Pictures come from jsDelivr's
+   fast CDN (one cached file per emoji); HAVE lists the exact file names of the ones the site uses. */
 (() => {
   const HAVE = new Set(["1f195", "1f300", "1f31f", "1f331", "1f338", "1f33f", "1f380", "1f381", "1f382", "1f389", "1f38a", "1f393", "1f39e-fe0f", "1f3a2", "1f3a5", "1f3a8", "1f3ac", "1f3e0", "1f3ea", "1f3f7-fe0f", "1f440", "1f446", "1f447", "1f44b", "1f44d", "1f44e", "1f44f", "1f48c", "1f494", "1f499", "1f49a", "1f49b", "1f49c", "1f4a1", "1f4a7", "1f4aa", "1f4ac", "1f4ad", "1f4af", "1f4b0", "1f4b3", "1f4b5", "1f4b8", "1f4bc", "1f4c2", "1f4c5", "1f4c9", "1f4ca", "1f4cc", "1f4cd", "1f4cf", "1f4d0", "1f4d2", "1f4dc", "1f4e4", "1f4e6", "1f4f1", "1f4f2", "1f4f6", "1f4f7", "1f4f8", "1f4f9", "1f4ff", "1f501", "1f504", "1f50c", "1f50d", "1f50e", "1f511", "1f512", "1f514", "1f516", "1f517", "1f525", "1f527", "1f549-fe0f", "1f578-fe0f", "1f58a-fe0f", "1f5a4", "1f5a8-fe0f", "1f5bc-fe0f", "1f5d1-fe0f", "1f600", "1f601", "1f602", "1f603", "1f604", "1f605", "1f606", "1f607", "1f609", "1f60a", "1f60b", "1f60d", "1f60e", "1f60f", "1f610", "1f611", "1f612", "1f613", "1f614", "1f615", "1f616", "1f618", "1f61b", "1f61c", "1f61e", "1f61f", "1f620", "1f621", "1f622", "1f623", "1f624", "1f625", "1f626", "1f627", "1f628", "1f629", "1f62a", "1f62b", "1f62c", "1f62d", "1f62e", "1f62f", "1f630", "1f631", "1f632", "1f633", "1f634", "1f635", "1f636", "1f637", "1f641", "1f642", "1f643", "1f644", "1f645", "1f64b", "1f64c", "1f64f", "1f680", "1f69a", "1f6aa", "1f6cd-fe0f", "1f6d2", "1f6df", "1f6e0-fe0f", "1f90d", "1f910", "1f912", "1f914", "1f915", "1f917", "1f91d", "1f91e", "1f922", "1f923", "1f924", "1f927", "1f929", "1f92a", "1f92b", "1f92d", "1f92e", "1f92f", "1f970", "1f971", "1f973", "1f974", "1f97a", "1f9e1", "1f9e9", "1f9ea", "1f9f2", "1f9f5", "1f9fe", "1fa7a", "1fa94", "1faa7", "1fab4", "1fae5", "2194-fe0f", "23f1-fe0f", "23f3", "23f8-fe0f", "25b6-fe0f", "2615", "2665-fe0f", "267b-fe0f", "26a0-fe0f", "26a1", "2705", "270b", "270c-fe0f", "270d-fe0f", "270f-fe0f", "2716-fe0f", "2728", "274c", "2764-fe0f", "2b06-fe0f", "2b07-fe0f", "2b50"]);
   let RE;
   try { RE = new RegExp("\\p{Extended_Pictographic}(?:\\uFE0F|\\u20E3|[\\u{1F3FB}-\\u{1F3FF}])*(?:\\u200D\\p{Extended_Pictographic}(?:\\uFE0F|[\\u{1F3FB}-\\u{1F3FF}])*)*", "gu"); } catch (e) { return; }
   const CDN = "https://cdn.jsdelivr.net/npm/@lobehub/fluent-emoji-flat@1.1.0/assets/";
-  const BASE = new URL("assets/emoji/", document.baseURI).href;   // absolute: the picture is set from CSS, which would resolve it from css/
   const SKIP = /^(SCRIPT|STYLE|TEXTAREA|INPUT|SELECT|OPTION|CODE|PRE|TITLE|NOSCRIPT|CANVAS)$/;
   const tried = new Map();   // remote names that failed → fall back to the phone's own emoji
   function pick(s) {
     const cps = [...s].map((c) => c.codePointAt(0).toString(16)), a = cps.join("-"), b = cps.filter((x) => x !== "fe0f").join("-");
-    for (const n of [a, b, a + "-fe0f"]) if (HAVE.has(n)) return { url: BASE + n + ".svg" };
+    for (const n of [a, b, a + "-fe0f"]) if (HAVE.has(n)) return { url: CDN + n + ".svg" };
     const first = cps[0];
     const real = parseInt(first, 16) >= 0x1f000 || s.includes("\uFE0F");
     return real ? { url: CDN + (s.includes("\uFE0F") ? a : a + "-fe0f") + ".svg", alt: CDN + b + ".svg", remote: true } : null;
