@@ -1575,16 +1575,23 @@ function initTrack() {
   linkPaidReturn(q);
 
   // the customer's journey: Confirmed → Printing → Quality check → Shipped → Delivered, each with the time it happened
+  const DOODLE = {
+    confirmed: '<path d="M14 6h20v36l-4-3-4 3-4-3-4 3-4-3z"/><path d="M19 16h10M19 23h10M19 30h6"/>',
+    printing: '<path d="M13 7h22v12H13z"/><path d="M18 19h12l-4 9h-4z"/><path d="M24 28v5"/><path d="M15 41c3-3 6 2 9-1s6 2 9-1"/>',
+    checked: '<circle cx="21" cy="21" r="11"/><path d="M29 29l10 10"/><path d="M16 18c2-3 6-4 9-2"/>',
+    shipped: '<path d="M8 16l16-8 16 8v18l-16 8-16-8z"/><path d="M8 16l16 8 16-8M24 24v18"/><path d="M16 12l16 8"/>',
+    delivered: '<path d="M7 22L24 8l17 14"/><path d="M12 18v21h24V18"/><path d="M20 39V28h8v11"/>',
+  };
+  const doodle = (k) => `<svg class="ts__doodle" viewBox="0 0 48 48" aria-hidden="true">${DOODLE[k]}</svg>`;
   const JOURNEY = [
-    { key: ["Confirmed"], stage: 1, icon: "👍", en: "Confirmed", hi: "Confirm", note: "Booked on our printer! 🙌" },
-    { key: ["Printing", "3D modeling"], stage: 3, icon: "🖨️", en: "Printing", hi: "Print", note: "Printing layer by layer… 🔥" },
-    { key: ["Ready"], stage: 4, icon: "🔍", en: "Checked", hi: "Check", note: "Checked, cleaned & packed with love 💛" },
-    { key: ["Shipped"], stage: 5, icon: "🚚", en: "Shipped", hi: "Raste mein", note: "Zooming to you with the courier 🚚" },
-    { key: ["Delivered"], stage: 6, icon: "🎉", en: "Delivered", hi: "Pahunch gaya", note: "It's home! Enjoy it 🎉" },
+    { key: ["Confirmed"], stage: 1, d: "confirmed", en: "Confirmed", hi: "Confirm", note: "Booked on our printer!" },
+    { key: ["Printing", "3D modeling"], stage: 3, d: "printing", en: "Printing", hi: "Print ho raha", note: "Layer by layer, hot off the nozzle" },
+    { key: ["Ready"], stage: 4, d: "checked", en: "Quality check", hi: "Quality check", note: "Checked, cleaned & packed with love" },
+    { key: ["Shipped"], stage: 5, d: "shipped", en: "Shipped", hi: "Raste mein", note: "Zooming to you with the courier" },
+    { key: ["Delivered"], stage: 6, d: "delivered", en: "Delivered", hi: "Pahunch gaya", note: "It's home. Enjoy it!" },
   ];
+
   const shortTime = (v) => String(v || "").replace(/ \d{4},.*$/, "").replace(/,.*$/, "");
-  // how much of the print is "done" on the little printer, by stage
-  const PRINTED = [0, .08, .3, .62, 1, 1, 1];
 
   function render(r) {
     const stopped = r.state === "cancelled" || r.state === "hold";
@@ -1598,34 +1605,23 @@ function initTrack() {
     const hero = (sh && sh.items && sh.items[0] && sh.items[0].thumb) || ((r.photos || [])[0] || {}).thumb || "";
     const curIdx = stage <= 0 ? -1 : JOURNEY.findIndex((j) => j.stage >= stage || (stage === 2 && j.stage === 3));
     const cur = JOURNEY[curIdx];
-    const printing = stage === 2 || stage === 3;
-    const obj = hero ? `<img class="tp__ghost" src="${escHtml(hero)}" alt=""><img class="tp__real" src="${escHtml(hero)}" alt="">` : `<span class="tp__ghost tp__emoji">🎁</span><span class="tp__real tp__emoji">🎁</span>`;
-    const stamp = stopped ? (r.state === "hold" ? "On hold" : "Cancelled") : stage === 6 ? "Delivered" : stage === 5 ? "Shipped" : "";
-    const steps = JOURNEY.map((j, i) => {
-      const done = curIdx > i || stage === 6, now = i === curIdx && stage < 6;
+    const story = JOURNEY.map((j, i) => {
+      const last = i === JOURNEY.length - 1;
+      const now = i === curIdx || (stage === 6 && last), done = !now && (curIdx > i || stage === 6);
       const when = j.key.map((k) => times[k]).find(Boolean);
-      return `<li class="tps${done ? " is-done" : ""}${now ? " is-now" : ""}"><span class="tps__dot" aria-hidden="true">${done ? "✓" : j.icon}</span><b>${T(j.hi, j.en)}</b><small class="mono">${when ? escHtml(shortTime(when)) : now ? "now" : ""}</small></li>`;
+      const cls = done ? "is-done" : now ? "is-now" : "is-soon";
+      if (now) return `<li class="ts__step ${cls}"><span class="ts__num">${i + 1}<svg class="ts__scribble" viewBox="0 0 80 80" aria-hidden="true"><path d="M40 6C20 5 6 20 7 40s16 34 34 33 32-15 32-34S56 4 35 9"/></svg></span>
+        <div class="ts__card"><span class="ts__blob" aria-hidden="true"></span>${doodle(j.d)}<div class="ts__cardtxt"><b>${T(j.hi, j.en)}</b><p>${escHtml(j.note)}</p>${when ? `<small class="mono">${"since"} ${escHtml(shortTime(when))}</small>` : ""}</div>
+        <span class="ts__here" aria-hidden="true"><svg viewBox="0 0 60 30"><path d="M56 22C40 28 20 24 6 10m0 0 2 9m-2-9 9 1"/></svg>${stage === 6 ? "yay!" : "you are here"}</span></div></li>`;
+      return `<li class="ts__step ${cls}"><span class="ts__num">${i + 1}</span><div class="ts__txt"><b>${T(j.hi, j.en)}</b><small class="${done ? "mono" : "hand"}">${done ? (when ? escHtml(shortTime(when)) : "done") : "coming up"}</small></div></li>`;
     }).join("");
-    const fill = stage <= 0 ? 0 : stage === 6 ? 1 : Math.max(0, curIdx) / (JOURNEY.length - 1);
-    out.innerHTML = `<div class="trackres__card tp${stopped ? " is-stopped" : ""}${stage === 6 ? " is-done" : ""}${printing ? " is-printing" : ""}" style="--p:${stopped ? 0 : PRINTED[stage]};--fill:${fill}">
+    out.innerHTML = `<div class="trackres__card tp${stopped ? " is-stopped" : ""}${stage === 6 ? " is-done" : ""}">
       <div class="tp__head">
         <p class="tp__ref mono">${"Order"} <b>${escHtml(r.ref)}</b><button type="button" class="tp__refresh" data-refresh aria-label="${"Refresh"}">↻</button></p>
         <h2 class="tp__title">${escHtml(trackHeadline(r))}</h2>
         ${r.expected && stage < 6 && !stopped ? `<p class="tp__eta">📅 ${"Arrives by"} <b>${escHtml(r.expected)}</b></p>` : ""}
       </div>
-      <div class="tp__scene" aria-hidden="true">
-        <span class="tp__spark tp__spark--1">✦</span><span class="tp__spark tp__spark--2">✦</span><span class="tp__spark tp__spark--3">✧</span>
-        <div class="tp__printer">
-          <span class="tp__brand mono">MakeMeProto</span>
-          <div class="tp__obj">${obj}</div>
-          <span class="tp__rail"><span class="tp__nozzle"></span></span>
-          <span class="tp__plate"></span>
-          ${stage === 4 ? `<span class="tp__lens">🔍</span>` : ""}
-          ${stamp ? `<span class="tp__stamp">${escHtml(stamp)}</span>` : ""}
-        </div>
-        ${cur && !stopped ? `<p class="tp__say">${escHtml(cur.note)}</p>` : stage === 0 && !stopped ? `<p class="tp__say">${"Waiting to start… ⏳"}</p>` : ""}
-      </div>
-      ${stopped ? `<p class="trackres__banner">${escHtml(trackNext(r))}</p>` : `<ol class="tp__steps">${steps}</ol><p class="tp__next">${escHtml(trackNext(r))}</p>`}
+      ${stopped ? `<p class="trackres__banner">${escHtml(trackNext(r))}</p>` : `<ol class="ts">${story}</ol><p class="tp__next">${escHtml(trackNext(r))}</p>`}
       ${stage >= 5 && r.courier ? `<a class="tp__courier" href="${escHtml(r.courierUrl || "#")}" target="_blank" rel="noopener"><span class="tp__truck" aria-hidden="true">🚚</span><span><small class="mono">${"Courier"}</small><b>${escHtml(r.courier)}</b>${r.tracking ? `<small class="mono">${escHtml(r.tracking)}</small>` : ""}</span><span class="tp__go">${"Track"} →</span></a>` : ""}
       ${r.update ? `<div class="tp__update"><span class="tp__tape" aria-hidden="true"></span><b class="mono">${"Note from us"}</b><p>${escHtml(r.update)}</p></div>` : ""}
       ${(r.photos || []).length ? `<div class="trackres__photos"><b>${"Photos of your print"}</b><div>${r.photos.map((ph) => `<a href="${escHtml(ph.full)}" target="_blank" rel="noopener"><img src="${escHtml(ph.thumb)}" alt="${"Order photo"}" loading="lazy"></a>`).join("")}</div></div>` : ""}
