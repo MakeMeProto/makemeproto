@@ -4080,21 +4080,6 @@ body.ssort-on::after { content: ""; position: fixed; inset: 0; z-index: 59; back
 .pdp__askbtn svg { width: 1.35em; height: 1.35em; }
 .pdp__actions .pdp__askbtn svg { width: 22px !important; height: 22px !important; flex: none; } .pdp__actions .pdp__sharebtn svg { width: 20px !important; height: 20px !important; flex: none; }
 
-/* ---- product page: phone bar with colour + quantity ---- */
-@media (max-width: 760px) {
-  .pdpbar { flex-wrap: wrap; row-gap: 10px; column-gap: 10px; padding-top: 10px; }
-  .pdpbar__pick { flex-basis: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-bottom: 10px; border-bottom: 1px dashed var(--line); }
-  .pdpbar__cols { display: flex; gap: 6px; }
-  .pdpbar__col { width: 32px; height: 32px; padding: 0; display: grid; place-items: center; border-radius: 50%; border: 2px solid transparent; background: none; cursor: pointer; }
-  .pdpbar__col .cdot { width: 22px; height: 22px; }
-  .pdpbar__col.is-on { border-color: var(--ink); }
-  .pdpbar__name { font: 700 .9rem/1.2 var(--f-body); color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-  .pdpbar__price { margin-right: auto; }
-  body.pdpbar-on .wa-float { bottom: 150px; }
-}
-.qty--sm { height: 34px; }
-.qty--sm button { width: 32px; height: 32px; font-size: 1.1rem; }
-.qty--sm output { min-width: 22px; font-size: .95rem; }
 
 /* ---- product page: photo dots + zoom ---- */
 .pdp__dots { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); display: flex; gap: 6px; padding: 5px 8px; border-radius: 99px; background: rgba(20,20,20,.35); }
@@ -4160,8 +4145,6 @@ body.ssort-on::after { content: ""; position: fixed; inset: 0; z-index: 59; back
 /* ---- product page on phones: more air ---- */
 @media (max-width: 760px) {
   body[data-page="product"] .wa-float { display: none; }
-  .pdpbar .pdpbar__pick { display: none; }
-  .pdpbar.has-pick .pdpbar__pick { display: flex; }
   .pdp__info { gap: 0; }
   .pdp__title { margin: 22px 0 8px; }
   .pdp__price { margin-bottom: 10px; }
@@ -4201,6 +4184,6 @@ body.ssort-on::after { content: ""; position: fixed; inset: 0; z-index: 59; back
 .appcard__t > b { font: 800 1rem/1.2 var(--f-display); color: var(--ink); }
 .appcard__go { height: 40px; padding: 0 16px; }
 .appcard__x { flex: none; width: 32px; height: 32px; border: 0; border-radius: 50%; background: var(--paper); cursor: pointer; }
-body[data-page="product"] .appcard { bottom: calc(150px + env(safe-area-inset-bottom)); }
+body[data-page="product"] .appcard { bottom: calc(96px + env(safe-area-inset-bottom)); }
 @keyframes qvUp { from { transform: translateY(40%); opacity: .4; } }
 .qv__x:focus:not(:focus-visible) { outline: none; }

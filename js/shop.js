@@ -442,7 +442,7 @@
       }
       box.querySelectorAll(".pdp__thumb").forEach((t, i) => t.classList.toggle("is-on", i === img));
       box.querySelectorAll(".pdp__dot").forEach((t, i) => t.classList.toggle("is-on", i === img));
-      paintBar();
+
       box.querySelectorAll("[data-col]").forEach((b) => { const on = p.colours[+b.dataset.col] === sel.colour; b.classList.toggle("is-on", on); b.setAttribute("aria-pressed", String(on)); });
       const lab = box.querySelector(".ogroup__swatches")?.closest(".ogroup")?.querySelector(".ogroup__label b"); if (lab && sel.colour) lab.textContent = sel.colour.name;
     }
@@ -673,35 +673,20 @@
       // phones: a bar with the total and the order button, while the real button is off screen
       let bar = $("#pdpBar");
       if (!bar) { bar = document.createElement("div"); bar.id = "pdpBar"; bar.className = "pdpbar"; document.body.appendChild(bar); }
-      bar.innerHTML = `<div class="pdpbar__pick" id="pdpBarPick"></div><div class="pdpbar__price"><span class="mono">${"Total"}</span><b id="pdpBarTotal">${inr(total())}</b></div><button type="button" class="btn btn--ghost pdpbar__add" aria-label="${"Add to cart"}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 8h14l-1.2 11.1a2 2 0 0 1-2 1.9H8.2a2 2 0 0 1-2-1.9L5 8Z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/></svg></button><button type="button" class="btn btn--accent pdpbar__go">${"Buy now"}</button>`;
-      paintBar();
-      $("#pdpBarPick", bar).addEventListener("click", (e) => {
-        const c = e.target.closest("[data-bcol]"), q = e.target.closest("[data-bqty]");
-        if (c) { sel.colour = p.colours[+c.dataset.bcol]; showColour(); paintPick(); }
-        if (q) { sel.qty = Math.min(99, Math.max(1, sel.qty + +q.dataset.bqty)); refreshTotals(); }
-      });
+      bar.innerHTML = `<div class="pdpbar__price"><span class="mono">${"Total"}</span><b id="pdpBarTotal">${inr(total())}</b></div><button type="button" class="btn btn--ghost pdpbar__add" aria-label="${"Add to cart"}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 8h14l-1.2 11.1a2 2 0 0 1-2 1.9H8.2a2 2 0 0 1-2-1.9L5 8Z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/></svg></button><button type="button" class="btn btn--accent pdpbar__go">${"Buy now"}</button>`;
       $(".pdpbar__add", bar).addEventListener("click", () => addToCart(false));
       $(".pdpbar__go", bar).addEventListener("click", () => addToCart(true));
       if ("IntersectionObserver" in window) {
         barIo?.disconnect();
         barIo = new IntersectionObserver((es) => es.forEach((e) => {
-          if (e.target.id === "pdpForm") { bar.classList.toggle("has-pick", !e.isIntersecting); return; }
           const show = !e.isIntersecting; bar.classList.toggle("is-on", show); document.body.classList.toggle("pdpbar-on", show);
         }));
-        barIo.observe($(".pdp__buy", box)); barIo.observe($("#pdpForm", box));
+        barIo.observe($(".pdp__buy", box));
       }
       $("#pdpAsk").href = waLink(waFormat("Shop question", [["Product", `${p.title} (${p.id})`], ["Link", location.href.split("#")[0]], ["Question", ""]]));
       bind();
     }
 
-    // the phone bar's own choices: colour swatches and quantity, so nobody scrolls back up to change them
-    function paintBar() {
-      const pick = $("#pdpBarPick");
-      if (!pick) return;
-      const cols = p.colours || [];
-      pick.innerHTML = `${cols.length > 1 ? `<span class="pdpbar__cols" role="group" aria-label="${"Colour"}">${cols.slice(0, 6).map((c, i) => `<button type="button" class="pdpbar__col${sel.colour === c ? " is-on" : ""}" data-bcol="${i}" aria-pressed="${sel.colour === c}" title="${esc(c.name)}"><i class="cdot" style="--c:${esc(c.hex || "#8E8E8E")}"></i><span class="sr-only">${esc(c.name)}</span></button>`).join("")}</span>` : `<span class="pdpbar__name">${esc(sel.option ? sel.option.name : p.title)}</span>`}
-        <span class="qty qty--sm"><button type="button" data-bqty="-1" aria-label="${"Less"}">−</button><output>${sel.qty}</output><button type="button" data-bqty="1" aria-label="${"More"}">+</button></span>`;
-    }
     // full-screen photo viewer: swipe between photos, tap (or pinch) to zoom in, drag to look around
     function viewer(start) {
       const imgs = p.images || []; if (!imgs.length) return;
@@ -758,7 +743,7 @@
       $("#pdpTotal").textContent = inr(total());
       if ($("#pdpBarTotal")) $("#pdpBarTotal").textContent = inr(total());
       $("#pdpQty").textContent = sel.qty;
-      paintBar();
+
     }
 
     function bind() {
