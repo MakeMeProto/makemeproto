@@ -3464,3 +3464,7 @@ html[lang="hi"] .receipt .ccoupon__form::before { content: "Coupon hai? 🏷️"
   .tcard__dial { order: -1; width: 112px; justify-self: start; }
   .tcard__top .tcard__refresh { top: 0; }
 }
+.tj__courier { flex-wrap: wrap; }
+.tj__courier > span:nth-child(2) { flex: 1; min-width: 0; }
+@media (max-width: 560px) { .tj__go { margin-left: 0; flex-basis: 100%; padding-top: 8px; border-top: 1.5px dashed var(--line); } }
+.tj.is-now .tj__body { padding-bottom: 4px; }

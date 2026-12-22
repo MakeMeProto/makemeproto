@@ -1588,14 +1588,16 @@ function initTrack() {
     // stage 2 (3D modeling) shows as the printing step being underway
     const now = stage <= 0 ? 0 : JOURNEY.findIndex((j) => j.stage >= stage || (stage === 2 && j.stage === 3));
     return `<ol class="tjourney" style="--done:${stage >= 6 ? JOURNEY.length : Math.max(0, now)}">${JOURNEY.map((j, i) => {
-      const done = stage >= j.stage, cur = !done && i === now && stage > 0 || (stage === 6 && i === JOURNEY.length - 1);
+      // the step the order is at right now glows; earlier ones are ticked
+      const cur = stage > 0 && (stage === j.stage || (stage === 2 && j.stage === 3) || (stage === 6 && i === JOURNEY.length - 1));
+      const done = stage >= j.stage && !cur;
       const when = j.key.map((k) => times[k]).find(Boolean);
       return `<li class="tj${done ? " is-done" : ""}${cur ? " is-now" : ""}">
-        <span class="tj__dot" aria-hidden="true"><span>${done && !cur ? "✓" : j.icon}</span></span>
+        <span class="tj__dot" aria-hidden="true"><span>${done ? "✓" : j.icon}</span></span>
         <div class="tj__body">
           <p class="tj__title">${T(j.hi, j.en)}${cur && stage < 6 ? `<span class="tj__live mono">${"now"}</span>` : ""}</p>
           ${when ? `<p class="tj__when mono">${escHtml(shortTime(when))}</p>` : done ? "" : `<p class="tj__when tj__when--soon mono">${cur ? "in progress" : "coming up"}</p>`}
-          ${cur || (i === now && stage === 6) ? `<p class="tj__note hand">${escHtml(j.note)}</p>` : ""}
+          ${cur ? `<p class="tj__note hand">${escHtml(j.note)}</p>` : ""}
           ${j.stage === 5 && r.courier && stage >= 5 ? `<a class="tj__courier" href="${escHtml(r.courierUrl || "#")}" target="_blank" rel="noopener"><span class="tj__courierlogo" aria-hidden="true">📦</span><span><b>${escHtml(r.courier)}</b>${r.tracking ? `<small class="mono">${escHtml(r.tracking)}</small>` : ""}</span><span class="tj__go">${"Track parcel"} →</span></a>` : ""}
         </div></li>`;
     }).join("")}</ol>`;
