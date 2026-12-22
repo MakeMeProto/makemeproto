@@ -1,5 +1,3 @@
-/* OpenMoji (openmoji.org, CC BY-SA 4.0): hand-drawn emojis, only the ones the site uses (assets/fonts-openmoji.woff2) */
-@font-face { font-family: "OpenMoji"; src: url("../assets/fonts-openmoji.woff2") format("woff2"); font-display: swap; }
 /* =========================================================
    MakeMeProto — 3D Design & Printing
    Colours, fonts and spacing live in :root — change them here.
@@ -17,11 +15,11 @@
   --mint: #1FBF8F;
   --white: #fffdf8;
 
-  --f-display: "Red Hat Display", "OpenMoji", "Segoe UI", system-ui, sans-serif;
-  --f-body: "Red Hat Text", "OpenMoji", "Segoe UI", system-ui, sans-serif;
-  --f-mono: "Google Sans", "OpenMoji", "Segoe UI", system-ui, sans-serif;
-  --f-logo: "Kalam", "Caveat", "OpenMoji", "Segoe Print", cursive;          /* handwritten logo */
-  --f-hand: "Caveat", "OpenMoji", "Segoe Print", "Comic Sans MS", cursive;  /* handwritten notes */
+  --f-display: "Red Hat Display", "Segoe UI", system-ui, sans-serif;
+  --f-body: "Red Hat Text", "Segoe UI", system-ui, sans-serif;
+  --f-mono: "Google Sans", "Segoe UI", system-ui, sans-serif;
+  --f-logo: "Kalam", "Caveat", "Segoe Print", cursive;          /* handwritten logo */
+  --f-hand: "Caveat", "Segoe Print", "Comic Sans MS", cursive;  /* handwritten notes */
 
   --radius: 14px;
   --wrap: 1180px;
@@ -4012,3 +4010,7 @@ body.ssort-on::after { content: ""; position: fixed; inset: 0; z-index: 59; back
   .deal__pic { width: 88px; height: 88px; }
   .deal__go { margin-top: 2px; height: 52px; }
 }
+
+/* Fluent Flat emoji pictures (see the end of main.js): the character stays in the text, see-through, over its picture */
+.emo { display: inline-block; width: 1.15em; height: 1.15em; vertical-align: -0.2em; background: var(--e) center / contain no-repeat; color: transparent; overflow: hidden; line-height: 1.15em; text-align: center; white-space: nowrap; font-family: system-ui, sans-serif; user-select: text; }
+.emo--off { background: none; color: inherit; width: auto; overflow: visible; }
