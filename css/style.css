@@ -1,3 +1,5 @@
+/* OpenMoji (openmoji.org, CC BY-SA 4.0): hand-drawn emojis, only the ones the site uses (assets/fonts-openmoji.woff2) */
+@font-face { font-family: "OpenMoji"; src: url("../assets/fonts-openmoji.woff2") format("woff2"); font-display: swap; }
 /* =========================================================
    MakeMeProto — 3D Design & Printing
    Colours, fonts and spacing live in :root — change them here.
@@ -15,11 +17,11 @@
   --mint: #1FBF8F;
   --white: #fffdf8;
 
-  --f-display: "Red Hat Display", "Noto Color Emoji", "Segoe UI", system-ui, sans-serif;
-  --f-body: "Red Hat Text", "Noto Color Emoji", "Segoe UI", system-ui, sans-serif;
-  --f-mono: "Google Sans", "Noto Color Emoji", "Segoe UI", system-ui, sans-serif;
-  --f-logo: "Kalam", "Caveat", "Noto Color Emoji", "Segoe Print", cursive;          /* handwritten logo */
-  --f-hand: "Caveat", "Noto Color Emoji", "Segoe Print", "Comic Sans MS", cursive;  /* handwritten notes */
+  --f-display: "Red Hat Display", "OpenMoji", "Segoe UI", system-ui, sans-serif;
+  --f-body: "Red Hat Text", "OpenMoji", "Segoe UI", system-ui, sans-serif;
+  --f-mono: "Google Sans", "OpenMoji", "Segoe UI", system-ui, sans-serif;
+  --f-logo: "Kalam", "Caveat", "OpenMoji", "Segoe Print", cursive;          /* handwritten logo */
+  --f-hand: "Caveat", "OpenMoji", "Segoe Print", "Comic Sans MS", cursive;  /* handwritten notes */
 
   --radius: 14px;
   --wrap: 1180px;
