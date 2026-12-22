@@ -4076,3 +4076,5 @@ body.ssort-on::after { content: ""; position: fixed; inset: 0; z-index: 59; back
 .pdp__about .pdp__lead p { -webkit-line-clamp: 4; }
 .pdp__about h2.pdp__abouth { margin: 0 0 8px; font: 800 1.35rem/1.2 var(--f-display); letter-spacing: -.01em; }
 .pdp__about .pdp__hl { display: none; }   /* the same lines are in the Specifications table just below */
+.pdp__askbtn, .pdp__sharebtn { white-space: nowrap; padding-left: 1em; padding-right: 1em; font-size: .95rem; }
+.pdp__askbtn svg { width: 1.35em; height: 1.35em; }
