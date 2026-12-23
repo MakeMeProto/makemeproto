@@ -2208,7 +2208,7 @@ function initSiteSettings() {
       if (!gal.dataset.was) gal.dataset.was = "1";
       gal.innerHTML = work.map((m, i) => `<figure class="tile polaroid tile--photo tile--${"abcdef"[i % 6]}"><a class="tile__art" href="${escHtml(m.url || m.thumb)}" target="_blank" rel="noopener"><img src="${escHtml(m.thumb)}" alt="${escHtml(m.title || "Our work")}" loading="lazy" decoding="async"></a>
         <figcaption><b>${escHtml(m.title || "")}</b>${m.caption ? `<span class="mono">${escHtml(m.caption.length > 60 ? m.caption.slice(0, 57) + "…" : m.caption)}</span>` : ""}</figcaption></figure>`).join("");
-      $$("#work .hnote").forEach((n) => { n.hidden = true; });
+      $$("#work .hnote").forEach((n) => { n.style.display = "none"; });   // the "real photos coming soon" note
     }
     // guide: extra questions, each in its topic
     $$("[data-site-faq]").forEach((d) => d.remove());
