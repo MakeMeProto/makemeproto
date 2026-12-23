@@ -695,6 +695,7 @@ function adminAction_(ss, action, d, who) {
     case "saveTeam": return adminSaveTeam_(d);
     case "summary": return adminSummary_(ss);
     case "visits": return adminVisits_(ss);
+    case "cfStats": return adminCfStats_(d);
     case "orders": { const orders = rows_(ss, TAB_TITLES.quote, TABS.quote.length, 400).map(orderOut_); return { ok: true, orders: orders, money: orderMoney_(ss, orders) }; }
     case "updateOrder": return adminUpdateOrder_(ss, d, who);
     case "deleteOrder": return adminDeleteOrder_(ss, d);
@@ -3311,6 +3312,89 @@ function visit_(b) {
   return { ok: true };
 }
 function parseJson_(x) { try { const o = JSON.parse(String(x || "{}")); return o && typeof o === "object" ? o : {}; } catch (e) { return {}; } }
+/* ---- Cloudflare Web Analytics for the app's Visitors screen ----
+   Script properties (Project settings → Script properties):
+     CF_API_TOKEN    a Cloudflare API token with "Account · Account Analytics · Read"
+     CF_ACCOUNT_ID   optional: found by itself when the token can see one account
+     CF_SITE_TAG     optional: found by itself from the site token on makemeproto.com
+   The numbers are kept for 10 minutes so the app doesn't call Cloudflare on every refresh. */
+const CF_SITE_TOKEN = "be87442c7b0c4a959c4370581505190e";   // the token in js/main.js (CONFIG.analytics.cloudflareToken)
+
+function cf_(method, path, payload) {
+  const token = PropertiesService.getScriptProperties().getProperty("CF_API_TOKEN");
+  const opts = { method: method, muteHttpExceptions: true, contentType: "application/json", headers: { Authorization: "Bearer " + token } };
+  if (payload) opts.payload = JSON.stringify(payload);
+  const res = UrlFetchApp.fetch("https://api.cloudflare.com/client/v4" + path, opts);
+  let body = {}; try { body = JSON.parse(res.getContentText()); } catch (e) { /* not JSON */ }
+  return { code: res.getResponseCode(), body: body };
+}
+
+// pure: the date range Cloudflare is asked about, for the last n days (today included), in UTC
+function cfRange(days, now) {
+  const n = [1, 7, 30].indexOf(Number(days)) >= 0 ? Number(days) : 7;
+  const end = new Date(now.getTime()), start = new Date(now.getTime() - (n - 1) * 86400000);
+  const day = (d) => d.toISOString().slice(0, 10);
+  return { days: n, from: day(start), to: day(end) };
+}
+
+// pure: turns Cloudflare's groups into { name: count } lists, biggest first
+function cfRank(groups, key, limit) {
+  return (groups || []).map((g) => ({ name: String((g.dimensions || {})[key] || ""), views: Number(g.count) || 0, visits: Number((g.sum || {}).visits) || 0 }))
+    .filter((x) => x.name).sort((a, b) => b.visits - a.visits || b.views - a.views).slice(0, limit || 10);
+}
+
+function adminCfStats_(d) {
+  const props = PropertiesService.getScriptProperties();
+  if (!props.getProperty("CF_API_TOKEN")) return { ok: true, connected: false, message: "Cloudflare isn't connected yet. Add CF_API_TOKEN in the Apps Script project settings." };
+  const r = cfRange(d && d.days, new Date());
+  const cache = CacheService.getScriptCache(), ck = "cf:" + r.days + ":" + r.to;
+  const hit = cache.get(ck); if (hit) return JSON.parse(hit);
+
+  let account = props.getProperty("CF_ACCOUNT_ID");
+  if (!account) {
+    const a = cf_("get", "/accounts?per_page=5");
+    const list = (a.body && a.body.result) || [];
+    if (a.code !== 200 || !list.length) return { ok: false, error: "cloudflare", message: "The Cloudflare token can't see an account. Add CF_ACCOUNT_ID too." };
+    account = list[0].id; props.setProperty("CF_ACCOUNT_ID", account);
+  }
+  let site = props.getProperty("CF_SITE_TAG");
+  if (!site) {
+    const l = cf_("get", "/accounts/" + account + "/rum/site_info/list?per_page=50");
+    const sites = (l.body && l.body.result) || [];
+    const mine = sites.find((x) => x.site_token === CF_SITE_TOKEN) || sites.find((x) => /makemeproto/i.test(String(x.host || (x.ruleset || {}).zone_name || "")));
+    if (!mine) return { ok: false, error: "cloudflare", message: "Couldn't find makemeproto.com in Cloudflare Web Analytics. Add CF_SITE_TAG." };
+    site = mine.site_tag; props.setProperty("CF_SITE_TAG", site);
+  }
+
+  // the filter is written into the query (no typed variables), so it doesn't depend on Cloudflare's input type names
+  const ask = (noBots) => {
+    const filter = '{ AND: [{ datetime_geq: "' + r.from + 'T00:00:00Z", datetime_leq: "' + new Date().toISOString().replace(/\.\d+Z$/, "Z") + '" }, { siteTag: ' +
+      JSON.stringify(String(site)) + ' }' + (noBots ? ', { bot: 0 }' : '') + '] }';
+    const groups = (alias, dims, limit) => alias + ': rumPageloadEventsAdaptiveGroups(limit: ' + limit + ', filter: ' + filter + ', orderBy: [sum_visits_DESC]) { count sum { visits }' +
+      (dims ? ' dimensions { ' + dims + ' }' : '') + ' }';
+    const query = 'query($account: string) { viewer { accounts(filter: { accountTag: $account }) { ' +
+      [groups("total", "", 1), groups("byDay", "date", 40), groups("pages", "requestPath", 15), groups("countries", "countryName", 10),
+       groups("referrers", "refererHost", 10), groups("devices", "deviceType", 5), groups("browsers", "userAgentBrowser", 6)].join(" ") + ' } } }';
+    return cf_("post", "/graphql", { query: query, variables: { account: account } });
+  };
+  let q = ask(true);
+  if (q.body && q.body.errors && /\bbot\b/i.test(JSON.stringify(q.body.errors))) q = ask(false);   // older schemas have no bot filter
+  const errs = q.body && q.body.errors;
+  if (q.code !== 200 || (errs && errs.length) || !q.body.data) {
+    logProblem_("Cloudflare stats failed", JSON.stringify(errs || q.body).slice(0, 400));
+    return { ok: false, error: "cloudflare", message: (errs && errs[0] && errs[0].message) || "Cloudflare didn't answer. Try again in a minute." };
+  }
+  const acc = ((q.body.data.viewer || {}).accounts || [])[0] || {};
+  const tot = (acc.total || [])[0] || {};
+  const out = { ok: true, connected: true, days: r.days, from: r.from, to: r.to,
+    visits: Number((tot.sum || {}).visits) || 0, views: Number(tot.count) || 0,
+    byDay: (acc.byDay || []).map((g) => ({ date: g.dimensions.date, visits: Number((g.sum || {}).visits) || 0, views: Number(g.count) || 0 })).sort((a, b) => a.date < b.date ? -1 : 1),
+    pages: cfRank(acc.pages, "requestPath", 15), countries: cfRank(acc.countries, "countryName", 10), referrers: cfRank(acc.referrers, "refererHost", 10),
+    devices: cfRank(acc.devices, "deviceType", 5), browsers: cfRank(acc.browsers, "userAgentBrowser", 6) };
+  try { cache.put(ck, JSON.stringify(out), 600); } catch (e) { /* too big to cache */ }
+  return out;
+}
+
 function adminVisits_(ss) {
   const sh = ss.getSheetByName(VISITS_TAB), last = sh ? sh.getLastRow() : 0;
   if (last < 2) return { ok: true, days: [] };
