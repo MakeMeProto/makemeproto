@@ -274,7 +274,7 @@ function saveFiles_(b, ref, files) {
 /* Big files (STL or photos up to 100 MB): the backend opens a one-file upload session on its own Drive and the browser
    sends the file straight there, so it never passes through this script (which can't take requests that big).
    The file waits in Quotes/Incoming until the request that names it arrives; unclaimed ones are cleaned up after 2 days. */
-const BIG_MAX_MB = 100, BIG_ORIGINS = ["https://makemeproto.com", "https://www.makemeproto.com", "https://amkrys.github.io"];
+const BIG_MAX_MB = 100, BIG_ORIGINS = ["https://makemeproto.com", "https://www.makemeproto.com", "https://amkrys.github.io", "https://makemeproto.github.io"];
 function incomingFolder_() {
   const root = DriveApp.getFolderById(PropertiesService.getScriptProperties().getProperty("FOLDER_ID"));
   return child_(child_(root, "Quotes"), "Incoming");
@@ -2068,7 +2068,7 @@ function subscribersSheet_() {
 // where links in the emails should point: the page the visitor signed up on (test site or live), otherwise the live site
 function siteBase_(b) {
   const base = String(b.base || "");
-  return /^https:\/\/(makemeproto\.(com|in)|amkrys\.github\.io)\//.test(base) ? base : SETTINGS.siteUrl.replace(/\/?$/, "/");
+  return /^https:\/\/(makemeproto\.(com|in)|(amkrys|makemeproto)\.github\.io)\//.test(base) ? base : SETTINGS.siteUrl.replace(/\/?$/, "/");
 }
 
 function subscribe_(b) {
