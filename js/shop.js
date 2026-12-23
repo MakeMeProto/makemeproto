@@ -46,7 +46,7 @@
       const same = JSON.stringify(d.products) === JSON.stringify(products) && (d.promo && d.promo.cardButtons) === promo.cardButtons;
       products = d.products; categories = d.categories || []; promo = d.promo || {};
       if (window.mmpDeal) mmpDeal(d.promo && d.promo.deal);
-      try { if (!SAMPLE) localStorage.setItem(KEY, JSON.stringify({ t: Date.now(), d })); } catch (e) { /* no storage */ }
+      try { if (!SAMPLE) { localStorage.setItem(KEY, JSON.stringify({ t: Date.now(), d })); dispatchEvent(new Event("mmp:site")); } } catch (e) { /* no storage */ }
       if (!same || !cached) onData(true);
     });
   }

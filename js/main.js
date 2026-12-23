@@ -12,6 +12,8 @@ const CONFIG = {
   phone2: "916376364161",            // second number, shown after the main one in the Contact section only (WhatsApp always uses the number above)
   phone2Text: "+91 63763 64161",
   email: "contact@makemeproto.com",
+  hours: "Mon–Sat, 10 am – 7 pm",    // shown on the Contact page (the app can change it: More → Website → Contact)
+  address: "",                       // street address on the Contact page; empty hides the line
   city: "Ahmedabad",
   cityFull: "Ahmedabad, Gujarat",
   instagram: "makemeproto",          // handle without @
@@ -74,6 +76,22 @@ const CONFIG = {
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const inr = (n) => "₹" + Math.round(n).toLocaleString("en-IN");
+
+/* ---------- Website settings from the app (More → Website) ----------
+   They arrive with the product list (mmp-shop in this browser): theme, home page words and picks,
+   Our work photos, extra FAQs, holidays and contact details. Nothing here runs if the app never set them. */
+const siteCfg = () => { try { const c = JSON.parse(localStorage.getItem("mmp-shop") || "null"); return (c && c.d && c.d.site) || null; } catch (e) { return null; } };
+const fmtPhone = (d) => { d = String(d || ""); return /^91\d{10}$/.test(d) ? `+91 ${d.slice(2, 7)} ${d.slice(7)}` : d ? "+" + d : ""; };
+function applySiteContact() {
+  const c = (siteCfg() || {}).contact;
+  if (!c) return;
+  if (/^\d{10,15}$/.test(c.whatsapp || "")) { CONFIG.whatsapp = c.whatsapp; CONFIG.phoneText = c.phone || fmtPhone(c.whatsapp); }
+  CONFIG.phone2 = /^\d{10,15}$/.test(c.phone2 || "") ? c.phone2 : ""; CONFIG.phone2Text = fmtPhone(CONFIG.phone2);
+  if (c.email) CONFIG.email = c.email;
+  if (c.instagram) CONFIG.instagram = c.instagram;
+  CONFIG.hours = c.hours || ""; CONFIG.address = c.address || "";
+}
+applySiteContact();
 
 /* ---------- Prices: one formula, shared with the MakeMeProto Ops app (backend quotePrice) ---------- */
 const mat = (name) => CONFIG.pricing.materials.find((m) => m.name === name) || CONFIG.pricing.materials[0];
@@ -220,6 +238,11 @@ function applyConfig() {
     el.textContent = CONFIG.email;
     el.href = "mailto:" + CONFIG.email;
   });
+  [["hours", CONFIG.hours], ["address", CONFIG.address]].forEach(([k, v]) => $$(`[data-${k}]`).forEach((el) => {
+    const wrap = el.closest(`[data-${k}-wrap]`) || el;
+    wrap.hidden = !v;
+    if (v) el.textContent = v;
+  }));
   $$("[data-insta]").forEach((el) => {
     el.textContent = "@" + CONFIG.instagram;
     el.href = "https://instagram.com/" + CONFIG.instagram;
@@ -2123,14 +2146,28 @@ function initReviews() {
 function initThemer() {
   const root = document.documentElement;
   const box = $("#themer");
+  // "custom": one colour picked in the app; the page's tints are mixed from it
+  const mix = (hex, base, k) => { const a = parseInt(hex.slice(1), 16), b = parseInt(base.slice(1), 16);
+    const ch = (sh) => Math.round(((a >> sh) & 255) * k + ((b >> sh) & 255) * (1 - k));
+    return "#" + ((ch(16) << 16) | (ch(8) << 8) | ch(0)).toString(16).padStart(6, "0"); };
+  const CUSTOM_VARS = ["--accent", "--accent-ink", "--paper", "--paper-2", "--line", "--white"];
   const set = (name, announce) => {
-    if (name === "filament") root.removeAttribute("data-theme"); else root.setAttribute("data-theme", name);
+    CUSTOM_VARS.forEach((v) => root.style.removeProperty(v));
+    const acc = ((siteCfg() || {}).accent || "");
+    if (name === "custom" && /^#[0-9a-f]{6}$/i.test(acc)) {
+      root.removeAttribute("data-theme");
+      [["--accent", acc], ["--accent-ink", mix(acc, "#000000", .78)], ["--paper", mix(acc, "#F7F5F0", .06)], ["--paper-2", mix(acc, "#EDE9E1", .12)],
+       ["--line", mix(acc, "#DDD8CC", .18)], ["--white", mix(acc, "#FFFDF9", .02)]].forEach(([k, v]) => root.style.setProperty(k, v));
+    } else if (name === "filament" || name === "custom") root.removeAttribute("data-theme"); else root.setAttribute("data-theme", name);
     $$("[data-theme-set]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.themeSet === name)));
     if (announce) window.dispatchEvent(new Event("mmp:theme"));
   };
   let saved = null;
   if (CONFIG.showThemeSwitcher) { try { saved = localStorage.getItem("mmp-theme"); } catch (e) {} }
-  set(saved || CONFIG.theme, false);
+  const appTheme = (siteCfg() || {}).theme;   // the app picks it (festivals); a visitor's own pick wins only when the switcher is on
+  const THEMES = ["filament", "neem", "neela", "gulabi", "jamun", "custom"];
+  set(saved || (THEMES.includes(appTheme) ? appTheme : CONFIG.theme), false);
+  addEventListener("mmp:site", () => { const t = (siteCfg() || {}).theme; if (!saved && THEMES.includes(t)) set(t, true); });
   if (!box) return;
   if (!CONFIG.showThemeSwitcher) { box.remove(); return; }
   const toggle = $("#themerToggle");
@@ -2142,6 +2179,65 @@ function initThemer() {
     set(b.dataset.themeSet, true);
     try { localStorage.setItem("mmp-theme", b.dataset.themeSet); } catch (e) {}
   }));
+}
+
+/* ---------- Website settings from the app: home words and picks, Our work, FAQs ---------- */
+function initSiteSettings() {
+  const page = document.body.dataset.page || "";
+  const tag = $(".intro__tag"), tagWas = tag ? { text: tag.innerHTML, hi: tag.getAttribute("data-hi") } : null;
+  const lhw = (u, w) => /^https:\/\/lh3\.googleusercontent\.com\//.test(u || "") ? String(u).replace(/=w\d+(-rw)?$/, "") + "=w" + w + "-rw" : u;
+  const productHref = (p) => (p.page || p.slug) ? `shop/${encodeURIComponent(p.page || p.slug)}.html` : `product.html?id=${encodeURIComponent(p.id)}`;
+  const draw = () => {
+    const s = siteCfg();
+    const home = (s && s.home) || {};
+    // home: the line under the big title, a small offer note, and the picks strip
+    if (tag && tagWas) {
+      if (home.tagline) { tag.textContent = home.tagline; tag.removeAttribute("data-hi"); }
+      else if (tag.textContent !== tagWas.text) { tag.innerHTML = tagWas.text; if (tagWas.hi) tag.setAttribute("data-hi", tagWas.hi); }
+    }
+    const offer = $("[data-site-offer]");
+    if (offer) { offer.hidden = !home.offer; offer.textContent = home.offer ? "🎁 " + home.offer : ""; }
+    const picks = $("[data-picks]"), grid = $("[data-picks-grid]");
+    if (picks && grid) {
+      let list = [];
+      try { const c = JSON.parse(localStorage.getItem("mmp-shop") || "null"); list = (c && c.d && c.d.products) || []; } catch (e) { list = []; }
+      const chosen = (home.featured || []).map((id) => list.find((p) => p.id === id)).filter(Boolean).slice(0, 8);
+      picks.hidden = chosen.length < 2;
+      grid.innerHTML = chosen.map((p) => `<a class="pcard" href="${productHref(p)}">
+          <span class="pcard__top"><span class="pcard__media pmedia">${p.thumbs && p.thumbs[0]
+            ? `<img src="${escHtml(lhw(p.thumbs[0], 400))}" alt="${escHtml(p.title)}" loading="lazy" decoding="async" onload="this.classList.add('is-in')">`
+            : `<span class="pmedia__emoji" aria-hidden="true">🎁</span>`}</span></span>
+          <span class="pcard__body">
+            <span class="pcard__cat mono"><span>${escHtml(p.category || "")}</span></span>
+            <span class="pcard__title">${escHtml(p.title)}</span>
+            <span class="pcard__row"><span class="pcard__price">${inr(p.price)}${p.was > p.price ? `<s>${inr(p.was)}</s>` : ""}</span></span>
+          </span>
+        </a>`).join("");
+    }
+    // services: real photos in "What we can make"
+    const work = (s && s.work) || [], gal = $("#work .gallery");
+    if (gal && work.length) {
+      if (!gal.dataset.was) gal.dataset.was = "1";
+      gal.innerHTML = work.map((m, i) => `<figure class="tile polaroid tile--photo tile--${"abcdef"[i % 6]}"><a class="tile__art" href="${escHtml(m.url || m.thumb)}" target="_blank" rel="noopener"><img src="${escHtml(m.thumb)}" alt="${escHtml(m.title || "Our work")}" loading="lazy" decoding="async"></a>
+        <figcaption><b>${escHtml(m.title || "")}</b>${m.caption ? `<span class="mono">${escHtml(m.caption.length > 60 ? m.caption.slice(0, 57) + "…" : m.caption)}</span>` : ""}</figcaption></figure>`).join("");
+      $$("#work .hnote").forEach((n) => { n.style.display = "none"; });   // the "real photos coming soon" note
+    }
+    // guide: extra questions, each in its topic
+    $$("[data-site-faq]").forEach((d) => d.remove());
+    ((s && s.faqs) || []).forEach((f) => {
+      const group = $(`#faq-${f.topic}`) || $("#faq-order");
+      if (!group) return;
+      const d = document.createElement("details");
+      d.dataset.siteFaq = "";
+      d.innerHTML = `<summary>${escHtml(f.q)}</summary><div class="faq__a">${String(f.a).split(/\n+/).filter(Boolean).map((x) => `<p>${escHtml(x)}</p>`).join("")}</div>`;
+      group.appendChild(d);
+    });
+    if (s && s.contact) { applySiteContact(); applyConfig(); }
+  };
+  draw();
+  addEventListener("mmp:site", draw);
+  addEventListener("mmp:lang", () => { if (((siteCfg() || {}).home || {}).tagline) draw(); });
+  if (page) { /* every page with these spots is handled above */ }
 }
 
 /* ---------- Page "prints" as you scroll ---------- */
@@ -2288,6 +2384,8 @@ function initHeroProducts() {
   const pick = (list) => {
     const pool = shuffle(list.filter((p) => p.thumbs && p.thumbs.length));
     const out = [], cats = new Set();
+    // products picked in the app (More → Website → Home page) come first
+    (((siteCfg() || {}).home || {}).featured || []).forEach((id) => { const p = pool.find((x) => x.id === id); if (p && out.length < snaps.length) { out.push(p); cats.add(p.category); } });
     pool.forEach((p) => { if (out.length < snaps.length && !cats.has(p.category)) { out.push(p); cats.add(p.category); } });
     pool.forEach((p) => { if (out.length < snaps.length && !out.includes(p)) out.push(p); });
     return out;
@@ -2319,6 +2417,7 @@ function initHeroProducts() {
     .then((d) => {
       if (!d || !d.ok || !Array.isArray(d.products)) return;
       try { localStorage.setItem(KEY, JSON.stringify({ t: Date.now(), d })); } catch (e) { /* no storage */ }
+      dispatchEvent(new Event("mmp:site"));
       show(d.products, true);
     })
     .catch(() => {});
@@ -3105,6 +3204,7 @@ document.addEventListener("DOMContentLoaded", () => {
   initGuideFun();
   initWaFloat();
   initProto();
+  initSiteSettings();
   initReveal();
 });
 

@@ -624,7 +624,7 @@ function admin_(b) {
 /* ---- team: owners (ADMIN_EMAILS) see everything; team members, added by an owner in the app, see no money ---- */
 const OWNER_ONLY = ["expenses", "addExpense", "updateExpense", "deleteExpense", "payments", "addPayment", "deletePayment",
   "documents", "issueDocument", "saveSettings", "team", "saveTeam", "deleteOrder", "saveCoupon", "deleteCoupon", "saveShop",
-  "payLinks", "createPayLink", "cancelPayLink"];
+  "payLinks", "createPayLink", "cancelPayLink", "saveSite"];
 function ownerEmails_() { return String(PropertiesService.getScriptProperties().getProperty("ADMIN_EMAILS") || "").toLowerCase().split(/[,\s]+/).filter(Boolean); }
 function teamList_() {
   try { const t = JSON.parse(PropertiesService.getScriptProperties().getProperty("TEAM") || "[]"); return Array.isArray(t) ? t : []; } catch (e) { return []; }
@@ -755,6 +755,8 @@ function adminAction_(ss, action, d, who) {
     case "deleteCoupon": return adminDeleteCoupon_(ss, d);
     case "shop": return { ok: true, settings: shopSettings_() };
     case "saveShop": return adminSaveShop_(d);
+    case "site": return adminSite_(ss);
+    case "saveSite": return adminSaveSite_(d);
   }
   return { ok: false, error: "action", message: "Unknown action." };
 }
@@ -2269,6 +2271,7 @@ function products_() {
   const out = { ok: true, categories: (set.categories || []).filter((x) => !x.hidden).map((x) => x.name),
     products: applySale(publicProducts(pageNames(rows_(ss, ADMIN_TAB_TITLES.products, ADMIN_TABS.products.length, 1000).map(productOut_))).filter((p) => hiddenCats.indexOf(p.category) < 0), set.salePct),
     promo: publicPromo(set) };
+  try { out.site = publicSite(siteSettings_(), siteWorkMedia_(ss), new Date()); } catch (e) { console.error("site", e); }
   try { cache.put("products", JSON.stringify(out), 300); } catch (e) { /* too big to cache */ }
   return applyDeal(out, set.deal, new Date());
 }
@@ -2573,6 +2576,93 @@ function applySale(list, pct) {
   if (!pct) return list;
   return list.map((p) => p.was > p.price ? p : Object.assign({}, p, { was: p.price, price: Math.max(1, Math.round(p.price * (100 - pct) / 100)), sale: pct }));
 }
+/* =========================================================
+   Website settings the app manages (More → Website):
+   colour theme, home page words and picks, Our work photos, extra FAQs, holidays, contact details.
+   Saved in Script property SITE_SETTINGS; the website gets them with the product list (products_ → site).
+   ========================================================= */
+const SITE_THEMES = ["filament", "neem", "neela", "gulabi", "jamun", "custom"];   // orange, green, blue, pink, purple (css/style.css), or "custom" with accent
+const FAQ_TOPICS = ["order", "price", "files", "quality", "delivery"];    // the groups on the Guide page
+const SITE = {
+  theme: "filament", themeUntil: "", accent: "",   // a festive colour; after themeUntil the site goes back to orange. accent: #RRGGBB for "custom"
+  home: { tagline: "", offer: "", featured: [] },   // tagline replaces the line under "Think it. Design it. Print it."; offer is a small note under the buttons
+  work: [],                                    // Media post IDs shown in "What we can make" on the Services page
+  faqs: [],                                    // [{ topic, q, a }] added to the Guide page FAQs
+  holidays: [],                                // [{ from: "2026-11-01", to: "2026-11-05", label: "Diwali" }]: closed, delivery dates skip them
+  contact: { whatsapp: "918487072210", phone: "+91 84870 72210", phone2: "916376364161", email: "contact@makemeproto.com",
+    hours: "Mon–Sat, 10 am – 7 pm", address: "", instagram: "makemeproto" },
+};
+function siteSettings_() {
+  let saved = {};
+  try { saved = JSON.parse(PropertiesService.getScriptProperties().getProperty("SITE_SETTINGS") || "{}"); } catch (e) { saved = {}; }
+  return Object.assign({}, SITE, saved, { home: Object.assign({}, SITE.home, saved.home || {}), contact: Object.assign({}, SITE.contact, saved.contact || {}) });
+}
+// pure: tidy what the app sends
+function checkSite(d) {
+  d = d || {};
+  const day = (x) => /^\d{4}-\d{2}-\d{2}$/.test(String(x || "")) ? String(x) : "";
+  const digits = (x) => String(x || "").replace(/\D/g, "").slice(0, 15);
+  const accent = /^#[0-9A-F]{6}$/i.test(String(d.accent || "")) ? String(d.accent).toUpperCase() : "";
+  let theme = SITE_THEMES.indexOf(String(d.theme)) >= 0 ? String(d.theme) : "filament";
+  if (theme === "custom" && !accent) return { ok: false, error: "accent", message: "Pick a colour for the custom theme." };
+  const home = d.home || {}, c = d.contact || {};
+  const featured = (Array.isArray(home.featured) ? home.featured : []).map((x) => clean(x, 20)).filter(Boolean).slice(0, 8);
+  const work = (Array.isArray(d.work) ? d.work : []).map((x) => clean(x, 30)).filter(Boolean).slice(0, 12);
+  const faqs = (Array.isArray(d.faqs) ? d.faqs : []).map((f) => ({ topic: FAQ_TOPICS.indexOf(String(f && f.topic)) >= 0 ? String(f.topic) : "order",
+    q: clean(f && f.q, 160).replace(/\n/g, " "), a: clean(f && f.a, 1200) })).filter((f) => f.q && f.a).slice(0, 30);
+  const holidays = (Array.isArray(d.holidays) ? d.holidays : []).map((h) => { const from = day(h && h.from), to = day(h && h.to) || from;
+    return { from: from, to: to < from ? from : to, label: clean(h && h.label, 40) }; }).filter((h) => h.from).sort((a, b) => a.from < b.from ? -1 : 1).slice(0, 30);
+  const whatsapp = digits(c.whatsapp), phone2 = digits(c.phone2), email = clean(c.email, 120).toLowerCase();
+  if (!/^\d{10,15}$/.test(whatsapp)) return { ok: false, error: "whatsapp", message: "Add the WhatsApp number with the country code, like 91 84870 72210." };
+  if (phone2 && !/^\d{10,15}$/.test(phone2)) return { ok: false, error: "phone2", message: "The second number needs the country code too, or leave it empty." };
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, error: "email", message: "That email doesn't look right." };
+  return { ok: true, settings: { theme: theme, themeUntil: theme === "filament" ? "" : day(d.themeUntil), accent: theme === "custom" ? accent : "",
+    home: { tagline: clean(home.tagline, 160).replace(/\n/g, " "), offer: clean(home.offer, 90).replace(/\n/g, " "), featured: featured },
+    work: work, faqs: faqs, holidays: holidays,
+    contact: { whatsapp: whatsapp, phone: clean(c.phone, 30) || "+" + whatsapp, phone2: phone2, email: email, hours: clean(c.hours, 80),
+      address: clean(c.address, 200).replace(/\n/g, ", "), instagram: clean(c.instagram, 40).replace(/^@/, "").replace(/[^\w.]/g, "") } } };
+}
+// pure: the theme showing today (a festive theme ends after its date)
+function themeNow(set, now) {
+  if (!set.themeUntil) return set.theme || "filament";
+  return Utilities_day(now) > set.themeUntil ? "filament" : set.theme;
+}
+// pure: yyyy-mm-dd in India time
+function Utilities_day(d) { return new Date(d.getTime() + 330 * 60000).toISOString().slice(0, 10); }
+// pure: what the website may know. media: [{ id, thumb, url, title, caption, kind }] for Our work
+function publicSite(set, media, now) {
+  const today = Utilities_day(now);
+  const byId = {}; (media || []).forEach((m) => { byId[m.id] = m; });
+  const theme = themeNow(set, now);
+  return { theme: theme, accent: theme === "custom" ? set.accent || "" : "", home: set.home,
+    work: (set.work || []).map((id) => byId[id]).filter((m) => m && m.kind !== "video" && m.thumb).map((m) => ({ thumb: m.thumb, url: m.url, title: m.title, caption: m.caption })),
+    faqs: set.faqs || [], holidays: (set.holidays || []).filter((h) => h.to >= today), contact: set.contact };
+}
+// pure: a date n days after start, not counting closed days (holidays: [{ from, to }])
+function addDaysSkipping(start, n, holidays) {
+  const closed = (iso) => (holidays || []).some((h) => iso >= h.from && iso <= (h.to || h.from));
+  let d = new Date(start.getTime()), left = Math.max(0, Math.round(Number(n) || 0)), guard = 0;
+  while (left > 0 && guard++ < 400) { d = new Date(d.getTime() + 86400000); if (!closed(Utilities_day(d))) left--; }
+  return d;
+}
+// the Media posts the app can pick for Our work: website photos
+function siteWorkMedia_(ss) {
+  const sh = ss.getSheetByName(ADMIN_TAB_TITLES.media);
+  if (!sh) return [];
+  return rows_(ss, ADMIN_TAB_TITLES.media, ADMIN_TABS.media.length, 500).map(mediaOut_).filter((m) => m.kind !== "video");
+}
+function adminSite_(ss) {
+  return { ok: true, settings: siteSettings_(), themes: SITE_THEMES, topics: FAQ_TOPICS,
+    media: siteWorkMedia_(ss).map((m) => ({ id: m.id, title: m.title, thumb: m.thumb, website: m.website })) };
+}
+function adminSaveSite_(d) {
+  const c = checkSite(d && d.settings);
+  if (!c.ok) return c;
+  PropertiesService.getScriptProperties().setProperty("SITE_SETTINGS", JSON.stringify(c.settings));
+  CacheService.getScriptCache().remove("products");   // the website picks it up on the next visit
+  return { ok: true, settings: siteSettings_() };
+}
+
 // pure: what the website may know about offers
 function publicPromo(set) {
   return { salePct: set.salePct || 0, shipping: set.shipping, packaging: set.packaging, freeShipAbove: set.freeShipAbove || 0, giftWrap: set.giftWrap == null ? 49 : set.giftWrap,
@@ -2940,7 +3030,7 @@ function paymentDone_(b) {
     let amounts = {}; try { amounts = JSON.parse(String(v[25] || "{}")); } catch (e) { amounts = {}; }
     const due = Math.max(0, (Number(amounts.total) || paid) - paid);
     const now = new Date(), when = Utilities.formatDate(now, "Asia/Kolkata", "dd MMM yyyy, HH:mm");
-    const by = new Date(now.getTime() + (Number(amounts.days) || shopSettings_().deliveryDays || SHOP.deliveryDays) * 86400000);
+    const by = addDaysSkipping(now, Number(amounts.days) || shopSettings_().deliveryDays || SHOP.deliveryDays, siteSettings_().holidays);   // closed days don't count
     sh.getRange(rowN, 3).setValue("Confirmed"); statusTime_(sh, rowN, "Confirmed");
     sh.getRange(rowN, 16).setValue("Payment of ₹" + paid + " received" + (due ? " (₹" + due + " to pay before dispatch)" : "") + ". Thank you! We'll start printing your order soon.");
     sh.getRange(rowN, 19).setValue(Utilities.formatDate(by, "Asia/Kolkata", "d MMM yyyy"));
