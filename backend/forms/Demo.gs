@@ -123,7 +123,7 @@ function addDemoData() {
 
   // ---- One media post (not shown on the website) ----
   try {
-    const img = UrlFetchApp.fetch("https://amkrys.github.io/makemeproto-preview/develop/assets/og/thumb.png", { muteHttpExceptions: true });
+    const img = UrlFetchApp.fetch("https://makemeproto.github.io/makemeproto-preview/develop/assets/og/thumb.png", { muteHttpExceptions: true });
     if (img.getResponseCode() === 200) {
       const file = galleryFolder_().createFile(img.getBlob().setName("demo-post.png"));
       file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);

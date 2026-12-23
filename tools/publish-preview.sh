@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Publish the current branch to the test site (never the live site).
 #   tools/publish-preview.sh [path-to-makemeproto-preview-clone]
-# Result: https://amkrys.github.io/makemeproto-preview/<branch-name>/
+# Result: https://makemeproto.github.io/makemeproto-preview/<branch-name>/
 set -euo pipefail
 SITE="$(cd "$(dirname "$0")/.." && pwd)"
 PREVIEW="${1:-$SITE/../makemeproto-preview}"
@@ -24,7 +24,7 @@ import sys, re
 f, branch, sha, slug = sys.argv[1:5]
 s = open(f, encoding="utf-8").read()
 # link previews (WhatsApp etc.) on a test link should use this test site's own images and address
-test = f"https://amkrys.github.io/makemeproto-preview/{slug}/"
+test = f"https://makemeproto.github.io/makemeproto-preview/{slug}/"
 s = re.sub(r'(<meta (?:property="og:(?:image|url)"|name="twitter:image") content=")https://makemeproto\.com/', lambda m: m.group(1) + test, s)
 s = s.replace("<head>", '<head>\n  <meta name="robots" content="noindex, nofollow">', 1)
 banner = (f'<div style="position:fixed;left:50%;transform:translateX(-50%);bottom:0;z-index:9999;'
@@ -59,4 +59,4 @@ HTML
 
 git -C "$PREVIEW" add -A
 git -C "$PREVIEW" commit -q -m "preview: $BRANCH @ $SHA" || echo "nothing changed"
-echo "Committed in $PREVIEW. Push it, then open: https://amkrys.github.io/makemeproto-preview/$SLUG/"
+echo "Committed in $PREVIEW. Push it, then open: https://makemeproto.github.io/makemeproto-preview/$SLUG/"

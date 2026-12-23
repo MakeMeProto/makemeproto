@@ -32,14 +32,14 @@ feature/*  →  test site  →  develop  →  release/x.y.z  →  test site  →
 
 ## Test sites
 
-Test sites live in a separate repo, [`amkrys/makemeproto-preview`](https://github.com/amkrys/makemeproto-preview),
-one folder per branch: `https://amkrys.github.io/makemeproto-preview/<branch-name>/`
+Test sites live in a separate repo, [`makemeproto/makemeproto-preview`](https://github.com/makemeproto/makemeproto-preview),
+one folder per branch: `https://makemeproto.github.io/makemeproto-preview/<branch-name>/`
 (slashes become dashes, e.g. `feature-site-pages`). They are hidden from Google, show a
 "TEST SITE" banner and never include the `CNAME`, so they can't touch makemeproto.com.
 
 ```bash
 # clone the preview repo next to this one once:
-git clone https://github.com/amkrys/makemeproto-preview ../makemeproto-preview
+git clone https://github.com/makemeproto/makemeproto-preview ../makemeproto-preview
 # then, on your branch:
 tools/publish-preview.sh
 git -C ../makemeproto-preview push
