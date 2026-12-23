@@ -12,7 +12,17 @@
   const CART = "mmp-cart", WISH = "mmp-wish", SHOP = "mmp-shop", LATER = "mmp-later";
   // what the app sets for the whole site (Offers & charges): delivery days, head sizes, a break
   window.mmpPromo = () => { try { const c = JSON.parse(localStorage.getItem(SHOP) || "null"); return (c && c.d && c.d.promo) || {}; } catch (e) { return {}; } };
-  window.mmpDays = () => { const n = Math.round(Number(window.mmpPromo().deliveryDays) || 10); return n >= 2 && n <= 60 ? n : 10; };
+  // days to the customer's door: the app's delivery time, plus any closed days (More → Website → Holidays) that fall inside it
+  window.mmpDays = () => {
+    let n = Math.round(Number(window.mmpPromo().deliveryDays) || 10); n = n >= 2 && n <= 60 ? n : 10;
+    let site = null; try { const c = JSON.parse(localStorage.getItem(SHOP) || "null"); site = c && c.d && c.d.site; } catch (e) { site = null; }
+    const hol = (site && site.holidays) || [];
+    if (!hol.length) return n;
+    const iso = (d) => new Date(d.getTime() + 330 * 60000).toISOString().slice(0, 10);
+    let left = n, total = 0, t = Date.now();
+    while (left > 0 && total < 120) { t += 86400000; total++; const day = iso(new Date(t)); if (!hol.some((h) => day >= h.from && day <= (h.to || h.from))) left--; }
+    return total;
+  };
   window.mmpHeadSizes = () => { const s = window.mmpPromo().headSizes; return Array.isArray(s) && s.length ? s : (typeof CONFIG !== "undefined" && CONFIG.headSizes) || []; };
   const esc = (v) => escHtml(v);
   const read = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? d : v; } catch (e) { return d; } };
@@ -143,6 +153,7 @@
       .then((r) => r.json()).then((d) => {
         if (!d || !d.ok || !Array.isArray(d.products)) return list;
         try { localStorage.setItem(SHOP, JSON.stringify({ t: Date.now(), d })); } catch (e) { /* no storage */ }
+        dispatchEvent(new Event("mmp:site"));
         return d.products;
       }).catch(() => list);
     return fetching;
