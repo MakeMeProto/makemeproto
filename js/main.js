@@ -2146,16 +2146,28 @@ function initReviews() {
 function initThemer() {
   const root = document.documentElement;
   const box = $("#themer");
+  // "custom": one colour picked in the app; the page's tints are mixed from it
+  const mix = (hex, base, k) => { const a = parseInt(hex.slice(1), 16), b = parseInt(base.slice(1), 16);
+    const ch = (sh) => Math.round(((a >> sh) & 255) * k + ((b >> sh) & 255) * (1 - k));
+    return "#" + ((ch(16) << 16) | (ch(8) << 8) | ch(0)).toString(16).padStart(6, "0"); };
+  const CUSTOM_VARS = ["--accent", "--accent-ink", "--paper", "--paper-2", "--line", "--white"];
   const set = (name, announce) => {
-    if (name === "filament") root.removeAttribute("data-theme"); else root.setAttribute("data-theme", name);
+    CUSTOM_VARS.forEach((v) => root.style.removeProperty(v));
+    const acc = ((siteCfg() || {}).accent || "");
+    if (name === "custom" && /^#[0-9a-f]{6}$/i.test(acc)) {
+      root.removeAttribute("data-theme");
+      [["--accent", acc], ["--accent-ink", mix(acc, "#000000", .78)], ["--paper", mix(acc, "#F7F5F0", .06)], ["--paper-2", mix(acc, "#EDE9E1", .12)],
+       ["--line", mix(acc, "#DDD8CC", .18)], ["--white", mix(acc, "#FFFDF9", .02)]].forEach(([k, v]) => root.style.setProperty(k, v));
+    } else if (name === "filament" || name === "custom") root.removeAttribute("data-theme"); else root.setAttribute("data-theme", name);
     $$("[data-theme-set]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.themeSet === name)));
     if (announce) window.dispatchEvent(new Event("mmp:theme"));
   };
   let saved = null;
   if (CONFIG.showThemeSwitcher) { try { saved = localStorage.getItem("mmp-theme"); } catch (e) {} }
   const appTheme = (siteCfg() || {}).theme;   // the app picks it (festivals); a visitor's own pick wins only when the switcher is on
-  set(saved || (["filament", "neem", "neela", "gulabi", "jamun"].includes(appTheme) ? appTheme : CONFIG.theme), false);
-  addEventListener("mmp:site", () => { const t = (siteCfg() || {}).theme; if (!saved && ["filament", "neem", "neela", "gulabi", "jamun"].includes(t)) set(t, true); });
+  const THEMES = ["filament", "neem", "neela", "gulabi", "jamun", "custom"];
+  set(saved || (THEMES.includes(appTheme) ? appTheme : CONFIG.theme), false);
+  addEventListener("mmp:site", () => { const t = (siteCfg() || {}).theme; if (!saved && THEMES.includes(t)) set(t, true); });
   if (!box) return;
   if (!CONFIG.showThemeSwitcher) { box.remove(); return; }
   const toggle = $("#themerToggle");

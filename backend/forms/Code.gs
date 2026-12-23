@@ -2581,10 +2581,10 @@ function applySale(list, pct) {
    colour theme, home page words and picks, Our work photos, extra FAQs, holidays, contact details.
    Saved in Script property SITE_SETTINGS; the website gets them with the product list (products_ → site).
    ========================================================= */
-const SITE_THEMES = ["filament", "neem", "neela", "gulabi", "jamun"];   // orange, green, blue, pink, purple (css/style.css)
+const SITE_THEMES = ["filament", "neem", "neela", "gulabi", "jamun", "custom"];   // orange, green, blue, pink, purple (css/style.css), or "custom" with accent
 const FAQ_TOPICS = ["order", "price", "files", "quality", "delivery"];    // the groups on the Guide page
 const SITE = {
-  theme: "filament", themeUntil: "",          // a festive colour; after themeUntil the site goes back to orange
+  theme: "filament", themeUntil: "", accent: "",   // a festive colour; after themeUntil the site goes back to orange. accent: #RRGGBB for "custom"
   home: { tagline: "", offer: "", featured: [] },   // tagline replaces the line under "Think it. Design it. Print it."; offer is a small note under the buttons
   work: [],                                    // Media post IDs shown in "What we can make" on the Services page
   faqs: [],                                    // [{ topic, q, a }] added to the Guide page FAQs
@@ -2602,7 +2602,9 @@ function checkSite(d) {
   d = d || {};
   const day = (x) => /^\d{4}-\d{2}-\d{2}$/.test(String(x || "")) ? String(x) : "";
   const digits = (x) => String(x || "").replace(/\D/g, "").slice(0, 15);
-  const theme = SITE_THEMES.indexOf(String(d.theme)) >= 0 ? String(d.theme) : "filament";
+  const accent = /^#[0-9A-F]{6}$/i.test(String(d.accent || "")) ? String(d.accent).toUpperCase() : "";
+  let theme = SITE_THEMES.indexOf(String(d.theme)) >= 0 ? String(d.theme) : "filament";
+  if (theme === "custom" && !accent) return { ok: false, error: "accent", message: "Pick a colour for the custom theme." };
   const home = d.home || {}, c = d.contact || {};
   const featured = (Array.isArray(home.featured) ? home.featured : []).map((x) => clean(x, 20)).filter(Boolean).slice(0, 8);
   const work = (Array.isArray(d.work) ? d.work : []).map((x) => clean(x, 30)).filter(Boolean).slice(0, 12);
@@ -2614,7 +2616,7 @@ function checkSite(d) {
   if (!/^\d{10,15}$/.test(whatsapp)) return { ok: false, error: "whatsapp", message: "Add the WhatsApp number with the country code, like 91 84870 72210." };
   if (phone2 && !/^\d{10,15}$/.test(phone2)) return { ok: false, error: "phone2", message: "The second number needs the country code too, or leave it empty." };
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, error: "email", message: "That email doesn't look right." };
-  return { ok: true, settings: { theme: theme, themeUntil: theme === "filament" ? "" : day(d.themeUntil),
+  return { ok: true, settings: { theme: theme, themeUntil: theme === "filament" ? "" : day(d.themeUntil), accent: theme === "custom" ? accent : "",
     home: { tagline: clean(home.tagline, 160).replace(/\n/g, " "), offer: clean(home.offer, 90).replace(/\n/g, " "), featured: featured },
     work: work, faqs: faqs, holidays: holidays,
     contact: { whatsapp: whatsapp, phone: clean(c.phone, 30) || "+" + whatsapp, phone2: phone2, email: email, hours: clean(c.hours, 80),
@@ -2631,7 +2633,8 @@ function Utilities_day(d) { return new Date(d.getTime() + 330 * 60000).toISOStri
 function publicSite(set, media, now) {
   const today = Utilities_day(now);
   const byId = {}; (media || []).forEach((m) => { byId[m.id] = m; });
-  return { theme: themeNow(set, now), home: set.home,
+  const theme = themeNow(set, now);
+  return { theme: theme, accent: theme === "custom" ? set.accent || "" : "", home: set.home,
     work: (set.work || []).map((id) => byId[id]).filter((m) => m && m.kind !== "video" && m.thumb).map((m) => ({ thumb: m.thumb, url: m.url, title: m.title, caption: m.caption })),
     faqs: set.faqs || [], holidays: (set.holidays || []).filter((h) => h.to >= today), contact: set.contact };
 }
