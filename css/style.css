@@ -4604,3 +4604,15 @@ dialog button:focus:not(:focus-visible), [role="dialog"] button:focus:not(:focus
 /* a single card button (set in the app): full width, labelled */
 .pcard__btns.is-one .pcard__buy { flex: 1; width: auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: 999px; font: 700 .86rem/1 var(--f-body); }
 .pcard__btns.is-one .pcard__buylab { display: inline; }
+
+/* ---------- Website settings from the app ---------- */
+.hero__offer { display: inline-block; margin: -10px 0 22px; padding: 6px 14px; border: 2px dashed var(--accent); border-radius: 999px; color: var(--accent-ink);
+  font-size: 1.25rem; line-height: 1.2; transform: rotate(-1.5deg); background: var(--white); }
+.hero__offer[hidden] { display: none; }
+.picks .pgrid { margin-top: 8px; }
+.tile--photo .tile__art { background: var(--paper-2); overflow: hidden; }
+.tile--photo .tile__art::before { display: none; }
+.tile--photo .tile__art img { position: relative; width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .4s; }
+.tile--photo:hover .tile__art img { transform: scale(1.04); }
+@media (max-width: 760px) { .hero__offer { font-size: 1.1rem; } }
+.picks[hidden], .contact__list li[hidden] { display: none; }
