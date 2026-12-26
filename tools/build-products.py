@@ -142,7 +142,7 @@ def feed_xml(products):
     items = []
     # Google suspends new Merchant accounts for products named after film/comic characters (trademark policy),
     # so those stay on the website but out of the Google list.
-    franchise = re.compile(r"deadpool|spider|marvel|avenger|batman|iron ?man|captain america|venom|joker|naruto|pok[eé]mon|disney|star wars|harry potter", re.I)
+    franchise = re.compile(r"deadpool|daredevil|wolverine|thor|hulk|spider|marvel|avenger|batman|iron ?man|captain america|venom|joker|naruto|pok[eé]mon|disney|star wars|harry potter", re.I)
     for p in products:
         if franchise.search(" ".join([str(p.get("title") or ""), str(p.get("description") or "")])):
             continue
