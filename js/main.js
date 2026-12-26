@@ -3965,8 +3965,8 @@ window.mmpPin = {
 const pinboxHtml = (ctx) => { const p = mmpPin.get();
   return `<div class="pinbox" data-pinbox="${ctx}" role="group">
     <label class="pinbox__l" for="pin-${ctx}"><span aria-hidden="true">📍</span> ${T("Kahan bhejna hai?", "Delivering where?")}</label>
-    <div class="pinbox__row"><input id="pin-${ctx}" class="pinbox__in" type="text" inputmode="numeric" maxlength="6" autocomplete="postal-code" placeholder="${T("Pincode daalo", "Enter pincode")}" value="${p ? p.pin : ""}">
-      <button type="button" class="pinbox__go">${T("Check", "Check")}</button></div>
+    <div class="ccoupon__form pinbox__row"><input id="pin-${ctx}" class="pinbox__in mono" type="text" inputmode="numeric" maxlength="6" autocomplete="postal-code" placeholder="${T("Pincode", "Pincode")}" value="${p ? p.pin : ""}">
+      <button type="button" class="btn btn--ghost btn--sm pinbox__go">${T("Check", "Check")}</button></div>
     <p class="pinbox__out" data-pin-out role="status" aria-live="polite"></p></div>`; };
 // what the pincode means for this product: charge + date (asks the shop for the real charge for that state)
 async function pinResult(form, ids) {
@@ -3980,8 +3980,8 @@ async function pinResult(form, ids) {
       if (q && q.ok) ship = (q.shipping + (q.packaging || 0)) > 0 ? T(`Delivery ₹${(q.shipping + (q.packaging || 0)).toLocaleString("en-IN")}`, `Delivery ₹${(q.shipping + (q.packaging || 0)).toLocaleString("en-IN")}`) + (q.freeShipAbove > 0 ? T(` · ₹${q.freeShipAbove.toLocaleString("en-IN")}+ pe shipping free`, ` · free shipping over ₹${q.freeShipAbove.toLocaleString("en-IN")}`) : "") : T("Free delivery 🎉", "Free delivery 🎉");
     } catch (e) { /* offline: date only */ }
   }
-  out.innerHTML = `<span class="pinbox__place">${escHtml(p.district)}, ${escHtml(p.state)}</span>
-    <span class="pinbox__when"><span aria-hidden="true">🚚</span> ${T(`${a.date} tak pahunchega`, `Arrives by ${a.date}`)} <small>(${T(`lagbhag ${a.days} din`, `about ${a.days} days`)})</small></span>${ship ? `<span class="pinbox__ship">${ship}</span>` : ""}`;
+  out.innerHTML = `<span class="pinbox__ok"><span class="pinbox__ic" aria-hidden="true">🚚</span><span class="pinbox__txt"><b>${T(`${a.date} tak pahunchega`, `Arrives by ${a.date}`)}</b>
+    <small>${escHtml(p.district)}, ${escHtml(p.state)} · ${T(`lagbhag ${a.days} din`, `about ${a.days} days`)}${ship ? " · " + ship : ""}</small></span></span>`;
 }
 function initPinbox(form, ids, onChange) {
   if (!form) return;

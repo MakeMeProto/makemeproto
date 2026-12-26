@@ -5358,19 +5358,23 @@ body.ssort-on .season-flyer, body.v3d-on .season-flyer { display: none; }
 .gpage__perks { gap: 12px; margin-top: 22px; }
 .sthanks { margin: 22px 0; padding: 18px 20px; }
 
-/* pincode check (product page, cart) */
-.pinbox { margin: 18px 0 6px; padding: 14px 16px; border-radius: 16px; background: var(--white); border: 1.5px solid var(--line); display: grid; gap: 8px; }
-.pinbox__l { font-weight: 700; font-size: .92rem; display: flex; align-items: center; gap: 6px; }
-.pinbox__row { display: flex; gap: 8px; }
-.pinbox__in { flex: 1; min-width: 0; font: 600 1rem var(--f-body); letter-spacing: .12em; padding: 10px 14px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--paper); color: var(--ink); }
-.pinbox__in:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
-.pinbox__go { font: 700 .9rem var(--f-body); padding: 0 18px; border-radius: 12px; border: 0; background: var(--ink); color: var(--paper); cursor: pointer; }
-.pinbox__out { margin: 0; display: grid; gap: 3px; font-size: .88rem; }
+
+/* pincode check: same inline field + button as the coupon box (shared component), result like the applied-coupon chip */
+.pinbox { margin: 18px 0 4px; padding-top: 16px; border-top: 1px dashed var(--line); display: grid; gap: 10px; }
+.pinbox__l { font-weight: 700; font-size: .92rem; display: flex; align-items: center; gap: 6px; margin: 0; }
+.pinbox__in { text-transform: none !important; letter-spacing: .14em !important; }
+.pinbox__out { margin: 0; font-size: .88rem; }
 .pinbox__out:empty { display: none; }
-.pinbox__place { font-size: .78rem; color: var(--muted); }
-.pinbox__when { font-weight: 700; color: var(--ink); }
-.pinbox__when small { font-weight: 500; color: var(--muted); }
-.pinbox__ship { color: var(--accent-ink); font-weight: 600; }
-.pinbox__bad { color: #c73f0c; font-weight: 600; }
-.pinbox__wait { color: var(--muted); }
-.csum .pinbox { margin: 4px 0 14px; padding: 12px 14px; }
+.pinbox__ok { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; border: 1.5px dashed #1FBF8F; background: color-mix(in srgb, #1FBF8F 10%, transparent); }
+.pinbox__ic { font-size: 1.2rem; }
+.pinbox__txt { display: grid; gap: 1px; }
+.pinbox__txt b { font-size: .95rem; }
+.pinbox__txt small { font-size: .8rem; color: #0b6a45; }
+.pinbox__bad { display: block; color: #c73f0c; font-weight: 600; font-size: .82rem; }
+.pinbox__wait { display: block; color: var(--muted); font-size: .82rem; }
+.csum .pinbox { margin: 0 0 14px; padding: 0 0 14px; border-top: 0; border-bottom: 1px dashed var(--line); }
+.pinbox, .pinbox > * { min-width: 0; }
+.receipt .pinbox { margin-top: 10px; }
+.receipt .pinbox__l { display: none; }
+.receipt .pinbox__row::before { content: "Delivering where? 📍"; }
+html[lang="hi"] .receipt .pinbox__row::before { content: "Kahan bhejna hai? 📍"; }
