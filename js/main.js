@@ -2216,6 +2216,9 @@ function seasonFor(date) {
   }
   return "";
 }
+// what the page looked like last time, read by the tiny script in <head> so the next page paints in the right colours at once
+function saveLook(patch) { try { const o = Object.assign(JSON.parse(localStorage.getItem("mmp-look") || "{}"), patch); localStorage.setItem("mmp-look", JSON.stringify(o)); } catch (e) { /* private mode */ } }
+function seasonSaved() { let s = ((siteCfg() || {}).season || "").trim(); if (s === "auto") s = seasonFor(new Date()); return SEASONS[s] ? s : ""; }
 function seasonNow() {
   let s = ((siteCfg() || {}).season || "").trim();
   // ?season=diwali previews one in this tab (it stays while you click around); ?season=off ends the preview
@@ -2376,7 +2379,7 @@ function initSeasons() {
   const apply = () => {
     const s = seasonNow();
     if (s === cur) return;
-    cur = s; stopFx();
+    cur = s; stopFx(); saveLook({ season: seasonSaved() });
     $$(".season-garland, .season-hi").forEach((e) => e.remove());
     $$("#guide .sx-outfit").forEach((e) => e.remove());
     if (!s) { root.removeAttribute("data-season"); window.mmpSeasonTip = () => null; seasonTouches(""); renderFestive(); return; }
@@ -2453,11 +2456,16 @@ function seasonProducts(s) {
 const offerChip = (o) => o ? `<div class="sfest__offer"><span class="sfest__code mono">${escHtml(o.code)}</span><span>${escHtml(o.text || T("Festival offer", "Festival offer"))}${o.min ? ` · ₹${o.min}+` : ""}</span><button type="button" class="sfest__use" data-offer="${escHtml(o.code)}">${T("Use karo", "Use")}</button></div>` : "";
 const orderByLine = (ob) => ob ? `<p class="sfest__by${ob.ok ? "" : " sfest__by--late"}"><span aria-hidden="true">${ob.ok ? "⏳" : "💌"}</span>${escHtml(T(ob.hi, ob.en))}</p>` : "";
 
+let festiveKey = "";
 function renderFestive() {
   const s = document.documentElement.dataset.season || "";
+  const ob0 = s ? seasonOrderBy(s) : null, of0 = s ? seasonOffer() : null;
+  const key = [s, JSON.stringify(ob0), JSON.stringify(of0), seasonProducts(s).map((p) => p.id + p.price).join(","), LANG, !!$(".season-hi")].join("|");
+  if (key === festiveKey && (!s || $(".sfest, .sfest-bar"))) return;   // nothing changed: don't rebuild (no jumping)
+  festiveKey = key;
   $$(".sfest, .sfest-bar").forEach((e) => e.remove());
   if (!s) return;
-  const m = SEASON_META[s], ob = seasonOrderBy(s), offer = seasonOffer();
+  const m = SEASON_META[s], ob = ob0, offer = of0;
   // home: under the greeting, the date and the offer
   const hi = $(".season-hi");
   if (hi && ob) hi.insertAdjacentHTML("afterend", `<div class="sfest-bar">${orderByLine(ob)}</div>`);
@@ -2479,6 +2487,7 @@ function renderFestive() {
 }
 window.renderFestive = renderFestive;
 addEventListener("mmp:site", renderFestive);
+addEventListener("mmp:lang", renderFestive);
 
 /* the catch game: Proto at the bottom, festive things falling; catch 10 in 30 seconds */
 function seasonGame() {
@@ -2589,6 +2598,8 @@ function initThemer() {
       [["--accent", acc], ["--accent-ink", mix(acc, "#000000", .78)], ["--paper", mix(acc, "#F7F5F0", .06)], ["--paper-2", mix(acc, "#EDE9E1", .12)],
        ["--line", mix(acc, "#DDD8CC", .18)], ["--white", mix(acc, "#FFFDF9", .02)]].forEach(([k, v]) => root.style.setProperty(k, v));
     } else if (name === "filament" || name === "custom") root.removeAttribute("data-theme"); else root.setAttribute("data-theme", name);
+    const vars = {}; CUSTOM_VARS.forEach((v) => { const x = root.style.getPropertyValue(v); if (x) vars[v] = x; });
+    saveLook({ theme: name, vars: Object.keys(vars).length ? vars : null });
     $$("[data-theme-set]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.themeSet === name)));
     if (announce) window.dispatchEvent(new Event("mmp:theme"));
   };
