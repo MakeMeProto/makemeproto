@@ -4851,3 +4851,32 @@ body.ssort-on .guide, body.ssort-on .wa-float, body.ssort-on .price-float { opac
 .uses__tab:nth-child(4n+3) { background: #ffd9cf; } .uses__tab:nth-child(4n) { background: #e6dcfa; }
 .uses__tab[aria-selected="true"] { background: var(--ink) !important; color: var(--paper); box-shadow: 2px 3px 0 color-mix(in srgb, var(--accent) 55%, transparent); }
 .uses__tab[aria-selected="true"]::after { display: none; }
+
+.contact__hint:empty { display: none; }
+/* footer social icons in their brand colours, same as the Contact page */
+.footer__social a { color: #fff; border-color: transparent !important; }
+.footer__social a[href*="linkedin"] { background: #0A66C2; }
+.footer__social a[href*="facebook"] { background: #1877F2; }
+.footer__social a[href*="instagram"] { background: radial-gradient(circle at 30% 107%, #fdf497 0%, #fdf497 5%, #fd5949 45%, #d6249f 60%, #285AEB 90%); }
+.footer__social a[href^="mailto"] { background: var(--accent); }
+.footer__social a:hover { color: #fff; filter: brightness(1.08); transform: translateY(-2px); }
+
+/* reviews header v2 (phones too): small tilted note beside two compact stacked buttons; sort = normal chips */
+.rv__side { grid-template-columns: auto auto; justify-content: end; align-items: center; gap: 14px 18px; }
+.rv__stamp { padding: 12px 16px 9px; }
+.rv__stamp b { font-size: 2rem; }
+.rv__stamp .hand { font-size: 1.05rem; }
+.rv__btns { display: grid; gap: 8px; width: auto; }
+.rv__btns .btn { width: 100%; padding: .7em 1.15em; font-size: .92rem; white-space: nowrap; }
+.rv__sort { display: flex; flex-wrap: wrap; gap: 8px; padding: 0; border: 0; background: none; box-shadow: none; }
+.rv__sort .schip, .rv__sort .schip:nth-child(n) { height: 38px; padding: 0 14px; border: 2px solid var(--ink) !important; color: var(--ink) !important; box-shadow: 2px 3px 0 rgba(20,20,20,.12) !important; font: 600 .88rem/1 var(--f-body); }
+.rv__sort .schip:nth-child(4n+1) { background: #fff1a8 !important; transform: rotate(-1.2deg) !important; }
+.rv__sort .schip:nth-child(4n+2) { background: #d7f4e8 !important; transform: rotate(1deg) !important; }
+.rv__sort .schip:nth-child(4n+3) { background: #ffd9cf !important; transform: rotate(-.6deg) !important; }
+.rv__sort .schip.is-on { background: var(--ink) !important; color: var(--paper) !important; transform: none !important; }
+@media (max-width: 560px) {
+  .rv__side { grid-template-columns: auto minmax(0, 1fr); justify-items: stretch; width: 100%; gap: 14px; }
+  .rv__btns { width: auto; }
+  .rv__btns .btn { padding: .72em .9em; font-size: .86rem; }
+  .rv__sort { overflow: visible; }
+}

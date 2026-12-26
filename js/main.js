@@ -1293,7 +1293,7 @@ function initContact() {
   const hint = $("#contactHint");
   if (!form) return;
   const btn = $('button[type="submit"]', form);
-  if (formsOn()) { btn.textContent = T("Message bhejo 📤", "Send message 📤"); setHint(hint, T("Hum WhatsApp pe jawab denge, aam taur pe kuch ghanton mein.", "We'll reply on WhatsApp, usually within a few hours.")); }
+  if (formsOn()) { btn.textContent = T("Message bhejo 📤", "Send message 📤"); setHint(hint, ""); }
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const name = $("#cName").value.trim();
@@ -2215,7 +2215,7 @@ function initSiteSettings() {
   const page = document.body.dataset.page || "";
   const tag = $(".intro__tag"), tagWas = tag ? { text: tag.innerHTML, hi: tag.getAttribute("data-hi") } : null;
   const lhw = (u, w) => /^https:\/\/lh3\.googleusercontent\.com\//.test(u || "") ? String(u).replace(/=w\d+(-rw)?$/, "") + "=w" + w + "-rw" : u;
-  const productHref = (p) => (p.page || p.slug) ? `shop/${encodeURIComponent(p.page || p.slug)}.html` : `product.html?id=${encodeURIComponent(p.id)}`;
+  const productHref = (p) => (p.page || p.slug) && (!/\.github\.io$/.test(location.hostname) || /[?&]sample=1\b/.test(location.search)) ? `shop/${encodeURIComponent(p.page || p.slug)}.html` : `product.html?id=${encodeURIComponent(p.id)}`;
   const draw = () => {
     const s = siteCfg();
     const home = (s && s.home) || {};
@@ -2422,7 +2422,7 @@ function initHeroProducts() {
   let chosen = [];
   const render = () => chosen.forEach((p, i) => {
     const a = snaps[i], art = $(".tile__art", a), cap = $(".snap__cap", a);
-    a.href = (p.page || p.slug) ? `shop/${encodeURIComponent(p.page || p.slug)}.html` : `product.html?id=${encodeURIComponent(p.id)}`;
+    a.href = (p.page || p.slug) && (!/\.github\.io$/.test(location.hostname) || /[?&]sample=1\b/.test(location.search)) ? `shop/${encodeURIComponent(p.page || p.slug)}.html` : `product.html?id=${encodeURIComponent(p.id)}`;
     a.classList.add("snap--product");
     art.innerHTML = `<img src="${escHtml(p.thumbs[0])}" alt="${escHtml(p.title)}" decoding="async" fetchpriority="${i ? "auto" : "high"}">`;
     cap.innerHTML = `<b>${escHtml(p.title)}</b><i class="mono">${inr(p.price)}${p.options && p.options.length ? "+" : ""}</i>`;

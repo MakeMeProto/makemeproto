@@ -16,7 +16,7 @@
   const priceOf = (p) => p.price;
   const off = (p) => (p.was > p.price ? Math.round((1 - p.price / p.was) * 100) : 0);
   // every product has its own page for Google: shop/<name>.html (made by tools/build-products.py); product.html?id=… still works
-  const productUrl = (p) => (p.page || p.slug) ? `shop/${encodeURIComponent(p.page || p.slug)}.html${/[?&]sample=1\b/.test(location.search) ? "?sample=1" : ""}`
+  const productUrl = (p) => (p.page || p.slug) && (!/\.github\.io$/.test(location.hostname) || /[?&]sample=1\b/.test(location.search)) ? `shop/${encodeURIComponent(p.page || p.slug)}.html${/[?&]sample=1\b/.test(location.search) ? "?sample=1" : ""}`
     : `product.html?id=${encodeURIComponent(p.id)}${/[?&]sample=1\b/.test(location.search) ? "&sample=1" : ""}`;
   const colourKey = (c) => String(c.name || "").trim().toLowerCase();
   // delivery always says about 10 days: a product note promising less is not shown
