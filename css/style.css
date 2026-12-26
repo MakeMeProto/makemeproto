@@ -4912,3 +4912,5 @@ body.ssort-on .guide, body.ssort-on .wa-float, body.ssort-on .price-float { opac
 }
 .rv__summary:empty + .rv__btns { border: 0 !important; padding: 0 !important; }
 .pcard--custom .btn { white-space: nowrap; }
+
+.btn .waic { width: 18px; height: 18px; flex: none; }

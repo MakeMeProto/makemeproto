@@ -3370,6 +3370,26 @@ document.addEventListener("DOMContentLoaded", () => $$("[data-loader]").forEach(
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
 })();
 
+/* ---------- WhatsApp buttons: every one is the same green button with the WhatsApp logo on the left ---------- */
+(() => {
+  const ICON = `<svg class="waic" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-2-1.2 7.5 7.5 0 0 1-1.4-1.7c-.1-.2 0-.4.1-.5l.4-.4.2-.4v-.4l-.8-1.9c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4 15 15 0 0 0 1.5.6 3.6 3.6 0 0 0 1.7.1 2.7 2.7 0 0 0 1.8-1.3 2.2 2.2 0 0 0 .2-1.3c-.1-.1-.3-.2-.5-.3Z"/></svg>`;
+  const SEL = '.btn[data-wa], a.btn[href*="wa.me"], a.btn[href*="api.whatsapp"], .btn--wa';
+  function add(b) {
+    if (b.matches(".makeit__chip, .handlink") || b.querySelector("svg.waic, svg") ) return;
+    b.insertAdjacentHTML("afterbegin", ICON);
+    // a 💬 at the start of the words would be a second icon
+    const t = b.querySelector("svg.waic").nextSibling;
+    if (t && t.nodeType === 3) t.nodeValue = t.nodeValue.replace(/^\s*💬\s*/u, " ");
+  }
+  const scan = (root) => (root.matches?.(SEL) ? [root] : [...(root.querySelectorAll?.(SEL) || [])]).forEach(add);
+  const start = () => { scan(document.body); new MutationObserver((ms) => ms.forEach((m) => {
+    const b = m.target.nodeType === 1 && m.target.closest?.(SEL); if (b) add(b);
+    m.addedNodes.forEach((n) => n.nodeType === 1 && scan(n));
+  })).observe(document.body, { childList: true, subtree: true }); };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
+  addEventListener("mmp:lang", () => setTimeout(() => scan(document.body), 0));
+})();
+
 /* ---------- Emoji: Microsoft's Fluent Flat set everywhere (MIT licence) ----------
    Each emoji in the page is wrapped as <span class="emo"> with its Fluent picture as the background; the character
    stays inside (see-through), so copying text and code that reads textContent still work. Pictures come from jsDelivr's
