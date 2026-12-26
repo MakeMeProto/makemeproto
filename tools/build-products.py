@@ -135,6 +135,49 @@ def page_html(template, p):
     return s
 
 
+def feed_xml(products):
+    """google-products.xml: the product list Google Merchant Center reads (free listings in Google Shopping,
+    Images and Search). Merchant Center fetches it once a day; the hourly build keeps it up to date."""
+    x = lambda v: html.escape(str(v if v is not None else ""), quote=False)
+    items = []
+    for p in products:
+        try:
+            price = float(p.get("price") or 0)
+        except (TypeError, ValueError):
+            price = 0
+        if price <= 0:
+            continue
+        try:
+            was = float(p.get("was") or 0)
+        except (TypeError, ValueError):
+            was = 0
+        imgs = [u if u.startswith("http") else SITE + u.lstrip("/") for u in (p.get("images") or p.get("thumbs") or []) if u]
+        if not imgs:
+            continue   # Google won't list a product without a photo
+        url = f"{SITE}shop/{p['page']}.html"
+        desc = re.sub(r"\s+", " ", p.get("description") or f"{p.get('title')}, 3D printed in Ahmedabad and delivered across India.").strip()
+        bits = [
+            f"<g:id>{x(p.get('id'))}</g:id>",
+            f"<g:title>{x(str(p.get('title'))[:150])}</g:title>",
+            f"<g:description>{x(desc[:5000])}</g:description>",
+            f"<g:link>{x(url)}</g:link>",
+            f"<g:image_link>{x(imgs[0])}</g:image_link>",
+            *[f"<g:additional_image_link>{x(u)}</g:additional_image_link>" for u in imgs[1:11]],
+            "<g:availability>in_stock</g:availability>",   # made to order: shown as in stock, with the handling time set in Merchant Center
+            f"<g:price>{(was if was > price else price):.2f} INR</g:price>",
+            *([f"<g:sale_price>{price:.2f} INR</g:sale_price>"] if was > price else []),
+            "<g:brand>MakeMeProto</g:brand>",
+            "<g:condition>new</g:condition>",
+            "<g:identifier_exists>no</g:identifier_exists>",
+            f"<g:product_type>{x(p.get('category') or 'Shop')}</g:product_type>",
+            *([f"<g:material>{x('/'.join(p['materials'][:3]))}</g:material>"] if p.get("materials") else []),
+        ]
+        items.append("    <item>\n      " + "\n      ".join(bits) + "\n    </item>")
+    return ('<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:g="http://base.google.com/ns/1.0">\n  <channel>\n'
+            f"    <title>MakeMeProto Shop</title>\n    <link>{SITE}shop.html</link>\n    <description>3D printed designs by MakeMeProto, Ahmedabad</description>\n"
+            + "\n".join(items) + "\n  </channel>\n</rss>\n"), len(items)
+
+
 def main():
     out = ROOT
     if "--out" in sys.argv:
@@ -153,7 +196,9 @@ def main():
         text = re.sub(r"\s*<url><loc>[^<]*(?:product\.html|/shop/)[^<]*</loc></url>", "", sm.read_text())
         urls = "".join(f"\n  <url><loc>{SITE}shop/{html.escape(p['page'])}.html</loc></url>" for p in products)
         sm.write_text(text.replace("\n</urlset>", urls + "\n</urlset>"))
-    print(f"{len(products)} product pages in {shop}")
+    feed, n = feed_xml(products)
+    (out / "google-products.xml").write_text(feed)
+    print(f"{len(products)} product pages in {shop}, {n} in google-products.xml")
 
 
 if __name__ == "__main__":

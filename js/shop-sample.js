@@ -5,6 +5,7 @@ window.MMP_SHOP_SAMPLE = (() => {
   const P = (o) => Object.assign({ was: 0, materials: ["PLA"], colours: [], options: [], images: [], featured: false, size: "", grams: 0, hours: 0, ships: "About 10 days", personalise: "", tags: [], orders: 0, added: "2026-11-20", description: "" }, o, { thumbs: o.images || [] });
   return {
     ok: true,
+    offers: [{ code: "FIRST10", text: "10% off your first order", min: 499, products: [], once: true }, { code: "LAMP150", text: "₹150 off lamps", min: 0, products: ["P-SAMPLE01"], once: false }],
     promo: { deal: { id: "P-SAMPLE01", slug: "moon-lamp", title: "Moon lamp", thumb: "assets/shop-sample/moon-lamp.jpg", price: 699, was: 1099, ends: new Date(Date.now() + 5.5 * 3600e3).toISOString() } },
     categories: ["Home decor", "Lamps", "Gifts", "Desk & office", "Keychains", "Planters", "Toys & games", "Tools & parts"],
     products: [
@@ -33,7 +34,7 @@ window.MMP_SHOP_SAMPLE = (() => {
       P({ id: "P-SAMPLE07", slug: "bottle-opener", title: "Wall bottle opener", category: "Tools & parts", price: 299, materials: ["PETG"], added: "2026-11-12", description: "Strong PETG with a steel insert." }),
       P({ id: "P-SAMPLE08", slug: "ganesha", title: "Mini Ganesha idol", category: "Gifts", price: 399, orders: 6, stock: 2, featured: false, added: "2026-11-24",
         materials: ["PLA"], colours: [{ name: "Silk gold", hex: "#C9A227" }, { name: "White marble", hex: "#EFEDE7" }], options: [{ name: "8 cm", add: 0 }, { name: "12 cm", add: 250 }], description: "A detailed little idol for the car dashboard or study table." }),
-      P({ id: "P-SAMPLE09", slug: "hero-mask", title: "Hero mask", category: "Gifts", price: 2999, was: 5000, orders: 5, added: "2026-12-10", materials: ["PLA"],
+      P({ id: "P-SAMPLE09", slug: "hero-mask", model: true, title: "Hero mask", category: "Gifts", price: 2999, was: 5000, orders: 5, added: "2026-12-10", materials: ["PLA"],
         colours: [{ name: "Red", hex: "#C8102E" }, { name: "White", hex: "#F4F6FA" }], tags: ["mask", "cosplay"],
         description: "A full-size wearable hero mask, 3D printed and hand-painted. Pick your head size so it fits." }),
       P({ id: "P-SAMPLE10", slug: "photo-lamp", title: "Custom photo lithophane lamp", category: "Lamps", price: 1999, was: 2499, added: "2026-12-20", photoUpload: true,

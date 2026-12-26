@@ -16,7 +16,7 @@
   const priceOf = (p) => p.price;
   const off = (p) => (p.was > p.price ? Math.round((1 - p.price / p.was) * 100) : 0);
   // every product has its own page for Google: shop/<name>.html (made by tools/build-products.py); product.html?id=… still works
-  const productUrl = (p) => (p.page || p.slug) ? `shop/${encodeURIComponent(p.page || p.slug)}.html${/[?&]sample=1\b/.test(location.search) ? "?sample=1" : ""}`
+  const productUrl = (p) => (p.page || p.slug) && (!/\.github\.io$/.test(location.hostname) || /[?&]sample=1\b/.test(location.search)) ? `shop/${encodeURIComponent(p.page || p.slug)}.html${/[?&]sample=1\b/.test(location.search) ? "?sample=1" : ""}`
     : `product.html?id=${encodeURIComponent(p.id)}${/[?&]sample=1\b/.test(location.search) ? "&sample=1" : ""}`;
   const colourKey = (c) => String(c.name || "").trim().toLowerCase();
   // delivery always says about 10 days: a product note promising less is not shown
@@ -44,7 +44,7 @@
     request.then((d) => {
       if (!d || !d.ok || !Array.isArray(d.products)) { if (!products) { products = []; onData(true, true); } return; }
       const same = JSON.stringify(d.products) === JSON.stringify(products) && (d.promo && d.promo.cardButtons) === promo.cardButtons;
-      products = d.products; categories = d.categories || []; promo = d.promo || {};
+      products = d.products; categories = d.categories || []; promo = d.promo || {}; window.mmpLiveOffers = d.offers || []; window.mmpLiveProducts = products; window.renderRecent?.();
       if (window.mmpDeal) mmpDeal(d.promo && d.promo.deal);
       try { if (!SAMPLE) { localStorage.setItem(KEY, JSON.stringify({ t: Date.now(), d })); dispatchEvent(new Event("mmp:site")); } } catch (e) { /* no storage */ }
       if (!same || !cached) onData(true);
@@ -110,7 +110,7 @@
         ${imgs.length > 1 ? `<span class="qv__dots" role="group" aria-label="${"Photos"}">${imgs.map((_, i) => `<button type="button" class="${i === at ? "is-on" : ""}" data-qdot="${i}" aria-label="${"Photo"} ${i + 1}"></button>`).join("")}</span>` : ""}
         <div class="qv__body">
           <div class="qv__head"><div>${custom ? `<p class="qv__kicker hand">${"make it yours"} ✏️</p>` : ""}<h2 class="qv__title">${esc(p.title)}</h2>${short && !custom ? `<p class="qv__short">${esc(short)}</p>` : ""}</div>
-            <p class="qv__price"><b>${inr(price() * qty)}</b>${p.was > p.price ? `<s>${inr((p.was + (opt && opt.add || 0)) * qty)}</s>` : ""}</p></div>
+            <p class="qv__price"><b>${inr(price() * qty)}</b>${p.was > p.price ? `<span class="psave"><s>${inr((p.was + (opt && opt.add || 0)) * qty)}</s><span class="psave__off">${off(p)}% off</span></span>` : ""}</p></div>
           ${(p.options || []).length > 1 ? `<div class="qv__field"><p class="qv__lab">${"Size"}</p><div class="qv__opts" role="group" aria-label="${"Size"}">${p.options.map((o, i) => `<button type="button" class="ochip${o === opt ? " is-on" : ""}" data-qopt="${i}" aria-pressed="${o === opt}">${esc(o.name)}${o.add ? ` <small>+${inr(o.add)}</small>` : ""}</button>`).join("")}</div></div>` : ""}
           ${(p.colours || []).length > 1 ? `<div class="qv__field"><p class="qv__lab">${"Colour"}: <b>${esc(col ? col.name : "")}</b></p><div class="qv__cols" role="group" aria-label="${"Colour"}">${p.colours.map((c, i) => `<button type="button" class="oswatch${c === col ? " is-on" : ""}" data-qcol="${i}" aria-pressed="${c === col}" title="${esc(c.name)}"><i class="cdot" style="--c:${esc(c.hex || "#8E8E8E")}"></i><span class="sr-only">${esc(c.name)}</span></button>`).join("")}</div></div>` : ""}
           ${p.personalise ? `<label class="field qv__field"><span class="qv__lab">${esc(p.personalise)}</span><input type="text" data-qtext maxlength="40" value="${esc(txt)}" placeholder="${"e.g. Aarav"}" autocomplete="off"></label>` : ""}
@@ -269,12 +269,13 @@
         ${p.photoUpload ? `<span class="pcard__custom">📷 ${"your photo"}</span>` : p.personalise ? `<span class="pcard__custom">✏️ ${"add a name"}</span>` : ""}
       </span>
       <span class="pcard__body">
-        <span class="pcard__cat mono">${pct ? `<span class="pcard__off">${pct}% off</span>` : ""}<span>${esc(p.category)}</span></span>
+        <span class="pcard__cat mono"><span>${esc(p.category)}</span></span>
         <span class="pcard__title">${esc(p.title)}</span>
         <span class="pcard__row">
-          <span class="pcard__price">${from && LANG === "en" ? `<small>from</small>` : ""}${inr(p.price)}${from && LANG !== "en" ? `<small>se shuru</small>` : ""}${p.was > p.price ? `<s>${inr(p.was)}</s>` : ""}</span>
+          <span class="pcard__price">${from && LANG === "en" ? `<small>from</small>` : ""}${inr(p.price)}${from && LANG !== "en" ? `<small>se shuru</small>` : ""}</span>
           <span class="pcard__dots">${cols.slice(0, 3).map(dot).join("")}${cols.length > 3 ? `<b>+${cols.length - 3}</b>` : ""}</span>
         </span>
+        ${pct ? `<span class="psave"><s>${inr(p.was)}</s><span class="psave__off">${pct}% off</span></span>` : ""}
         <span class="pcard__meta">${meta}</span>
       </span>
     </a>`;
@@ -285,7 +286,15 @@
         <span class="pcard__emoji" aria-hidden="true">💭</span>
         <span class="pcard__title hand">${T("Jo chahiye woh nahi mila?", "Can't find what you need?")}</span>
         <span class="pcard__ask">${"Send us your idea and we'll design and print it."}</span>
-        <span class="btn btn--accent btn--sm">⚡ ${"Get a custom price"}</span>
+        <span class="btn btn--accent btn--sm">⚡ ${"Custom price"}</span>
+      </span>
+    </a>`;
+  const giftTile = () => `<a class="pcard pcard--custom pcard--gift" href="gift-cards.html">
+      <span class="pcard__customin">
+        <span class="pcard__emoji" aria-hidden="true">🎁</span>
+        <span class="pcard__title hand">${T("Kya dena hai, pata nahi?", "Not sure what to gift?")}</span>
+        <span class="pcard__ask">${T("Gift card do, ₹500 se. Wo khud chunenge.", "Give a gift card from ₹500. They pick the print.")}</span>
+        <span class="btn btn--ink btn--sm">🎁 ${T("Gift card", "Gift card")}</span>
       </span>
     </a>`;
   const skeletons = (n) => Array.from({ length: n }, () => `<span class="pcard pcard--skel" aria-hidden="true"><span class="pcard__top"><span class="pcard__media skel"></span></span><span class="pcard__body"><span class="skel skel--line" style="width:40%"></span><span class="skel skel--line"></span><span class="skel skel--line" style="width:55%"></span></span></span>`).join("");
@@ -435,7 +444,7 @@
         return;
       }
       shown = list; upto = STEP; eager = 0;
-      grid.innerHTML = list.length ? list.slice(0, upto).map(card).join("") + (list.length <= upto ? customTile() : `<span class="pgrid__more" id="shopMore" aria-hidden="true"><span class="spinner"></span></span>`)
+      grid.innerHTML = list.length ? list.slice(0, upto).map(card).join("") + (list.length <= upto ? customTile() + giftTile() : `<span class="pgrid__more" id="shopMore" aria-hidden="true"><span class="spinner"></span></span>`)
         : `<div class="pgrid__empty"><p class="pgrid__emoji" aria-hidden="true">🔍</p><h3>${"Nothing matches"}</h3><p>${"Try fewer filters, or tell us what you're looking for."}</p><button type="button" class="btn btn--ghost" data-clear>${"Clear filters"}</button></div>`;
       $("[data-clear]", grid)?.addEventListener("click", clearAll);
       activeChips(); watchMore();
@@ -445,7 +454,7 @@
       const m = $("#shopMore", grid); if (!m || upto >= shown.length) return;
       const next = shown.slice(upto, upto + STEP); upto += next.length;
       m.insertAdjacentHTML("beforebegin", next.map(card).join(""));
-      if (upto >= shown.length) m.outerHTML = customTile();
+      if (upto >= shown.length) m.outerHTML = customTile() + giftTile();
     }
     // load the next cards when the end of the list is within about a screen (also after a fast fling past it)
     let moreBusy = false;
@@ -593,7 +602,7 @@
     labelSort();
     const closeSort = () => { sortMenu.hidden = true; sortMenu.classList.remove("is-open"); sortBtn.setAttribute("aria-expanded", "false"); document.body.classList.remove("ssort-on"); };
     const openSort = () => {
-      sortMenu.innerHTML = `<p class="ssort__h hand">${"Sort by"}</p>` + [...sort.options].map((o) => `<button type="button" role="option" class="ssort__opt${o.value === sort.value ? " is-on" : ""}" aria-selected="${o.value === sort.value}" data-sort="${o.value}"><span class="ssort__ic" aria-hidden="true">${SORT_ICONS[o.value] || "•"}</span><span>${esc(o.text)}</span><i class="ssort__tick" aria-hidden="true"></i></button>`).join("");
+      sortMenu.innerHTML = `<p class="ssort__h hand">${"Sort by"}</p>` + [...sort.options].map((o) => `<button type="button" role="option" class="ssort__opt${o.value === sort.value ? " is-on" : ""}" aria-selected="${o.value === sort.value}" data-sort="${o.value}"><i class="ssort__tick" aria-hidden="true"></i><span class="ssort__ic" aria-hidden="true">${SORT_ICONS[o.value] || "•"}</span><span class="ssort__txt">${esc(o.text)}</span></button>`).join("");
       const r = sortWrap.getBoundingClientRect(), phone = innerWidth <= 560;
       sortMenu.classList.toggle("is-sheet", phone);
       if (!phone) { sortMenu.style.top = (r.bottom + scrollY + 8) + "px"; sortMenu.style.left = Math.max(12, Math.min(r.right - 260, innerWidth - 272)) + scrollX + "px"; }
@@ -827,6 +836,8 @@
             ${imgs.length ? `<img id="pdpImg" src="${esc(lh(imgs[img] || imgs[0], 900))}"${srcset(imgs[img] || imgs[0], [600, 900, 1400])} sizes="(max-width: 760px) 100vw, 50vw" alt="${esc(p.title)}" fetchpriority="high" decoding="async">` : `<span class="pmedia pmedia--none pdp__none"><span class="pmedia__emoji" aria-hidden="true">${icon(p.category)}</span></span>`}
             ${p.featured ? `<span class="pcard__sticker pcard__sticker--big hand">${"Crowd favourite ⭐"}</span>` : ""}
             ${heart(p, "wish--photo")}
+            <button type="button" class="pdp__sharefab" id="pdpShare" aria-label="${T("Share karo", "Share")}" title="${T("Share karo", "Share")}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 8 5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button>
+            ${p.model ? `<button type="button" class="pdp__3d" data-view3d="${esc(p.id)}"><span class="pdp__3dcube" aria-hidden="true">🧊</span> ${T("3D mein ghumao", "Spin in 3D")}</button>` : ""}
           </div>
           ${imgs.length > 1 ? `<span class="pdp__dots" role="group" aria-label="${"Photos"}">${imgs.map((_, i) => `<button type="button" class="pdp__dot${i === img ? " is-on" : ""}" data-dot="${i}" aria-label="${"Photo"} ${i + 1}"></button>`).join("")}</span>` : ""}
           ${imgs.length > 1 ? `<div class="pdp__thumbs" role="group" aria-label="${"Photos"}">${(p.thumbs || imgs).map((t, i) => `<button type="button" class="pdp__thumb${i === img ? " is-on" : ""}" data-img="${i}" aria-label="${"Photo"} ${i + 1}"><img src="${esc(t)}" alt="" loading="lazy"></button>`).join("")}</div>` : ""}
@@ -836,11 +847,13 @@
           <p class="pcard__cat mono">${icon(p.category)} ${esc(p.category)}</p>
           <h1 class="pdp__title">${esc(p.title)}</h1>
           ${rating ? `<a class="pdp__rating" href="#reviews"><span class="pdp__rate">${rating.average.toFixed(1)} ${window.mmpFace ? mmpFace(rating.average) : "★"}</span><span>${rating.count} ${rating.count === 1 ? "review" : "reviews"}</span></a>` : ""}
-          <p class="pdp__price"><span id="pdpUnit">${inr(unit())}</span>${p.was > p.price ? `<s>${inr(p.was + (sel.option ? sel.option.add || 0 : 0))}</s><span class="pbadge pbadge--sale">−${pct}%</span>` : ""}</p>
+          <p class="pdp__price"><span id="pdpUnit">${inr(unit())}</span>${p.was > p.price ? `<span class="psave"><s>${inr(p.was + (sel.option ? sel.option.add || 0 : 0))}</s><span class="psave__off">${pct}% off</span></span>` : ""}</p>
           ${(() => { const pr = window.mmpPromo ? window.mmpPromo() : {}, t = (pr.qtyTiers || []).slice().sort((a, b) => a.min - b.min);
             return t.length ? `<p class="pdp__tiers">📦 ${t.map((x) => `${x.min}+ ${pr.tierBy === "cart" ? "pieces in cart" : "pieces"}: ${x.pct}% off`).join(" · ")}</p>` : ""; })()}
           ${pct ? `<p class="pdp__deal hand">${"On sale right now! 🎉"}</p>` : ""}
+          <div data-offers></div>
           ${nudges()}
+          ${wearable(p) || /\b(spare|replacement|part|parts|gear|clip|knob|bracket)\b/i.test([p.title, p.category, ...(p.tags || [])].join(" ")) ? `<a class="fitg" href="refund.html" target="_blank" rel="noopener"><span class="fitg__tape" aria-hidden="true"></span><span class="fitg__t"><b class="hand">${T("Fit ki guarantee ✌️", "Fit guaranteed ✌️")}</b><span>${T("Fit nahi hua? Hum free mein theek karenge ya dobara print karenge.", "Doesn't fit? We refit it or reprint it, free.")}</span><u>${T("Kaise kaam karta hai →", "How it works →")}</u></span><svg class="fitg__tapem" viewBox="0 0 90 60" aria-hidden="true"><rect x="4" y="22" width="56" height="34" rx="8"/><circle cx="32" cy="39" r="9"/><path d="M60 30h26v14H60"/><path d="M66 30v5M72 30v8M78 30v5M84 30v8"/></svg></a>` : ""}
 
           <form class="pdp__form" id="pdpForm" novalidate>
             <div class="hp" aria-hidden="true"><label>Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
@@ -896,9 +909,9 @@
             <section class="pdp__sec"><h2 class="pdp__h">${"Specifications"}</h2>
               <table class="pspec"><tbody>${specRows().map(([k, v]) => `<tr><th scope="row">${esc(k)}</th><td>${esc(v)}</td></tr>`).join("")}</tbody></table>
             </section>
+            <section class="pdp__sec pqa" data-qa="${esc(p.id)}"></section>
             <div class="pdp__actions">
               <a class="btn btn--ink pdp__askbtn" id="pdpAsk" href="#" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.3-.4.8-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.8 11.9 11.9 0 0 0 4.6 4c1.7.7 2.4.8 3.2.7.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3Z"/></svg><span>${"Ask a question"}</span></a>
-              <button type="button" class="btn btn--ghost pdp__sharebtn" id="pdpShare"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 8 5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg><span>${"Share"}</span></button>
             </div>
           </div>
         </div>`;
@@ -917,6 +930,7 @@
       }
       $("#pdpAsk").href = waLink(waFormat("Shop question", [["Product", `${p.title} (${p.id})`], ["Link", location.href.split("#")[0]], ["Question", ""]]));
       bind();
+      window.mmpPdpExtras?.(p, box);
     }
 
     // full-screen photo viewer: swipe between photos, tap (or pinch) to zoom in, drag to look around
