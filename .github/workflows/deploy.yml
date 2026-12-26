@@ -36,7 +36,7 @@ jobs:
         run: |
           mkdir -p _site
           cp -r *.html css js assets shop _site/
-          for f in CNAME robots.txt sitemap.xml sw.js manifest.webmanifest .nojekyll; do [ -f "$f" ] && cp "$f" _site/ || true; done
+          for f in CNAME robots.txt sitemap.xml google-products.xml sw.js manifest.webmanifest .nojekyll; do [ -f "$f" ] && cp "$f" _site/ || true; done
           touch _site/.nojekyll
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

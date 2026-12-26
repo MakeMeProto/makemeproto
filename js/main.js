@@ -195,6 +195,29 @@ const waLink = (text) => `https://wa.me/${CONFIG.whatsapp}?text=${encodeURICompo
 let LANG = "hi";
 const T = (hi, en) => (LANG === "en" ? en : hi);
 const original = new WeakMap();
+
+/* ---------- Loader: Proto with a mood instead of "Loading…" (one component, used everywhere) ----------
+   mmpLoader(text, mood): mood = "think" (looking for something), "print" (making / sending), "peek" (slow page).
+   If it takes long he falls asleep and offers a Retry (reloads the page). */
+function mmpLoader(text, mood = "think", small = false) {
+  return `<div class="mload mload--${mood}${small ? " mload--sm" : ""}" role="status" aria-live="polite">
+    <svg class="mload__bot" viewBox="0 0 120 120" aria-hidden="true">
+      <g class="mload__think"><circle cx="96" cy="12" r="3"/><circle cx="106" cy="6" r="4"/><circle cx="116" cy="-2" r="5"/></g>
+      <g class="mload__body">
+        <path class="proto__side" d="M98 36 112 24v62l-14 14Z"/><path class="proto__top" d="M22 36 36 24h76L98 36Z"/>
+        <rect class="proto__front" x="22" y="36" width="76" height="64" rx="6"/><path class="proto__lines" d="M22 56h76M22 76h76"/>
+        <g class="mload__eyes"><g transform="translate(46 60)"><circle r="10" fill="#fff"/><circle class="proto__pupil mload__pupil" r="4.5"/></g><g transform="translate(74 60)"><circle r="10" fill="#fff"/><circle class="proto__pupil mload__pupil" r="4.5"/></g></g>
+        <g class="mload__shut"><path d="M38 61h16M66 61h16"/></g>
+        <path class="mload__mouth" d="M52 82q8 5 16 0"/>
+      </g>
+      <path class="mload__fil" d="M14 114c18-6 30 6 48 0s30-6 46 0"/>
+      <g class="mload__z"><text x="98" y="22">z</text><text x="108" y="10">z</text></g>
+    </svg>
+    <p class="mload__txt hand">${text || T("Ek second…", "One moment…")}</p>
+    <p class="mload__late">${T("Thoda time lag raha hai…", "This is taking a while…")} <button type="button" class="mload__retry" onclick="location.reload()">${T("Phir se try karo ↻", "Retry ↻")}</button></p>
+  </div>`;
+}
+
 function setLang(lang, save) {
   LANG = lang === "en" ? "en" : "hi";
   document.documentElement.lang = LANG === "en" ? "en" : "en-IN";
@@ -229,6 +252,7 @@ function applyConfig() {
   $$("[data-city]").forEach((el) => (el.textContent = CONFIG.city));
   $$("[data-city-full]").forEach((el) => (el.textContent = CONFIG.cityFull));
   $$("[data-phone-text]").forEach((el) => (el.textContent = CONFIG.phoneText));
+  $$("[data-tel]").forEach((el) => { if (hasRealNumber()) el.href = "tel:+" + CONFIG.whatsapp; });
   $$("[data-phone2]").forEach((el) => {
     if (!/^\d{10,15}$/.test(CONFIG.phone2 || "")) { (el.closest("[data-phone2-wrap]") || el).remove(); return; }
     el.textContent = CONFIG.phone2Text;
@@ -1143,6 +1167,12 @@ function initQuote() {
       grams.value = "";
       drop.classList.add("has-file");
       showFileMsg(`✓ ${f.name} · ${model.triangles.toLocaleString("en-IN")} triangles`);
+      if (window.mmpViewer) {
+        const v = document.createElement("button");
+        v.type = "button"; v.className = "pdp__3d pdp__3d--inline"; v.textContent = "🧊 " + T("3D mein dekho", "View in 3D");
+        v.addEventListener("click", async (e) => { e.stopPropagation(); mmpViewer.open({ buffer: await f.arrayBuffer(), title: f.name }); });
+        info.append(" ", v);
+      }
     } catch (e) {
       model = null; fileName = ""; stlFile = null;
       drop.classList.remove("has-file");
@@ -1269,7 +1299,7 @@ function initContact() {
   const hint = $("#contactHint");
   if (!form) return;
   const btn = $('button[type="submit"]', form);
-  if (formsOn()) { btn.textContent = T("Message bhejo 📤", "Send message 📤"); setHint(hint, T("Hum WhatsApp pe jawab denge, aam taur pe kuch ghanton mein.", "We'll reply on WhatsApp, usually within a few hours.")); }
+  if (formsOn()) { btn.textContent = T("Message bhejo 📤", "Send message 📤"); setHint(hint, ""); }
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const name = $("#cName").value.trim();
@@ -1390,8 +1420,10 @@ function initGallery() {
   // Everything on the live Gallery is managed in the Ops app (More → Website gallery), the logo reel included.
   // js/media-data.js is only sample content for test sites (?sample=1).
   const SAMPLE = /\.github\.io$|^localhost$|^127\./.test(location.hostname) && /[?&]sample=1\b/.test(location.search);
-  let list = SAMPLE ? sortMedia(window.MEDIA || []) : [];
-  let loading = !SAMPLE && !!CONFIG.forms?.endpoint;
+  const GKEY = "mmp-gallery";
+  let cached = null; try { cached = SAMPLE ? null : JSON.parse(localStorage.getItem(GKEY) || "null"); } catch (e) { /* private mode */ }
+  let list = SAMPLE ? sortMedia(window.MEDIA || []) : Array.isArray(cached) ? sortMedia(cached) : [];
+  let loading = !SAMPLE && !!CONFIG.forms?.endpoint && !Array.isArray(cached);   // a returning visitor sees last time's list at once
   if (!grid && !vlogList) return;
   let filter = "all", shown = [];
   const box = $("#mediaBox"), stage = $("#mboxStage");
@@ -1413,7 +1445,7 @@ function initGallery() {
     if (grid) {
       shown = list.filter((m) => filter === "all" || m.type === filter);
       grid.innerHTML = shown.length ? shown.map(card).join("")
-        : loading ? `<p class="mgrid__empty">${T("Load ho raha hai…", "Loading…")}</p>`
+        : loading ? mmpLoader(T("Reels dhoondh raha hoon…", "Finding the reels…"), "think")
         : `<p class="mgrid__empty">${T("Yahan abhi kuch nahi hai. Jaldi aayega! 🎬", "Nothing here yet. Coming soon! 🎬")} <a href="https://instagram.com/makemeproto" target="_blank" rel="noopener">${T("Tab tak Instagram pe dekho →", "Meanwhile, see us on Instagram →")}</a></p>`;
       $$("#mediaFilter .mfilter__btn").forEach((b) => {
         const n = b.dataset.filter === "all" ? list.length : list.filter((m) => m.type === b.dataset.filter).length;
@@ -1433,7 +1465,7 @@ function initGallery() {
           ${m.soon ? `<a href="#newsletter" class="btn btn--ghost btn--sm">🔔 ${T("Aane pe batao", "Notify me")}</a>`
             : `<button type="button" class="btn btn--ink btn--sm" data-vlog="${list.indexOf(m)}">▶ ${T("Dekho", "Watch")}</button>`}
         </div>
-      </article>`).join("") || `<p class="mgrid__empty">${T("Pehla episode jaldi! 🎬", "First episode coming soon! 🎬")}</p>`;
+      </article>`).join("") || (loading ? mmpLoader(T("Episodes laa raha hoon…", "Getting the episodes…"), "print") : `<p class="mgrid__empty">${T("Pehla episode jaldi! 🎬", "First episode coming soon! 🎬")}</p>`);
     }
   }
 
@@ -1528,6 +1560,7 @@ function initGallery() {
         // an older backend doesn't know about the logo reel yet: show the built-in one until it's deployed
         const builtIn = res && res.managed ? [] : (window.MEDIA || []).filter((m) => m.builtIn && !items.some((x) => x.id === m.id));
         list = sortMedia(items.concat(builtIn));
+        try { localStorage.setItem(GKEY, JSON.stringify(items.concat(builtIn))); } catch (e) { /* full or private */ }
         loading = false;
         render();
         if (!opened) openFromHash();
@@ -1766,6 +1799,7 @@ function initTrack() {
         <svg class="tx__squig" viewBox="0 0 200 20" aria-hidden="true"><path d="M2 10c12-12 24 12 36 0s24 12 36 0 24 12 36 0 24 12 36 0 24 12 36 0"/></svg>
       </div>
       ${stopped ? `<p class="trackres__banner">${escHtml(r.status)}</p>` : `<div class="tcard__journey"><p class="tcard__kicker mono">${"Your order's journey"}</p><ol class="ts">${story}</ol></div>`}
+      ${sh && sh.payment === "paid" ? mmpGiftCardsHtml(sh.giftCards, r.firstName) + mmpReferHtml(sh.referral) : ""}
       ${r.update ? `<div class="tp__update"><span class="tp__tape" aria-hidden="true"></span><b class="mono">${"Note from us"}</b><p>${escHtml(r.update)}</p></div>` : ""}
       ${(r.photos || []).length ? `<div class="tx__photos"><p class="tx__h hand">${"Fresh from our printer"}</p><div class="tx__strip">${r.photos.slice().reverse().map((ph, i) => `<a href="${escHtml(ph.full)}" target="_blank" rel="noopener" style="--t:${[-3, 2.5, -1.5, 3][i % 4]}deg"><img src="${escHtml(ph.thumb)}" alt="${"Photo of your print"}" loading="lazy"></a>`).join("")}</div></div>` : ""}
       ${stage === 6 ? `<div class="tx__love">
@@ -2010,11 +2044,13 @@ function initReviews() {
     function show(r) {
       if (r) data = r;
       r = data;
-      let items = ((r && r.ok && r.reviews) || []).slice();
+      // the home page shows reviews about MakeMeProto itself; product reviews live on their own product page
+      let items = ((r && r.ok && r.reviews) || []).filter((x) => product || !x.productId);
+      const count = items.length, average = count ? Math.round(items.reduce((s2, x) => s2 + (+x.rating || 0), 0) / count * 10) / 10 : 0;
       if (order === "top") items.sort((a, b) => b.rating - a.rating);
       if (order === "photos") items = items.filter((x) => x.photo).concat(items.filter((x) => !x.photo));
       sum.innerHTML = items.length
-        ? `<span class="rv__stamp"><b>${r.average.toFixed(1)}</b><span class="rv__face" aria-hidden="true">${face(r.average)}</span><span class="hand">${r.count} happy ${r.count === 1 ? "review" : "reviews"}</span></span>`
+        ? `<span class="rv__stamp"><b>${average.toFixed(1)}</b><span class="rv__face" aria-hidden="true">${face(average)}</span><span class="hand">${count} happy ${count === 1 ? "review" : "reviews"}</span></span>`
         : "";
       // sort chips; "With photos" only when a review has one
       if (tools) {
@@ -2036,7 +2072,7 @@ function initReviews() {
       box.hidden = false;
       slider(items.length);
       // the product page shows the rating under the title, like the big shops
-      if (product && items.length) window.dispatchEvent(new CustomEvent("mmp:rating", { detail: { product, average: r.average, count: r.count } }));
+      if (product && items.length) window.dispatchEvent(new CustomEvent("mmp:rating", { detail: { product, average, count } }));
     }
     // reviews swipe sideways like a carousel: arrows, dots, and snap to each note
     function slider(n) {
@@ -2186,7 +2222,7 @@ function initSiteSettings() {
   const page = document.body.dataset.page || "";
   const tag = $(".intro__tag"), tagWas = tag ? { text: tag.innerHTML, hi: tag.getAttribute("data-hi") } : null;
   const lhw = (u, w) => /^https:\/\/lh3\.googleusercontent\.com\//.test(u || "") ? String(u).replace(/=w\d+(-rw)?$/, "") + "=w" + w + "-rw" : u;
-  const productHref = (p) => (p.page || p.slug) ? `shop/${encodeURIComponent(p.page || p.slug)}.html` : `product.html?id=${encodeURIComponent(p.id)}`;
+  const productHref = (p) => (p.page || p.slug) && (!/\.github\.io$/.test(location.hostname) || /[?&]sample=1\b/.test(location.search)) ? `shop/${encodeURIComponent(p.page || p.slug)}.html` : `product.html?id=${encodeURIComponent(p.id)}`;
   const draw = () => {
     const s = siteCfg();
     const home = (s && s.home) || {};
@@ -2210,7 +2246,7 @@ function initSiteSettings() {
           <span class="pcard__body">
             <span class="pcard__cat mono"><span>${escHtml(p.category || "")}</span></span>
             <span class="pcard__title">${escHtml(p.title)}</span>
-            <span class="pcard__row"><span class="pcard__price">${inr(p.price)}${p.was > p.price ? `<s>${inr(p.was)}</s>` : ""}</span></span>
+            <span class="pcard__row"><span class="pcard__price">${inr(p.price)}</span></span>${p.was > p.price ? `<span class="psave"><s>${inr(p.was)}</s><span class="psave__off">${Math.round((1 - p.price / p.was) * 100)}% off</span></span>` : ""}
           </span>
         </a>`).join("");
     }
@@ -2393,7 +2429,7 @@ function initHeroProducts() {
   let chosen = [];
   const render = () => chosen.forEach((p, i) => {
     const a = snaps[i], art = $(".tile__art", a), cap = $(".snap__cap", a);
-    a.href = (p.page || p.slug) ? `shop/${encodeURIComponent(p.page || p.slug)}.html` : `product.html?id=${encodeURIComponent(p.id)}`;
+    a.href = (p.page || p.slug) && (!/\.github\.io$/.test(location.hostname) || /[?&]sample=1\b/.test(location.search)) ? `shop/${encodeURIComponent(p.page || p.slug)}.html` : `product.html?id=${encodeURIComponent(p.id)}`;
     a.classList.add("snap--product");
     art.innerHTML = `<img src="${escHtml(p.thumbs[0])}" alt="${escHtml(p.title)}" decoding="async" fetchpriority="${i ? "auto" : "high"}">`;
     cap.innerHTML = `<b>${escHtml(p.title)}</b><i class="mono">${inr(p.price)}${p.options && p.options.length ? "+" : ""}</i>`;
@@ -2477,6 +2513,11 @@ function initGuide() {
   const calm = protoCalm();
   if (calm && /^(cart|checkout|ordered|product)$/.test(document.body.dataset.page || "")) { g.remove(); return; }
   if (calm) { g.classList.add("calm"); g.classList.remove("right", "g-drop"); }
+  // phones: wherever the visitor last dropped him, he stays (saved for this visit)
+  const POS = "mmp-proto-pos";
+  if (calm) { try { const p = JSON.parse(sessionStorage.getItem(POS) || "null");
+    if (p) { g.classList.add("free", "moved"); g.style.left = Math.min(innerWidth - 60, p.x) + "px"; g.style.top = Math.min(innerHeight - 70, Math.max(64, p.y)) + "px"; g.style.bottom = "auto"; g.style.right = "auto"; }
+  } catch (e) { /* private mode */ } }
   const greeted = () => { try { return sessionStorage.getItem("mmp-proto-hi") === "1"; } catch (e) { return false; } };
   const text = $("#guideText"), cta = $("#guideCta"), bubble = $("#guideBubble");
   const P = () => window.mmpPrinter;
@@ -2498,6 +2539,7 @@ function initGuide() {
     "page-community": ["Printer hai? Adda join karo, free help 🧡", "Got a printer? Join the Adda, free help 🧡"],
     "page-about": ["Hum dono se milo 👋 Polaroid pe tap karo", "Meet us both 👋 Tap a polaroid"],
     "page-careers": ["Pasand ka role chuno, apply karo 💼", "Pick a role and apply 💼"],
+    "page-gifts": ["Amount chuno, message likho, ho gaya 🎁", "Pick an amount, add a note, done 🎁"],
     "page-track": ["Reference aur number daalo, main dhoondhta hoon 🔍", "Enter your reference and number, I'll find it 🔍"],
     "page-404": ["Main bhi dhoond raha hoon 🔍 Neeche wale links try karo!", "I'm looking for it too 🔍 Try the links below!"],
     "page-media": ["Koi bhi reel tap karo, yahin chalegi 🎬", "Tap any reel to play it right here 🎬"],
@@ -2731,7 +2773,13 @@ function initGuideFun() {
     hi.style.setProperty("--hx", shift + "px");
   }
   window.fitGuideBubble = fit;
-  addEventListener("resize", () => { if (g.classList.contains("moved")) snap(false); fit(); });
+  addEventListener("resize", () => {
+    if (g.classList.contains("free")) {           // phones: keep his spot, just keep him on screen
+      const r = g.getBoundingClientRect();
+      g.style.left = Math.max(4, Math.min(innerWidth - W() - 4, r.left)) + "px"; g.style.top = Math.max(64, Math.min(innerHeight - H() - 8, r.top)) + "px";
+    } else if (g.classList.contains("moved")) snap(false);
+    fit();
+  });
 
   /* drag him anywhere; he glides to the nearest side */
   let drag = null, justDragged = false;
@@ -2747,7 +2795,7 @@ function initGuideFun() {
     setTimeout(() => { g.classList.remove("snapping"); fit(); }, 520);
   }
   bot.addEventListener("pointerdown", (e) => {
-    if (e.button !== 0 || g.classList.contains("calm")) return;   // on phones he stays parked; tap to talk
+    if (e.button !== 0) return;
     const r = g.getBoundingClientRect();
     drag = { x: e.clientX, y: e.clientY, ox: e.clientX - r.left, oy: e.clientY - r.top, moved: false, id: e.pointerId };
   });
@@ -2757,7 +2805,8 @@ function initGuideFun() {
     if (!drag.moved) {
       drag.moved = true;
       const r = g.getBoundingClientRect();
-      g.classList.add("dragging", "moved"); g.classList.remove("snapping");
+      g.classList.add("dragging", "moved"); g.classList.remove("snapping", "tucked");
+      if (g.classList.contains("calm")) g.classList.add("free");
       g.style.left = r.left + "px"; g.style.top = r.top + "px"; g.style.bottom = "auto"; g.style.right = "auto";
       bub.classList.remove("show");
       pop("Weee! 🎢", "Weee! 🎢", 4000);
@@ -2765,6 +2814,7 @@ function initGuideFun() {
     }
     g.style.left = Math.max(4, Math.min(innerWidth - W() - 4, e.clientX - drag.ox)) + "px";
     g.style.top = Math.max(64, Math.min(innerHeight - H() - 8, e.clientY - drag.oy)) + "px";
+    if (g.classList.contains("free")) { try { sessionStorage.setItem("mmp-proto-pos", JSON.stringify({ x: parseInt(g.style.left, 10), y: parseInt(g.style.top, 10) })); } catch (_) {} }
     fit();
   });
   addEventListener("pointerup", (e) => {
@@ -2775,7 +2825,12 @@ function initGuideFun() {
     g.classList.remove("dragging");
     pinned = true;                                   // the visitor chose this place; respect it
     g.classList.remove("stack-above", "stack-below");
-    snap(true); rest();
+    if (g.classList.contains("calm")) {              // phones: he stays exactly where he was dropped
+      const r = g.getBoundingClientRect();
+      g.classList.toggle("right", r.left + W() / 2 > innerWidth / 2);
+      try { sessionStorage.setItem("mmp-proto-pos", JSON.stringify({ x: Math.round(r.left), y: Math.round(r.top) })); } catch (_) {}
+      fit();
+    } else { snap(true); rest(); }
     act("land", 600); pop("Nayi jagah, mast! 😎", "Nice spot! 😎");
   });
   fit();
@@ -3208,6 +3263,370 @@ document.addEventListener("DOMContentLoaded", () => {
   initReveal();
 });
 
+/* static "loading" spots in the page get Proto too */
+document.addEventListener("DOMContentLoaded", () => $$("[data-loader]").forEach((el) => { el.outerHTML = mmpLoader(el.dataset.loader, el.dataset.mood || "think"); }));
+
+/* ---------- Consent: one checkbox for every form that sends us personal details ----------
+   Added automatically to the forms listed in FORMS (also ones drawn later, like checkout). The form can't be sent
+   until it's ticked; the message under it says why. Change the wording in one place: TEXT. */
+(() => {
+  const L = (href, en, hi) => `<a href="${href}" target="_blank" rel="noopener">${T(hi || en, en)}</a>`;
+  const TEXT = {
+    send: () => T(`Mujhe ${L("terms.html", "Terms")} aur ${L("privacy.html", "Privacy Policy")} manzoor hai.`, `I agree to the ${L("terms.html", "Terms")} and ${L("privacy.html", "Privacy Policy")}.`),
+    apply: () => T(`Mujhe ${L("privacy.html#keep", "Privacy Policy")} manzoor hai. Application 12 mahine tak rakhte hain.`, `I agree to the ${L("privacy.html#keep", "Privacy Policy")}. We keep applications for up to 12 months.`),
+    subscribe: () => T(`Mahine mein ek email chahiye. ${L("privacy.html#newsletter", "Privacy Policy")} manzoor hai, unsubscribe ek click mein.`, `Send me one email a month. I agree to the ${L("privacy.html#newsletter", "Privacy Policy")}; unsubscribe in one click.`),
+    order: () => T(`Mujhe ${L("terms.html", "Terms")}, ${L("refund.html", "Refund policy")} aur ${L("privacy.html", "Privacy Policy")} manzoor hai.`, `I agree to the ${L("terms.html", "Terms")}, ${L("refund.html", "Refund policy")} and ${L("privacy.html", "Privacy Policy")}.`),
+    review: () => T(`Mera review aur pehla naam website pe dikh sakta hai. ${L("privacy.html", "Privacy Policy")} manzoor hai.`, `My review and first name can be shown on the website. I agree to the ${L("privacy.html", "Privacy Policy")}.`),
+  };
+  const FORMS = [
+    ["[data-newsletter]", "subscribe"], ["#jobForm", "apply"], ["#contactForm", "send"], ["#addaForm", "send"], ["#bulkForm", "send"],
+    ["#orderForm", "order"], ["#cpWa", "order"], ["#pdpForm", "order"], ["[data-rv-form]", "review"],
+    ["#priceAlert", "send"], ["[data-retform]", "send"], ["[data-qa-form]", "send"],
+  ];
+  const TICK = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  function add(form, kind) {
+    if (form.querySelector(".consent")) return;
+    const btn = form.querySelector('button[type="submit"], button:not([type])');
+    const el = document.createElement("label");
+    el.className = "consent"; el.dataset.kind = kind;
+    el.innerHTML = `<input type="checkbox" name="consent" required><span class="consent__box">${TICK}</span><span class="consent__text">${TEXT[kind]()}</span>`;
+    const row = btn && btn.closest(".subscribe__label");
+    if (row) row.after(el);                     // newsletter: under the email row
+    else if (btn) (btn.closest(".consent-before") || btn).before(el);
+    else form.appendChild(el);
+    el.querySelector("input").addEventListener("change", () => { el.classList.remove("is-err"); el.querySelector(".consent__err")?.remove(); });
+  }
+  function scan(root) { FORMS.forEach(([sel, kind]) => { (root.matches?.(sel) ? [root] : []).concat([...(root.querySelectorAll?.(sel) || [])]).forEach((f) => f.tagName === "FORM" && add(f, kind)); }); }
+  // a form with an unticked box never reaches its own send code
+  document.addEventListener("submit", (e) => {
+    const box = e.target.querySelector?.(".consent input");
+    if (!box || box.checked) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    const el = box.closest(".consent");
+    el.classList.remove("is-err"); void el.offsetWidth; el.classList.add("is-err");
+    if (!el.querySelector(".consent__err")) el.insertAdjacentHTML("beforeend", `<span class="consent__err" role="alert">${T("Pehle ye box tick karo 👆", "Please tick this box first 👆")}</span>`);
+    box.focus({ preventScroll: true }); el.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, true);
+  addEventListener("mmp:lang", () => $$(".consent").forEach((el) => { const t = el.querySelector(".consent__text"); if (t && TEXT[el.dataset.kind]) t.innerHTML = TEXT[el.dataset.kind](); }));
+  const start = () => { scan(document.body); new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => n.nodeType === 1 && scan(n)))).observe(document.body, { childList: true, subtree: true }); };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
+})();
+
+/* =========================================================
+   Shop extras (shared components): recently viewed, offers on product pages, product questions,
+   3D viewer, gift card + referral cards
+   ========================================================= */
+const mmpFeed = () => { try { const c = JSON.parse(localStorage.getItem("mmp-shop") || "null"); return (c && c.d) || {}; } catch (e) { return {}; } };
+const mmpHref = (p) => (p.page || p.slug) && (!/\.github\.io$/.test(location.hostname) || /[?&]sample=1\b/.test(location.search)) ? `shop/${encodeURIComponent(p.page || p.slug)}.html` : `product.html?id=${encodeURIComponent(p.id)}`;
+const mmpLhw = (u, w) => /^https:\/\/lh3\.googleusercontent\.com\//.test(u || "") ? String(u).replace(/=w\d+(-rw)?$/, "") + "=w" + w + "-rw" : u;
+// one small product card (home picks, recently viewed)
+function miniCard(p) {
+  return `<a class="pcard" href="${mmpHref(p)}">
+    <span class="pcard__top"><span class="pcard__media pmedia">${p.thumbs && p.thumbs[0]
+      ? `<img src="${escHtml(mmpLhw(p.thumbs[0], 400))}" alt="${escHtml(p.title)}" loading="lazy" decoding="async" onload="this.classList.add('is-in')">`
+      : `<span class="pmedia__emoji" aria-hidden="true">🎁</span>`}</span></span>
+    <span class="pcard__body">
+      <span class="pcard__cat mono"><span>${escHtml(p.category || "")}</span></span>
+      <span class="pcard__title">${escHtml(p.title)}</span>
+      <span class="pcard__row"><span class="pcard__price">${inr(p.price)}</span></span>${p.was > p.price ? `<span class="psave"><s>${inr(p.was)}</s><span class="psave__off">${Math.round((1 - p.price / p.was) * 100)}% off</span></span>` : ""}
+    </span>
+  </a>`;
+}
+
+/* ---------- Recently viewed: the last products opened in this browser ---------- */
+window.mmpRecent = {
+  KEY: "mmp-recent",
+  list() { try { const l = JSON.parse(localStorage.getItem(this.KEY) || "[]"); return Array.isArray(l) ? l : []; } catch (e) { return []; } },
+  add(id) { if (!id) return; try { localStorage.setItem(this.KEY, JSON.stringify([id, ...this.list().filter((x) => x !== id)].slice(0, 12))); } catch (e) { /* private mode */ } renderRecent(); },
+  clear() { try { localStorage.removeItem(this.KEY); } catch (e) { /* private mode */ } renderRecent(); },
+};
+function renderRecent() {
+  const all = window.mmpLiveProducts || mmpFeed().products || [];
+  $$("[data-recent]").forEach((sec) => {
+    const skip = sec.dataset.recentSkip || "";
+    const items = mmpRecent.list().filter((id) => id !== skip).map((id) => all.find((p) => p.id === id)).filter(Boolean).slice(0, 8);
+    sec.hidden = !items.length;
+    const grid = $("[data-recent-grid]", sec);
+    if (grid) grid.innerHTML = items.map((p, i) => `<a class="rpol" href="${mmpHref(p)}" style="--t:${[-3, 2, -1.5, 3, -2.5, 1.5][i % 6]}deg">
+        <span class="rpol__img">${p.thumbs && p.thumbs[0] ? `<img src="${escHtml(mmpLhw(p.thumbs[0], 360))}" alt="" loading="lazy" decoding="async">` : `<span aria-hidden="true">🎁</span>`}</span>
+        <span class="rpol__t hand">${escHtml(p.title)}</span>
+        <span class="rpol__p">${inr(p.price)}${p.was > p.price ? ` <s>${inr(p.was)}</s>` : ""}</span>
+      </a>`).join("");
+  });
+}
+document.addEventListener("DOMContentLoaded", renderRecent);
+addEventListener("mmp:site", renderRecent);
+document.addEventListener("click", (e) => { if (e.target.closest("[data-recent-clear]")) mmpRecent.clear(); });
+
+/* ---------- Product page extras (called by the shop after it draws the page) ---------- */
+window.mmpPdpExtras = (p, box) => {
+  mmpRecent.add(p.id);
+  const sec = $("[data-recent]"); if (sec) { sec.dataset.recentSkip = p.id; renderRecent(); }
+  // offers: coupons the owner chose to show (Ops app → Coupons → "Show on product pages")
+  const off = $("[data-offers]", box);
+  if (off) {
+    const list = (window.mmpOffers ? mmpOffers() : []).filter((o) => !(o.products || []).length || o.products.indexOf(p.id) >= 0);
+    const cur = window.mmpCart ? mmpCart.coupon() : "";
+    off.innerHTML = list.length ? `<div class="offers"><p class="offers__h hand">${T("Aapke liye offers", "Offers for you")} <svg viewBox="0 0 40 20" aria-hidden="true"><path d="M2 6c10 10 22 12 34 4m0 0-7-1m7 1-3 7"/></svg></p>
+      <div class="offers__row">${list.map((o, i) => `<div class="ticket${cur === o.code ? " is-on" : ""}" style="--n:${["#fff1a8", "#d7f4e8", "#ffd9cf", "#e6dcfa"][i % 4]}">
+        <span class="ticket__main"><b class="ticket__off">${escHtml(o.text)}</b><small>${[o.min ? T(`₹${o.min}+ ke order pe`, `on orders of ₹${o.min}+`) : T("har order pe", "on any order"), o.once ? T("ek baar", "once each") : ""].filter(Boolean).join(" · ")}</small></span>
+        <button type="button" class="ticket__stub" data-offer="${escHtml(o.code)}" aria-label="${T("Code lagao", "Use code")} ${escHtml(o.code)}"><span class="ticket__code mono">${escHtml(o.code)}</span><span class="ticket__tap hand">${T("tap karo", "tap to use")}</span><span class="ticket__stamp hand" aria-hidden="true">${T("lag gaya!", "applied!")}</span></button>
+      </div>`).join("")}</div></div>` : "";
+  }
+  // 3D viewer
+  $("[data-view3d]", box)?.addEventListener("click", () => mmpViewer.open({ product: p.id, title: p.title, hex: (p.colours || [])[0] && p.colours[0].hex }));
+  // questions
+  const qa = $("[data-qa]", box); if (qa) initQA(qa, p);
+};
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-offer]"); if (!b || !window.mmpCart) return;
+  mmpCart.setCoupon(b.dataset.offer);
+  $$("[data-offer]").forEach((x) => x.closest(".ticket")?.classList.toggle("is-on", x === b));
+  toast({ icon: "🏷️", title: `${b.dataset.offer} ${T("lag jaayega", "will be applied")}`, text: T("Checkout pe discount dikhega.", "You'll see the discount at checkout."), timeout: 3500 });
+});
+
+/* ---------- Product questions: answered ones show here; new ones go to the Ops app (Inbox → Questions) ---------- */
+function initQA(sec, p) {
+  sec.innerHTML = `<div class="pqa__head"><h2 class="pdp__h">${T("Sawaal aur jawaab", "Questions & answers")}</h2><span class="pqa__count mono" data-qa-count hidden></span></div>
+    <div class="pqa__list" data-qa-list>${mmpLoader(T("Sawaal dhoondh raha hoon…", "Finding questions…"), "think", true)}</div>
+    <div class="pqa__ask"><span class="pqa__askt"><b class="hand">${T("Kuch aur jaanna hai?", "Still wondering something?")}</b><small>${T("Hum khud jawab dete hain, aksar usi din.", "We answer ourselves, usually the same day.")}</small></span>
+      <span class="pqa__btns"><button type="button" class="btn btn--ink btn--sm" data-qa-open aria-expanded="false">✍️ ${T("Sawaal likho", "Write a question")}</button></span></div>
+    <form class="pqa__form" data-qa-form hidden novalidate>
+      <div class="hp" aria-hidden="true"><label>Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+      <label class="field"><span>${T("Aapka sawaal", "Your question")}</span><textarea name="question" rows="3" maxlength="400" required placeholder="${T("Jaise: kitna bhaari hai? Paani mein rakh sakte hain?", "e.g. How heavy is it? Can it hold water?")}"></textarea></label>
+      <div class="field-row">
+        <label class="field"><span>${T("Aapka naam", "Your name")}</span><input type="text" name="name" maxlength="40" autocomplete="name" required></label>
+        <label class="field"><span>WhatsApp <em>(${T("optional, jawab aane pe batayenge", "optional, we'll tell you when it's answered")})</em></span><input type="tel" name="phone" maxlength="15" inputmode="tel" autocomplete="tel" placeholder="98765 43210"></label>
+      </div>
+      <p class="pqa__hint" data-qa-hint role="status"></p>
+      <button type="submit" class="btn btn--accent">📤 ${T("Sawaal bhejo", "Send question")}</button>
+    </form>`;
+  const list = $("[data-qa-list]", sec), form = $("[data-qa-form]", sec), open = $("[data-qa-open]", sec), hint = $("[data-qa-hint]", sec);
+  // one place to ask: the WhatsApp button moves in here, next to "Write a question"
+  const wa = $("#pdpAsk");
+  if (wa) { wa.className = "btn btn--ghost btn--sm pqa__wa"; const l = $("span", wa); if (l) l.textContent = T("WhatsApp pe poocho", "Ask on WhatsApp"); open.after(wa); }
+  const draw = (qs) => {
+    const cnt = $("[data-qa-count]", sec); if (cnt) { cnt.hidden = !qs.length; cnt.textContent = qs.length; }
+    list.innerHTML = qs.length ? qs.map((q, i) => `<article class="qa">
+        <div class="qa__row"><span class="qa__av" style="--n:${["#fff1a8", "#d7f4e8", "#ffd9cf", "#e6dcfa"][i % 4]}" aria-hidden="true">${escHtml((q.name || "?").trim().charAt(0).toUpperCase())}</span>
+          <div class="qa__bub"><p>${escHtml(q.q)}</p><small class="mono">${escHtml(q.name)}${q.date ? " · " + escHtml(q.date) : ""}</small></div></div>
+        <div class="qa__row qa__row--us"><div class="qa__bub qa__bub--us"><p>${escHtml(q.a)}</p><small class="hand">${T("— MakeMeProto team", "— the MakeMeProto team")}</small></div><span class="qa__me" aria-hidden="true"><i></i><i></i></span></div>
+      </article>`).join("")
+      : `<div class="pqa__empty"><span class="qa__me qa__me--big" aria-hidden="true"><i></i><i></i></span><p class="hand">${T("Abhi tak koi sawaal nahi. Pehla aap poocho! 🙋", "No questions yet. Be the first to ask! 🙋")}</p></div>`;
+  };
+  if (CONFIG.forms && CONFIG.forms.endpoint) postEntry({ form: "questions", product: p.id }).then((r) => draw((r && r.ok && r.questions) || [])).catch(() => draw([]));
+  else draw([]);
+  open.addEventListener("click", () => { form.hidden = !form.hidden; open.setAttribute("aria-expanded", String(!form.hidden)); if (!form.hidden) $("textarea", form).focus(); });
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const f = new FormData(form), question = String(f.get("question") || "").trim(), name = String(f.get("name") || "").trim();
+    if (question.length < 8) { setHint(hint, T("Apna sawaal thoda detail mein likho.", "Write your question in a few words."), true); return; }
+    if (name.length < 2) { setHint(hint, T("Apna naam likho 🙂", "Please add your name 🙂"), true); return; }
+    const btn = $('button[type="submit"]', form); busy(btn, true, T("Bhej rahe hain…", "Sending…"));
+    try {
+      const r = await postEntry({ form: "ask", product: p.id, question, name, phone: String(f.get("phone") || ""), website: honeypot(form) });
+      if (r && r.ok) { form.reset(); form.hidden = true; open.setAttribute("aria-expanded", "false"); toast({ icon: "🙌", title: T("Sawaal mil gaya!", "Question sent!"), text: T("Jawab jald yahan dikhega.", "The answer will show here soon."), timeout: 5000 }); }
+      else setHint(hint, (r && r.message) || T("Bhej nahi paaye. Phir se try karo.", "Couldn't send. Please try again."), true);
+    } catch (err) { setHint(hint, T("Bhej nahi paaye. Phir se try karo.", "Couldn't send. Please try again."), true); }
+    busy(btn, false);
+  });
+}
+
+/* ---------- 3D viewer: spin a product's model (from the shop) or your own STL (Instant price) ---------- */
+window.mmpViewer = (() => {
+  const THREE_URL = "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
+  let THREE = null;
+  function stlPositions(buf) {
+    const dv = new DataView(buf), n = buf.byteLength >= 84 ? dv.getUint32(80, true) : 0;
+    if (n && 84 + n * 50 === buf.byteLength) {
+      const pos = new Float32Array(n * 9); let o = 84;
+      for (let t = 0; t < n; t++) { o += 12; for (let k = 0; k < 9; k++) { pos[t * 9 + k] = dv.getFloat32(o, true); o += 4; } o += 2; }
+      return pos;
+    }
+    const txt = new TextDecoder().decode(new Uint8Array(buf)), out = [], re = /vertex\s+([-\d.eE+]+)\s+([-\d.eE+]+)\s+([-\d.eE+]+)/g; let m;
+    while ((m = re.exec(txt))) out.push(+m[1], +m[2], +m[3]);
+    if (!out.length) throw new Error("empty");
+    return new Float32Array(out);
+  }
+  async function open({ product, buffer, title, hex }) {
+    const d = document.createElement("div");
+    d.className = "v3d"; d.setAttribute("role", "dialog"); d.setAttribute("aria-modal", "true"); d.setAttribute("aria-label", T("3D mein dekho", "View in 3D"));
+    d.innerHTML = `<div class="v3d__box"><div class="v3d__top"><p class="v3d__title hand">🧊 ${escHtml(title || T("Aapka model", "Your model"))}</p><button type="button" class="v3d__x" aria-label="${T("Band karo", "Close")}">✕</button></div>
+      <div class="v3d__stage">${mmpLoader(T("Model laa raha hoon…", "Loading the model…"), "print")}</div>
+      <p class="v3d__tip">${T("Ghumane ke liye drag karo · zoom ke liye pinch/scroll", "Drag to turn · pinch or scroll to zoom")}</p></div>`;
+    document.body.appendChild(d); document.body.classList.add("v3d-on");
+    let stop = false, renderer = null;
+    const close = () => { stop = true; renderer?.dispose(); d.remove(); document.body.classList.remove("v3d-on"); removeEventListener("keydown", esc); };
+    const esc = (e) => { if (e.key === "Escape") close(); };
+    addEventListener("keydown", esc);
+    $(".v3d__x", d).addEventListener("click", close);
+    d.addEventListener("click", (e) => { if (e.target === d) close(); });
+    const stage = $(".v3d__stage", d);
+    try {
+      if (!buffer) {
+        const r = await postEntry({ form: "model", product });
+        if (!r || !r.ok || !r.b64) throw new Error("none");
+        const bin = atob(r.b64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+        buffer = u8.buffer;
+      }
+      THREE = THREE || await import(THREE_URL);
+      if (stop) return;
+      const pos = stlPositions(buffer), g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.computeVertexNormals(); g.computeBoundingBox();
+      const bb = g.boundingBox, c = new THREE.Vector3(), size = new THREE.Vector3(); bb.getCenter(c); bb.getSize(size);
+      g.translate(-c.x, -c.y, -c.z); g.rotateX(-Math.PI / 2);   // STL files are usually Z-up
+      const r0 = Math.max(size.x, size.y, size.z) || 1;
+      stage.innerHTML = "";
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+      stage.appendChild(renderer.domElement);
+      const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(35, 1, r0 / 100, r0 * 20);
+      const accent = hex || getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#FF5A1F";
+      const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: accent, roughness: .55, metalness: .05 }));
+      scene.add(mesh, new THREE.HemisphereLight(0xffffff, 0x444444, 1.2));
+      const sun = new THREE.DirectionalLight(0xffffff, 1.4); sun.position.set(1, 2, 1.5); scene.add(sun);
+      let rx = .45, ry = .6, dist = r0 * 2.2, drag = null, pinch = 0, last = performance.now();
+      const pts = new Map();
+      const fit = () => { const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); };
+      fit(); addEventListener("resize", fit);
+      const el = renderer.domElement; el.style.touchAction = "none";
+      el.addEventListener("pointerdown", (e) => { pts.set(e.pointerId, [e.clientX, e.clientY]); drag = [e.clientX, e.clientY]; el.setPointerCapture(e.pointerId); });
+      el.addEventListener("pointermove", (e) => {
+        if (!pts.has(e.pointerId)) return;
+        pts.set(e.pointerId, [e.clientX, e.clientY]);
+        if (pts.size === 2) { const [a, b] = [...pts.values()], dd = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) dist = Math.max(r0 * .8, Math.min(r0 * 8, dist * pinch / dd)); pinch = dd; return; }
+        if (drag) { ry += (e.clientX - drag[0]) * .01; rx = Math.max(-1.4, Math.min(1.4, rx + (e.clientY - drag[1]) * .01)); drag = [e.clientX, e.clientY]; last = performance.now(); }
+      });
+      const up = (e) => { pts.delete(e.pointerId); if (pts.size < 2) pinch = 0; if (!pts.size) drag = null; };
+      el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
+      el.addEventListener("wheel", (e) => { e.preventDefault(); dist = Math.max(r0 * .8, Math.min(r0 * 8, dist * (1 + Math.sign(e.deltaY) * .1))); }, { passive: false });
+      const loop = (t) => {
+        if (stop) return;
+        if (!drag && t - last > 1500) ry += .006;   // turns slowly by itself until touched
+        cam.position.set(dist * Math.cos(rx) * Math.sin(ry), dist * Math.sin(rx), dist * Math.cos(rx) * Math.cos(ry)); cam.lookAt(0, 0, 0);
+        renderer.render(scene, cam); requestAnimationFrame(loop);
+      };
+      requestAnimationFrame(loop);
+    } catch (e) {
+      console.error(e);
+      stage.innerHTML = `<p class="v3d__err">${T("3D model khul nahi paaya. Photos dekho, ya WhatsApp pe poocho.", "The 3D model couldn't open. See the photos, or ask us on WhatsApp.")}</p>`;
+    }
+  }
+  return { open };
+})();
+
+/* ---------- Gift card and referral cards (order confirmation and Track order) ---------- */
+function mmpGiftCardsHtml(list, buyer) {
+  if (!list || !list.length) return "";
+  return `<section class="gcodes"><h2 class="gcodes__h">🎁 ${T("Aapke gift card", "Your gift cards")}</h2>
+    <p class="gcodes__sub">${T("Har card ka code neeche hai. WhatsApp pe bhejo ya copy karo.", "Each card's code is below. Send it on WhatsApp or copy it.")}</p>
+    ${list.map((g) => { const msg = `🎁 ${g.to ? `Hi ${g.to}! ` : ""}${g.from || buyer ? `${g.from || buyer} sent you` : "Here's"} a MakeMeProto gift card worth ₹${Number(g.amount).toLocaleString("en-IN")}!${g.message ? `\n\n“${g.message}”` : ""}\n\nYour code: ${g.code}\nUse it at checkout on makemeproto.com (valid till ${g.till}).`;
+      return `<div class="gcard"><div class="gcard__face"><span class="gcard__ribbon" aria-hidden="true"></span><span class="gcard__logo">make<b>me</b>proto</span><b class="gcard__amt">₹${Number(g.amount).toLocaleString("en-IN")}</b><span class="gcard__code mono">${escHtml(g.code)}</span>${g.to ? `<span class="gcard__to hand">${T("For", "For")} ${escHtml(g.to)}</span>` : ""}</div>
+        <div class="gcard__btns"><a class="btn btn--sm btn--wa" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">${T("WhatsApp pe bhejo", "Send on WhatsApp")}</a><button type="button" class="btn btn--sm btn--ghost" data-copy="${escHtml(g.code)}">📋 ${T("Code copy", "Copy code")}</button></div></div>`; }).join("")}
+  </section>`;
+}
+function mmpReferHtml(code) {
+  if (!code) return "";
+  const msg = `I order my 3D prints from MakeMeProto 🧡 Use my code ${code} and get ₹100 off your first order: ${location.origin.replace(/\/$/, "")}/shop.html`;
+  return `<section class="rcard"><span class="rcard__tape" aria-hidden="true"></span><p class="rcard__kick hand">${T("Dost ko batao, dono ko ₹100 🎉", "Tell a friend, you both get ₹100 🎉")}</p>
+    <div class="rcard__duo" aria-hidden="true"><span class="rcard__mini" style="--t:-4deg"><small class="mono">${T("aap", "you")}</small><b>₹100</b></span><svg viewBox="0 0 70 34"><path d="M4 22C18 2 48 2 64 18m0 0-8-2m8 2-2-8M66 14C52 32 22 32 6 16"/></svg><span class="rcard__mini" style="--t:4deg;--n:#d7f4e8"><small class="mono">${T("dost", "friend")}</small><b>₹100</b></span></div>
+    <p class="rcard__t">${T("Aapka referral code", "Your referral code")}</p><p class="rcard__code mono">${escHtml(code)}</p>
+    <p class="rcard__how">${T("Dost ko pehle order pe ₹100 off. Unka order hote hi aapko ₹100 ka code WhatsApp pe.", "Your friend gets ₹100 off their first order. When they order, you get a ₹100 code on WhatsApp.")}</p>
+    <div class="rcard__btns"><a class="btn btn--sm btn--wa" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">${T("Dost ko bhejo", "Share with a friend")}</a><button type="button" class="btn btn--sm btn--ghost" data-copy="${escHtml(code)}">📋 ${T("Code copy", "Copy code")}</button></div></section>`;
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-copy]"); if (!b) return;
+  const t = b.dataset.copy;
+  (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast({ icon: "📋", title: T("Copy ho gaya", "Copied"), text: t, timeout: 2500 }))
+    .catch(() => { prompt(T("Copy karo:", "Copy this:"), t); });
+});
+
+/* ---------- Dropdowns: our own picker instead of the phone's built-in popup ----------
+   The real <select> stays (it holds the value and keeps forms working); a see-through button on top opens a menu in
+   the site's style: a sheet from the bottom on phones, a small card under the field on laptops. */
+(() => {
+  const EMO = /^(\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*)\s*/u;
+  let menu, cur;
+  function close() {
+    if (!menu || menu.hidden) return;
+    menu.hidden = true; menu.classList.remove("is-open"); document.body.classList.remove("ssort-on");
+    cur?.btn.setAttribute("aria-expanded", "false");
+  }
+  function open(sel, btn) {
+    if (!menu) {
+      menu = document.createElement("div"); menu.className = "ssort pickmenu"; menu.hidden = true; menu.setAttribute("role", "listbox");
+      document.body.appendChild(menu);
+      menu.addEventListener("click", (e) => {
+        const b = e.target.closest("[data-i]"); if (!b || !cur) return;
+        cur.sel.selectedIndex = +b.dataset.i; cur.sel.dispatchEvent(new Event("input", { bubbles: true })); cur.sel.dispatchEvent(new Event("change", { bubbles: true }));
+        const f = cur.btn; close(); f.focus();
+      });
+      menu.addEventListener("keydown", (e) => {
+        const opts = $$(".ssort__opt", menu), i = opts.indexOf(document.activeElement);
+        if (e.key === "ArrowDown") { e.preventDefault(); opts[(i + 1) % opts.length]?.focus(); }
+        if (e.key === "ArrowUp") { e.preventDefault(); opts[(i - 1 + opts.length) % opts.length]?.focus(); }
+        if (e.key === "Escape" || e.key === "Tab") { const f = cur?.btn; close(); f?.focus(); }
+      });
+      document.addEventListener("click", (e) => { if (menu && !menu.hidden && !menu.contains(e.target) && !e.target.closest(".pick__btn")) close(); });
+      addEventListener("resize", close);
+      addEventListener("scroll", () => { if (menu && !menu.hidden && !menu.classList.contains("is-sheet")) close(); }, { passive: true });
+    }
+    cur = { sel, btn };
+    const label = sel.closest("label")?.querySelector(":scope > span")?.textContent.trim() || sel.getAttribute("aria-label") || T("Chuno", "Choose");
+    const opts = [...sel.options].map((o, i) => ({ o, i })).filter(({ o }) => !o.hidden && !(o.disabled && o.value === ""));
+    menu.setAttribute("aria-label", label);
+    menu.innerHTML = `<p class="ssort__h hand">${escHtml(label)}</p><div class="pickmenu__list">` + opts.map(({ o, i }) => {
+      const m = o.text.match(EMO), ic = m ? m[1] : "", txt = m ? o.text.slice(m[0].length) : o.text, on = i === sel.selectedIndex && o.value !== "";
+      return `<button type="button" role="option" class="ssort__opt${on ? " is-on" : ""}" aria-selected="${on}" data-i="${i}"${o.disabled ? " disabled" : ""}><i class="ssort__tick" aria-hidden="true"></i>${ic ? `<span class="ssort__ic" aria-hidden="true">${ic}</span>` : ""}<span class="ssort__txt">${escHtml(txt)}</span></button>`;
+    }).join("") + `</div>`;
+    const r = sel.getBoundingClientRect(), phone = innerWidth <= 560;
+    menu.classList.toggle("is-sheet", phone);
+    if (!phone) { menu.style.top = (r.bottom + scrollY + 6) + "px"; menu.style.left = (r.left + scrollX) + "px"; menu.style.width = r.width + "px"; }
+    else { menu.style.top = menu.style.left = menu.style.width = ""; document.body.classList.add("ssort-on"); }
+    menu.hidden = false; requestAnimationFrame(() => menu.classList.add("is-open"));
+    btn.setAttribute("aria-expanded", "true");
+    ($(".ssort__opt.is-on", menu) || $(".ssort__opt", menu))?.focus({ preventScroll: true });
+  }
+  function add(sel) {
+    if (sel.dataset.pick || sel.multiple || sel.id === "shopSort" || sel.closest(".shopbar__sort, .no-pick")) return;
+    sel.dataset.pick = "1";
+    const wrap = document.createElement("span"); wrap.className = "pick";
+    sel.before(wrap); wrap.appendChild(sel);
+    const btn = document.createElement("button");
+    btn.type = "button"; btn.className = "pick__btn"; btn.setAttribute("aria-haspopup", "listbox"); btn.setAttribute("aria-expanded", "false");
+    const name = () => (sel.closest("label")?.querySelector(":scope > span")?.textContent.trim() || "") + ": " + (sel.selectedOptions[0]?.text || "");
+    btn.setAttribute("aria-label", name());
+    sel.addEventListener("change", () => btn.setAttribute("aria-label", name()));
+    sel.tabIndex = -1; sel.setAttribute("aria-hidden", "true");
+    wrap.appendChild(btn);
+    btn.addEventListener("click", (e) => { e.preventDefault(); if (sel.disabled) return; menu && !menu.hidden && cur?.sel === sel ? close() : open(sel, btn); });
+    btn.addEventListener("keydown", (e) => { if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); open(sel, btn); } });
+  }
+  const scan = (root) => (root.matches?.("select") ? [root] : [...(root.querySelectorAll?.("select") || [])]).forEach(add);
+  const start = () => { scan(document.body); new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => n.nodeType === 1 && scan(n)))).observe(document.body, { childList: true, subtree: true }); };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
+})();
+
+/* ---------- WhatsApp buttons: every one is the same green button with the WhatsApp logo on the left ---------- */
+(() => {
+  const ICON = `<svg class="waic" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-2-1.2 7.5 7.5 0 0 1-1.4-1.7c-.1-.2 0-.4.1-.5l.4-.4.2-.4v-.4l-.8-1.9c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4 15 15 0 0 0 1.5.6 3.6 3.6 0 0 0 1.7.1 2.7 2.7 0 0 0 1.8-1.3 2.2 2.2 0 0 0 .2-1.3c-.1-.1-.3-.2-.5-.3Z"/></svg>`;
+  const SEL = '.btn[data-wa], a.btn[href*="wa.me"], a.btn[href*="api.whatsapp"], .btn--wa';
+  function add(b) {
+    if (b.matches(".makeit__chip, .handlink") || b.querySelector("svg.waic, svg") ) return;
+    b.insertAdjacentHTML("afterbegin", ICON);
+    // a 💬 at the start of the words would be a second icon
+    const t = b.querySelector("svg.waic").nextSibling;
+    if (t && t.nodeType === 3) t.nodeValue = t.nodeValue.replace(/^\s*💬\s*/u, " ");
+  }
+  const scan = (root) => (root.matches?.(SEL) ? [root] : [...(root.querySelectorAll?.(SEL) || [])]).forEach(add);
+  const start = () => { scan(document.body); new MutationObserver((ms) => ms.forEach((m) => {
+    const b = m.target.nodeType === 1 && m.target.closest?.(SEL); if (b) add(b);
+    m.addedNodes.forEach((n) => n.nodeType === 1 && scan(n));
+  })).observe(document.body, { childList: true, subtree: true }); };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
+  addEventListener("mmp:lang", () => setTimeout(() => scan(document.body), 0));
+})();
+
 /* ---------- Emoji: Microsoft's Fluent Flat set everywhere (MIT licence) ----------
    Each emoji in the page is wrapped as <span class="emo"> with its Fluent picture as the background; the character
    stays inside (see-through), so copying text and code that reads textContent still work. Pictures come from jsDelivr's
@@ -3247,7 +3666,20 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     if (!changed) return;
     if (at < t.length) frag.appendChild(document.createTextNode(t.slice(at)));
-    node.parentNode.replaceChild(frag, node);
+    const host = node.parentNode;
+    host.replaceChild(frag, node);
+    emojiLeft(host);
+  }
+  /* buttons: an emoji always sits on the left of the words ("📤 Send", never "Send 📤") */
+  function emojiLeft(el) {
+    if (!el.closest || !el.closest(".btn, .xbtn, .pick__btn, button")) return;
+    const kids = [...el.childNodes].filter((n) => !(n.nodeType === 3 && !n.nodeValue.trim()));
+    const last = kids[kids.length - 1];
+    if (kids.length < 2 || !last.classList || !last.classList.contains("emo") || (kids[0].classList && kids[0].classList.contains("emo"))) return;
+    const prev = last.previousSibling;
+    if (prev && prev.nodeType === 3) prev.nodeValue = prev.nodeValue.replace(/\s+$/, "");
+    el.insertBefore(last, el.firstChild);
+    last.after(document.createTextNode(" "));
   }
   function check(sp, p) {
     const done = tried.get(p.url);
@@ -3335,3 +3767,55 @@ document.addEventListener("DOMContentLoaded", () => {
     navigator.sendBeacon(CONFIG.forms.endpoint, new Blob([JSON.stringify({ form: "visit", page, src, fresh, phone: matchMedia("(max-width: 760px)").matches })], { type: "text/plain" }));
   } catch (e) { /* counting is never worth an error */ }
 })();
+
+/* ---------- Gift cards page: pick an amount, write a note, add to the cart ---------- */
+document.addEventListener("DOMContentLoaded", () => {
+  const form = $("#giftForm"); if (!form) return;
+  let amt = 1000;
+  const chips = $$("[data-amt]", form), custom = $("[data-gift-custom]", form), cin = $('input[name="amount"]', form), hint = $("[data-gift-hint]", form);
+  const value = () => amt === "custom" ? Math.round(Number(cin.value) || 0) : amt;
+  const OCC = {
+    birthday: ["🎂", T("Happy birthday!", "Happy birthday!"), "Happy birthday! Print something fun 🎉"],
+    festive: ["🪔", T("Happy Diwali!", "Happy festivities!"), "Wishing you light, sweets and a cool 3D print 🪔"],
+    thanks: ["🙏", T("Shukriya!", "Thank you!"), "A small thank you for being awesome 🙏"],
+    team: ["💼", T("Team ke liye!", "For the team!"), "Thanks for a great year, team! Pick something for your desk 💼"],
+    love: ["💝", T("Bas yun hi", "Just because"), "Saw this and thought of you 💝"],
+  };
+  let occ = "birthday";
+  const stage = $("[data-gift-theme]"), msgBox = $('textarea[name="message"]', form);
+  $$("[data-occ]", form).forEach((c) => c.addEventListener("click", () => {
+    $$("[data-occ]", form).forEach((x) => { x.classList.toggle("is-on", x === c); x.setAttribute("aria-checked", String(x === c)); });
+    occ = c.dataset.occ; stage.dataset.giftTheme = occ;
+    msgBox.placeholder = OCC[occ][2];
+    stage.classList.remove("is-pop"); void stage.offsetWidth; stage.classList.add("is-pop");
+    paint();
+  }));
+  const paint = () => {
+    const v = value();
+    $("[data-gift-amt]").textContent = v ? "₹" + v.toLocaleString("en-IN") : "₹—";
+    const to = $('input[name="to"]', form).value.trim();
+    $("[data-gift-to]").textContent = to ? T("Ke liye: ", "For ") + to : T("Aapke khaas ke liye", "For someone special");
+    const m = $('textarea[name="message"]', form).value.trim(), mb = $("[data-gift-msg]");
+    mb.textContent = m ? "“" + m + "”" : ""; mb.hidden = !m;
+    $("[data-gift-emoji]").textContent = OCC[occ][0]; $("[data-gift-occ]").textContent = OCC[occ][1];
+  };
+  chips.forEach((c) => c.addEventListener("click", () => {
+    chips.forEach((x) => { x.classList.toggle("is-on", x === c); x.setAttribute("aria-checked", String(x === c)); });
+    amt = c.dataset.amt === "custom" ? "custom" : Number(c.dataset.amt);
+    custom.hidden = amt !== "custom"; if (amt === "custom") cin.focus();
+    paint();
+  }));
+  form.addEventListener("input", paint);
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const v = value();
+    if (!(v >= 300 && v <= 50000)) { setHint(hint, T("Amount ₹300 se ₹50,000 ke beech rakho.", "Pick an amount between ₹300 and ₹50,000."), true); return; }
+    const f = new FormData(form), qty = Math.max(1, Math.min(50, Math.round(Number(f.get("qty")) || 1)));
+    setHint(hint, "");
+    mmpCart.add({ id: "giftcard", title: `Gift card ₹${v.toLocaleString("en-IN")}`, category: "Gift card", price: v, amount: v,
+      to: String(f.get("to") || "").trim(), from: String(f.get("from") || "").trim(), message: String(f.get("message") || "").trim() || OCC[occ][2], qty });
+    toast({ kind: "ok", icon: "🎁", title: T("Cart mein aa gaya", "Added to your cart"), text: `${qty} × ₹${v.toLocaleString("en-IN")}`, timeout: 4000,
+      actions: [{ label: T("🛒 Cart dekho", "🛒 View cart"), href: "cart.html" }] });
+  });
+  paint();
+});
