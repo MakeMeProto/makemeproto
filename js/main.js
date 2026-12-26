@@ -3409,7 +3409,20 @@ document.addEventListener("DOMContentLoaded", () => $$("[data-loader]").forEach(
     }
     if (!changed) return;
     if (at < t.length) frag.appendChild(document.createTextNode(t.slice(at)));
-    node.parentNode.replaceChild(frag, node);
+    const host = node.parentNode;
+    host.replaceChild(frag, node);
+    emojiLeft(host);
+  }
+  /* buttons: an emoji always sits on the left of the words ("📤 Send", never "Send 📤") */
+  function emojiLeft(el) {
+    if (!el.closest || !el.closest(".btn, .xbtn, .pick__btn, button")) return;
+    const kids = [...el.childNodes].filter((n) => !(n.nodeType === 3 && !n.nodeValue.trim()));
+    const last = kids[kids.length - 1];
+    if (kids.length < 2 || !last.classList || !last.classList.contains("emo") || (kids[0].classList && kids[0].classList.contains("emo"))) return;
+    const prev = last.previousSibling;
+    if (prev && prev.nodeType === 3) prev.nodeValue = prev.nodeValue.replace(/\s+$/, "");
+    el.insertBefore(last, el.firstChild);
+    last.after(document.createTextNode(" "));
   }
   function check(sp, p) {
     const done = tried.get(p.url);

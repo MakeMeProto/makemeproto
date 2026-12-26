@@ -4880,3 +4880,35 @@ body.ssort-on .guide, body.ssort-on .wa-float, body.ssort-on .price-float { opac
   .rv__btns .btn { padding: .72em .9em; font-size: .86rem; }
   .rv__sort { overflow: visible; }
 }
+
+/* thinner outlines (1.5px) on buttons and chips */
+.btn { border-width: 1.5px; }
+.faq__chip, .fix__btn, .mfilter__btn, .shop__cats .mfilter__btn, .schip, .achip, .ochip, .tx__chip span, .uses__tab, .job__tags li, .landing .legal__toc li a,
+.rv__sort .schip, .rv__sort .schip:nth-child(n), .nav__links a.nav__tile, .nav__langsw, .consent__box, .track__where li > span, .news__perks li > span, .faq__cat > span[aria-hidden] { border-width: 1.5px !important; }
+
+/* shop: back-to-top sits on the same line as the WhatsApp button, just left of it */
+.totop { right: 90px; bottom: calc(25px + env(safe-area-inset-bottom)); }
+
+/* ---------- Reviews header v3: one tidy score card with both actions inside ---------- */
+.rv__side { display: flex; align-items: center; gap: 0; padding: 0; width: auto; }
+.rv__summary { display: contents; }
+.rv__panel { display: flex; align-items: center; gap: 18px; padding: 14px 16px 14px 18px; background: var(--white); border: 1.5px solid var(--ink); border-radius: 20px; box-shadow: 3px 4px 0 rgba(20,20,20,.1); }
+.rv__stamp { transform: none; padding: 0; background: none; box-shadow: none; display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; align-items: center; column-gap: 8px; row-gap: 2px; justify-items: start; }
+.rv__stamp::before { display: none; }
+.rv__stamp b { grid-row: 1; font: 900 2.1rem/1 var(--f-display); }
+.rv__stamp .rv__face { grid-row: 1; font-size: 1.5rem; }
+.rv__stamp .hand { grid-column: 1 / -1; font-size: 1.05rem; color: var(--accent-ink); white-space: nowrap; }
+.rv__btns { display: flex; gap: 8px; width: auto; padding-left: 18px; border-left: 1.5px dashed var(--line); }
+.rv__btns .btn { width: auto; padding: .72em 1.1em; font-size: .9rem; }
+.rv__google { background: var(--white); color: var(--ink); border-color: var(--line) !important; }
+.rv__google:hover { background: var(--paper); color: var(--ink); border-color: var(--ink) !important; }
+@media (max-width: 760px) {
+  .rv__side { width: 100%; }
+  .rv__panel { width: 100%; flex-wrap: wrap; gap: 12px; padding: 14px; }
+  .rv__stamp { width: 100%; grid-template-columns: auto auto 1fr; }
+  .rv__stamp .hand { grid-column: 3; grid-row: 1; justify-self: end; }
+  .rv__btns { width: 100%; padding: 12px 0 0; border-left: 0; border-top: 1.5px dashed var(--line); }
+  .rv__btns .btn { flex: 1 1 0; min-width: 0; padding: .72em .6em; font-size: .86rem; }
+}
+.rv__summary:empty + .rv__btns { border: 0 !important; padding: 0 !important; }
+.pcard--custom .btn { white-space: nowrap; }

@@ -286,7 +286,7 @@
         <span class="pcard__emoji" aria-hidden="true">💭</span>
         <span class="pcard__title hand">${T("Jo chahiye woh nahi mila?", "Can't find what you need?")}</span>
         <span class="pcard__ask">${"Send us your idea and we'll design and print it."}</span>
-        <span class="btn btn--accent btn--sm">⚡ ${"Get a custom price"}</span>
+        <span class="btn btn--accent btn--sm">⚡ ${"Custom price"}</span>
       </span>
     </a>`;
   const skeletons = (n) => Array.from({ length: n }, () => `<span class="pcard pcard--skel" aria-hidden="true"><span class="pcard__top"><span class="pcard__media skel"></span></span><span class="pcard__body"><span class="skel skel--line" style="width:40%"></span><span class="skel skel--line"></span><span class="skel skel--line" style="width:55%"></span></span></span>`).join("");
