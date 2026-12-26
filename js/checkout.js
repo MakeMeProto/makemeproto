@@ -80,7 +80,7 @@
         box.innerHTML = `${steps(0)}${api.empty({ title: "Your cart is empty", text: "Add a design to your cart first, then come back here to pay." })}`;
         return;
       }
-      if (!quote) { box.innerHTML = `${steps(1)}<div class="coload"><span class="spinner" aria-hidden="true"></span>Checking prices…</div>`; return; }
+      if (!quote) { box.innerHTML = `${steps(1)}${typeof mmpLoader === "function" ? mmpLoader("Checking prices…", "print") : "Checking prices…"}`; return; }
       const q = quote.failed ? api.localQuote() : quote, online = !!quote.online;
       // test mode only: fill empty boxes with sample details so the whole flow can be tried quickly
       if (quote.testMode && !f._test) {
@@ -139,7 +139,7 @@
                 <label class="copay__opt"><input type="radio" name="pay" value="advance"${pay === "advance" ? " checked" : ""}><span class="copay__box"><i class="copay__tick hand" aria-hidden="true">✓ picked</i><b>${q.advancePct || 50}% advance · ${inr(adv)}</b><small>The other ${inr(rest)} before dispatch</small></span></label>
                 ${q.cod ? `<label class="copay__opt copay__opt--cod"><input type="radio" name="pay" value="cod"${pay === "cod" ? " checked" : ""}><span class="copay__box"><i class="copay__tick hand" aria-hidden="true">✓ picked</i><b>Cash on delivery · ${inr(q.cod.now)} now</b><small>Pay the other ${inr(q.cod.later)} in cash or UPI to the courier</small></span></label>` : ""}
               </div>
-              <label class="coagree"><input type="checkbox" data-f="agree"${f.agree ? " checked" : ""}><span>I understand every piece is made to order, and I accept the <a href="refund.html" target="_blank" rel="noopener">refund & cancellation policy</a>.</span></label>
+              <label class="consent coagree" data-kind="checkout"><input type="checkbox" name="consent" data-f="agree"${f.agree ? " checked" : ""}><span class="consent__box"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="consent__text">Every piece is made to order. I agree to the <a href="terms.html" target="_blank" rel="noopener">Terms</a>, <a href="refund.html" target="_blank" rel="noopener">Refund & cancellation policy</a> and <a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.</span></label>
               <p class="pdp__hint" id="coHint" aria-live="polite"></p>
               <button type="submit" class="btn btn--accent btn--block copay__go" id="coPay"${online ? "" : " disabled"}>🔒 Pay <span id="coAmt">${inr(nowAmt())}</span></button>
               <p class="csum__secure">Secured by Razorpay: UPI, cards, netbanking, wallets${quote.testMode ? ` · <b>TEST MODE</b>` : ""}</p>

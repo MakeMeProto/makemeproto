@@ -110,7 +110,7 @@
         ${imgs.length > 1 ? `<span class="qv__dots" role="group" aria-label="${"Photos"}">${imgs.map((_, i) => `<button type="button" class="${i === at ? "is-on" : ""}" data-qdot="${i}" aria-label="${"Photo"} ${i + 1}"></button>`).join("")}</span>` : ""}
         <div class="qv__body">
           <div class="qv__head"><div>${custom ? `<p class="qv__kicker hand">${"make it yours"} ✏️</p>` : ""}<h2 class="qv__title">${esc(p.title)}</h2>${short && !custom ? `<p class="qv__short">${esc(short)}</p>` : ""}</div>
-            <p class="qv__price"><b>${inr(price() * qty)}</b>${p.was > p.price ? `<s>${inr((p.was + (opt && opt.add || 0)) * qty)}</s>` : ""}</p></div>
+            <p class="qv__price"><b>${inr(price() * qty)}</b>${p.was > p.price ? `<span class="psave"><s>${inr((p.was + (opt && opt.add || 0)) * qty)}</s><span class="psave__off">${off(p)}% off</span></span>` : ""}</p></div>
           ${(p.options || []).length > 1 ? `<div class="qv__field"><p class="qv__lab">${"Size"}</p><div class="qv__opts" role="group" aria-label="${"Size"}">${p.options.map((o, i) => `<button type="button" class="ochip${o === opt ? " is-on" : ""}" data-qopt="${i}" aria-pressed="${o === opt}">${esc(o.name)}${o.add ? ` <small>+${inr(o.add)}</small>` : ""}</button>`).join("")}</div></div>` : ""}
           ${(p.colours || []).length > 1 ? `<div class="qv__field"><p class="qv__lab">${"Colour"}: <b>${esc(col ? col.name : "")}</b></p><div class="qv__cols" role="group" aria-label="${"Colour"}">${p.colours.map((c, i) => `<button type="button" class="oswatch${c === col ? " is-on" : ""}" data-qcol="${i}" aria-pressed="${c === col}" title="${esc(c.name)}"><i class="cdot" style="--c:${esc(c.hex || "#8E8E8E")}"></i><span class="sr-only">${esc(c.name)}</span></button>`).join("")}</div></div>` : ""}
           ${p.personalise ? `<label class="field qv__field"><span class="qv__lab">${esc(p.personalise)}</span><input type="text" data-qtext maxlength="40" value="${esc(txt)}" placeholder="${"e.g. Aarav"}" autocomplete="off"></label>` : ""}
@@ -269,12 +269,13 @@
         ${p.photoUpload ? `<span class="pcard__custom">📷 ${"your photo"}</span>` : p.personalise ? `<span class="pcard__custom">✏️ ${"add a name"}</span>` : ""}
       </span>
       <span class="pcard__body">
-        <span class="pcard__cat mono">${pct ? `<span class="pcard__off">${pct}% off</span>` : ""}<span>${esc(p.category)}</span></span>
+        <span class="pcard__cat mono"><span>${esc(p.category)}</span></span>
         <span class="pcard__title">${esc(p.title)}</span>
         <span class="pcard__row">
-          <span class="pcard__price">${from && LANG === "en" ? `<small>from</small>` : ""}${inr(p.price)}${from && LANG !== "en" ? `<small>se shuru</small>` : ""}${p.was > p.price ? `<s>${inr(p.was)}</s>` : ""}</span>
+          <span class="pcard__price">${from && LANG === "en" ? `<small>from</small>` : ""}${inr(p.price)}${from && LANG !== "en" ? `<small>se shuru</small>` : ""}</span>
           <span class="pcard__dots">${cols.slice(0, 3).map(dot).join("")}${cols.length > 3 ? `<b>+${cols.length - 3}</b>` : ""}</span>
         </span>
+        ${pct ? `<span class="psave"><s>${inr(p.was)}</s><span class="psave__off">${pct}% off</span></span>` : ""}
         <span class="pcard__meta">${meta}</span>
       </span>
     </a>`;
@@ -836,7 +837,7 @@
           <p class="pcard__cat mono">${icon(p.category)} ${esc(p.category)}</p>
           <h1 class="pdp__title">${esc(p.title)}</h1>
           ${rating ? `<a class="pdp__rating" href="#reviews"><span class="pdp__rate">${rating.average.toFixed(1)} ${window.mmpFace ? mmpFace(rating.average) : "★"}</span><span>${rating.count} ${rating.count === 1 ? "review" : "reviews"}</span></a>` : ""}
-          <p class="pdp__price"><span id="pdpUnit">${inr(unit())}</span>${p.was > p.price ? `<s>${inr(p.was + (sel.option ? sel.option.add || 0 : 0))}</s><span class="pbadge pbadge--sale">−${pct}%</span>` : ""}</p>
+          <p class="pdp__price"><span id="pdpUnit">${inr(unit())}</span>${p.was > p.price ? `<span class="psave"><s>${inr(p.was + (sel.option ? sel.option.add || 0 : 0))}</s><span class="psave__off">${pct}% off</span></span>` : ""}</p>
           ${(() => { const pr = window.mmpPromo ? window.mmpPromo() : {}, t = (pr.qtyTiers || []).slice().sort((a, b) => a.min - b.min);
             return t.length ? `<p class="pdp__tiers">📦 ${t.map((x) => `${x.min}+ ${pr.tierBy === "cart" ? "pieces in cart" : "pieces"}: ${x.pct}% off`).join(" · ")}</p>` : ""; })()}
           ${pct ? `<p class="pdp__deal hand">${"On sale right now! 🎉"}</p>` : ""}

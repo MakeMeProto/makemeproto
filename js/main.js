@@ -195,6 +195,29 @@ const waLink = (text) => `https://wa.me/${CONFIG.whatsapp}?text=${encodeURICompo
 let LANG = "hi";
 const T = (hi, en) => (LANG === "en" ? en : hi);
 const original = new WeakMap();
+
+/* ---------- Loader: Proto with a mood instead of "Loading…" (one component, used everywhere) ----------
+   mmpLoader(text, mood): mood = "think" (looking for something), "print" (making / sending), "peek" (slow page).
+   If it takes long he falls asleep and offers a Retry (reloads the page). */
+function mmpLoader(text, mood = "think", small = false) {
+  return `<div class="mload mload--${mood}${small ? " mload--sm" : ""}" role="status" aria-live="polite">
+    <svg class="mload__bot" viewBox="0 0 120 120" aria-hidden="true">
+      <g class="mload__think"><circle cx="96" cy="12" r="3"/><circle cx="106" cy="6" r="4"/><circle cx="116" cy="-2" r="5"/></g>
+      <g class="mload__body">
+        <path class="proto__side" d="M98 36 112 24v62l-14 14Z"/><path class="proto__top" d="M22 36 36 24h76L98 36Z"/>
+        <rect class="proto__front" x="22" y="36" width="76" height="64" rx="6"/><path class="proto__lines" d="M22 56h76M22 76h76"/>
+        <g class="mload__eyes"><g transform="translate(46 60)"><circle r="10" fill="#fff"/><circle class="proto__pupil mload__pupil" r="4.5"/></g><g transform="translate(74 60)"><circle r="10" fill="#fff"/><circle class="proto__pupil mload__pupil" r="4.5"/></g></g>
+        <g class="mload__shut"><path d="M38 61h16M66 61h16"/></g>
+        <path class="mload__mouth" d="M52 82q8 5 16 0"/>
+      </g>
+      <path class="mload__fil" d="M14 114c18-6 30 6 48 0s30-6 46 0"/>
+      <g class="mload__z"><text x="98" y="22">z</text><text x="108" y="10">z</text></g>
+    </svg>
+    <p class="mload__txt hand">${text || T("Ek second…", "One moment…")}</p>
+    <p class="mload__late">${T("Thoda time lag raha hai…", "This is taking a while…")} <button type="button" class="mload__retry" onclick="location.reload()">${T("Phir se try karo ↻", "Retry ↻")}</button></p>
+  </div>`;
+}
+
 function setLang(lang, save) {
   LANG = lang === "en" ? "en" : "hi";
   document.documentElement.lang = LANG === "en" ? "en" : "en-IN";
@@ -229,6 +252,7 @@ function applyConfig() {
   $$("[data-city]").forEach((el) => (el.textContent = CONFIG.city));
   $$("[data-city-full]").forEach((el) => (el.textContent = CONFIG.cityFull));
   $$("[data-phone-text]").forEach((el) => (el.textContent = CONFIG.phoneText));
+  $$("[data-tel]").forEach((el) => { if (hasRealNumber()) el.href = "tel:+" + CONFIG.whatsapp; });
   $$("[data-phone2]").forEach((el) => {
     if (!/^\d{10,15}$/.test(CONFIG.phone2 || "")) { (el.closest("[data-phone2-wrap]") || el).remove(); return; }
     el.textContent = CONFIG.phone2Text;
@@ -1390,8 +1414,10 @@ function initGallery() {
   // Everything on the live Gallery is managed in the Ops app (More → Website gallery), the logo reel included.
   // js/media-data.js is only sample content for test sites (?sample=1).
   const SAMPLE = /\.github\.io$|^localhost$|^127\./.test(location.hostname) && /[?&]sample=1\b/.test(location.search);
-  let list = SAMPLE ? sortMedia(window.MEDIA || []) : [];
-  let loading = !SAMPLE && !!CONFIG.forms?.endpoint;
+  const GKEY = "mmp-gallery";
+  let cached = null; try { cached = SAMPLE ? null : JSON.parse(localStorage.getItem(GKEY) || "null"); } catch (e) { /* private mode */ }
+  let list = SAMPLE ? sortMedia(window.MEDIA || []) : Array.isArray(cached) ? sortMedia(cached) : [];
+  let loading = !SAMPLE && !!CONFIG.forms?.endpoint && !Array.isArray(cached);   // a returning visitor sees last time's list at once
   if (!grid && !vlogList) return;
   let filter = "all", shown = [];
   const box = $("#mediaBox"), stage = $("#mboxStage");
@@ -1413,7 +1439,7 @@ function initGallery() {
     if (grid) {
       shown = list.filter((m) => filter === "all" || m.type === filter);
       grid.innerHTML = shown.length ? shown.map(card).join("")
-        : loading ? `<p class="mgrid__empty">${T("Load ho raha hai…", "Loading…")}</p>`
+        : loading ? mmpLoader(T("Reels dhoondh raha hoon…", "Finding the reels…"), "think")
         : `<p class="mgrid__empty">${T("Yahan abhi kuch nahi hai. Jaldi aayega! 🎬", "Nothing here yet. Coming soon! 🎬")} <a href="https://instagram.com/makemeproto" target="_blank" rel="noopener">${T("Tab tak Instagram pe dekho →", "Meanwhile, see us on Instagram →")}</a></p>`;
       $$("#mediaFilter .mfilter__btn").forEach((b) => {
         const n = b.dataset.filter === "all" ? list.length : list.filter((m) => m.type === b.dataset.filter).length;
@@ -1433,7 +1459,7 @@ function initGallery() {
           ${m.soon ? `<a href="#newsletter" class="btn btn--ghost btn--sm">🔔 ${T("Aane pe batao", "Notify me")}</a>`
             : `<button type="button" class="btn btn--ink btn--sm" data-vlog="${list.indexOf(m)}">▶ ${T("Dekho", "Watch")}</button>`}
         </div>
-      </article>`).join("") || `<p class="mgrid__empty">${T("Pehla episode jaldi! 🎬", "First episode coming soon! 🎬")}</p>`;
+      </article>`).join("") || (loading ? mmpLoader(T("Episodes laa raha hoon…", "Getting the episodes…"), "print") : `<p class="mgrid__empty">${T("Pehla episode jaldi! 🎬", "First episode coming soon! 🎬")}</p>`);
     }
   }
 
@@ -1528,6 +1554,7 @@ function initGallery() {
         // an older backend doesn't know about the logo reel yet: show the built-in one until it's deployed
         const builtIn = res && res.managed ? [] : (window.MEDIA || []).filter((m) => m.builtIn && !items.some((x) => x.id === m.id));
         list = sortMedia(items.concat(builtIn));
+        try { localStorage.setItem(GKEY, JSON.stringify(items.concat(builtIn))); } catch (e) { /* full or private */ }
         loading = false;
         render();
         if (!opened) openFromHash();
@@ -2010,11 +2037,13 @@ function initReviews() {
     function show(r) {
       if (r) data = r;
       r = data;
-      let items = ((r && r.ok && r.reviews) || []).slice();
+      // the home page shows reviews about MakeMeProto itself; product reviews live on their own product page
+      let items = ((r && r.ok && r.reviews) || []).filter((x) => product || !x.productId);
+      const count = items.length, average = count ? Math.round(items.reduce((s2, x) => s2 + (+x.rating || 0), 0) / count * 10) / 10 : 0;
       if (order === "top") items.sort((a, b) => b.rating - a.rating);
       if (order === "photos") items = items.filter((x) => x.photo).concat(items.filter((x) => !x.photo));
       sum.innerHTML = items.length
-        ? `<span class="rv__stamp"><b>${r.average.toFixed(1)}</b><span class="rv__face" aria-hidden="true">${face(r.average)}</span><span class="hand">${r.count} happy ${r.count === 1 ? "review" : "reviews"}</span></span>`
+        ? `<span class="rv__stamp"><b>${average.toFixed(1)}</b><span class="rv__face" aria-hidden="true">${face(average)}</span><span class="hand">${count} happy ${count === 1 ? "review" : "reviews"}</span></span>`
         : "";
       // sort chips; "With photos" only when a review has one
       if (tools) {
@@ -2036,7 +2065,7 @@ function initReviews() {
       box.hidden = false;
       slider(items.length);
       // the product page shows the rating under the title, like the big shops
-      if (product && items.length) window.dispatchEvent(new CustomEvent("mmp:rating", { detail: { product, average: r.average, count: r.count } }));
+      if (product && items.length) window.dispatchEvent(new CustomEvent("mmp:rating", { detail: { product, average, count } }));
     }
     // reviews swipe sideways like a carousel: arrows, dots, and snap to each note
     function slider(n) {
@@ -2210,7 +2239,7 @@ function initSiteSettings() {
           <span class="pcard__body">
             <span class="pcard__cat mono"><span>${escHtml(p.category || "")}</span></span>
             <span class="pcard__title">${escHtml(p.title)}</span>
-            <span class="pcard__row"><span class="pcard__price">${inr(p.price)}${p.was > p.price ? `<s>${inr(p.was)}</s>` : ""}</span></span>
+            <span class="pcard__row"><span class="pcard__price">${inr(p.price)}</span></span>${p.was > p.price ? `<span class="psave"><s>${inr(p.was)}</s><span class="psave__off">${Math.round((1 - p.price / p.was) * 100)}% off</span></span>` : ""}
           </span>
         </a>`).join("");
     }
@@ -2477,6 +2506,11 @@ function initGuide() {
   const calm = protoCalm();
   if (calm && /^(cart|checkout|ordered|product)$/.test(document.body.dataset.page || "")) { g.remove(); return; }
   if (calm) { g.classList.add("calm"); g.classList.remove("right", "g-drop"); }
+  // phones: wherever the visitor last dropped him, he stays (saved for this visit)
+  const POS = "mmp-proto-pos";
+  if (calm) { try { const p = JSON.parse(sessionStorage.getItem(POS) || "null");
+    if (p) { g.classList.add("free", "moved"); g.style.left = Math.min(innerWidth - 60, p.x) + "px"; g.style.top = Math.min(innerHeight - 70, Math.max(64, p.y)) + "px"; g.style.bottom = "auto"; g.style.right = "auto"; }
+  } catch (e) { /* private mode */ } }
   const greeted = () => { try { return sessionStorage.getItem("mmp-proto-hi") === "1"; } catch (e) { return false; } };
   const text = $("#guideText"), cta = $("#guideCta"), bubble = $("#guideBubble");
   const P = () => window.mmpPrinter;
@@ -2731,7 +2765,13 @@ function initGuideFun() {
     hi.style.setProperty("--hx", shift + "px");
   }
   window.fitGuideBubble = fit;
-  addEventListener("resize", () => { if (g.classList.contains("moved")) snap(false); fit(); });
+  addEventListener("resize", () => {
+    if (g.classList.contains("free")) {           // phones: keep his spot, just keep him on screen
+      const r = g.getBoundingClientRect();
+      g.style.left = Math.max(4, Math.min(innerWidth - W() - 4, r.left)) + "px"; g.style.top = Math.max(64, Math.min(innerHeight - H() - 8, r.top)) + "px";
+    } else if (g.classList.contains("moved")) snap(false);
+    fit();
+  });
 
   /* drag him anywhere; he glides to the nearest side */
   let drag = null, justDragged = false;
@@ -2747,7 +2787,7 @@ function initGuideFun() {
     setTimeout(() => { g.classList.remove("snapping"); fit(); }, 520);
   }
   bot.addEventListener("pointerdown", (e) => {
-    if (e.button !== 0 || g.classList.contains("calm")) return;   // on phones he stays parked; tap to talk
+    if (e.button !== 0) return;
     const r = g.getBoundingClientRect();
     drag = { x: e.clientX, y: e.clientY, ox: e.clientX - r.left, oy: e.clientY - r.top, moved: false, id: e.pointerId };
   });
@@ -2757,7 +2797,8 @@ function initGuideFun() {
     if (!drag.moved) {
       drag.moved = true;
       const r = g.getBoundingClientRect();
-      g.classList.add("dragging", "moved"); g.classList.remove("snapping");
+      g.classList.add("dragging", "moved"); g.classList.remove("snapping", "tucked");
+      if (g.classList.contains("calm")) g.classList.add("free");
       g.style.left = r.left + "px"; g.style.top = r.top + "px"; g.style.bottom = "auto"; g.style.right = "auto";
       bub.classList.remove("show");
       pop("Weee! 🎢", "Weee! 🎢", 4000);
@@ -2765,6 +2806,7 @@ function initGuideFun() {
     }
     g.style.left = Math.max(4, Math.min(innerWidth - W() - 4, e.clientX - drag.ox)) + "px";
     g.style.top = Math.max(64, Math.min(innerHeight - H() - 8, e.clientY - drag.oy)) + "px";
+    if (g.classList.contains("free")) { try { sessionStorage.setItem("mmp-proto-pos", JSON.stringify({ x: parseInt(g.style.left, 10), y: parseInt(g.style.top, 10) })); } catch (_) {} }
     fit();
   });
   addEventListener("pointerup", (e) => {
@@ -2775,7 +2817,12 @@ function initGuideFun() {
     g.classList.remove("dragging");
     pinned = true;                                   // the visitor chose this place; respect it
     g.classList.remove("stack-above", "stack-below");
-    snap(true); rest();
+    if (g.classList.contains("calm")) {              // phones: he stays exactly where he was dropped
+      const r = g.getBoundingClientRect();
+      g.classList.toggle("right", r.left + W() / 2 > innerWidth / 2);
+      try { sessionStorage.setItem("mmp-proto-pos", JSON.stringify({ x: Math.round(r.left), y: Math.round(r.top) })); } catch (_) {}
+      fit();
+    } else { snap(true); rest(); }
     act("land", 600); pop("Nayi jagah, mast! 😎", "Nice spot! 😎");
   });
   fit();
@@ -3207,6 +3254,121 @@ document.addEventListener("DOMContentLoaded", () => {
   initSiteSettings();
   initReveal();
 });
+
+/* static "loading" spots in the page get Proto too */
+document.addEventListener("DOMContentLoaded", () => $$("[data-loader]").forEach((el) => { el.outerHTML = mmpLoader(el.dataset.loader, el.dataset.mood || "think"); }));
+
+/* ---------- Consent: one checkbox for every form that sends us personal details ----------
+   Added automatically to the forms listed in FORMS (also ones drawn later, like checkout). The form can't be sent
+   until it's ticked; the message under it says why. Change the wording in one place: TEXT. */
+(() => {
+  const L = (href, en, hi) => `<a href="${href}" target="_blank" rel="noopener">${T(hi || en, en)}</a>`;
+  const TEXT = {
+    send: () => T(`Mujhe ${L("terms.html", "Terms")} aur ${L("privacy.html", "Privacy Policy")} manzoor hai.`, `I agree to the ${L("terms.html", "Terms")} and ${L("privacy.html", "Privacy Policy")}.`),
+    apply: () => T(`Mujhe ${L("privacy.html#keep", "Privacy Policy")} manzoor hai. Application 12 mahine tak rakhte hain.`, `I agree to the ${L("privacy.html#keep", "Privacy Policy")}. We keep applications for up to 12 months.`),
+    subscribe: () => T(`Mahine mein ek email chahiye. ${L("privacy.html#newsletter", "Privacy Policy")} manzoor hai, unsubscribe ek click mein.`, `Send me one email a month. I agree to the ${L("privacy.html#newsletter", "Privacy Policy")}; unsubscribe in one click.`),
+    order: () => T(`Mujhe ${L("terms.html", "Terms")}, ${L("refund.html", "Refund policy")} aur ${L("privacy.html", "Privacy Policy")} manzoor hai.`, `I agree to the ${L("terms.html", "Terms")}, ${L("refund.html", "Refund policy")} and ${L("privacy.html", "Privacy Policy")}.`),
+    review: () => T(`Mera review aur pehla naam website pe dikh sakta hai. ${L("privacy.html", "Privacy Policy")} manzoor hai.`, `My review and first name can be shown on the website. I agree to the ${L("privacy.html", "Privacy Policy")}.`),
+  };
+  const FORMS = [
+    ["[data-newsletter]", "subscribe"], ["#jobForm", "apply"], ["#contactForm", "send"], ["#addaForm", "send"], ["#bulkForm", "send"],
+    ["#orderForm", "order"], ["#cpWa", "order"], ["#pdpForm", "order"], ["[data-rv-form]", "review"],
+    ["#priceAlert", "send"], ["[data-retform]", "send"],
+  ];
+  const TICK = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  function add(form, kind) {
+    if (form.querySelector(".consent")) return;
+    const btn = form.querySelector('button[type="submit"], button:not([type])');
+    const el = document.createElement("label");
+    el.className = "consent"; el.dataset.kind = kind;
+    el.innerHTML = `<input type="checkbox" name="consent" required><span class="consent__box">${TICK}</span><span class="consent__text">${TEXT[kind]()}</span>`;
+    const row = btn && btn.closest(".subscribe__label");
+    if (row) row.after(el);                     // newsletter: under the email row
+    else if (btn) (btn.closest(".consent-before") || btn).before(el);
+    else form.appendChild(el);
+    el.querySelector("input").addEventListener("change", () => { el.classList.remove("is-err"); el.querySelector(".consent__err")?.remove(); });
+  }
+  function scan(root) { FORMS.forEach(([sel, kind]) => { (root.matches?.(sel) ? [root] : []).concat([...(root.querySelectorAll?.(sel) || [])]).forEach((f) => f.tagName === "FORM" && add(f, kind)); }); }
+  // a form with an unticked box never reaches its own send code
+  document.addEventListener("submit", (e) => {
+    const box = e.target.querySelector?.(".consent input");
+    if (!box || box.checked) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    const el = box.closest(".consent");
+    el.classList.remove("is-err"); void el.offsetWidth; el.classList.add("is-err");
+    if (!el.querySelector(".consent__err")) el.insertAdjacentHTML("beforeend", `<span class="consent__err" role="alert">${T("Pehle ye box tick karo 👆", "Please tick this box first 👆")}</span>`);
+    box.focus({ preventScroll: true }); el.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, true);
+  addEventListener("mmp:lang", () => $$(".consent").forEach((el) => { const t = el.querySelector(".consent__text"); if (t && TEXT[el.dataset.kind]) t.innerHTML = TEXT[el.dataset.kind](); }));
+  const start = () => { scan(document.body); new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => n.nodeType === 1 && scan(n)))).observe(document.body, { childList: true, subtree: true }); };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
+})();
+
+/* ---------- Dropdowns: our own picker instead of the phone's built-in popup ----------
+   The real <select> stays (it holds the value and keeps forms working); a see-through button on top opens a menu in
+   the site's style: a sheet from the bottom on phones, a small card under the field on laptops. */
+(() => {
+  const EMO = /^(\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*)\s*/u;
+  let menu, cur;
+  function close() {
+    if (!menu || menu.hidden) return;
+    menu.hidden = true; menu.classList.remove("is-open"); document.body.classList.remove("ssort-on");
+    cur?.btn.setAttribute("aria-expanded", "false");
+  }
+  function open(sel, btn) {
+    if (!menu) {
+      menu = document.createElement("div"); menu.className = "ssort pickmenu"; menu.hidden = true; menu.setAttribute("role", "listbox");
+      document.body.appendChild(menu);
+      menu.addEventListener("click", (e) => {
+        const b = e.target.closest("[data-i]"); if (!b || !cur) return;
+        cur.sel.selectedIndex = +b.dataset.i; cur.sel.dispatchEvent(new Event("input", { bubbles: true })); cur.sel.dispatchEvent(new Event("change", { bubbles: true }));
+        const f = cur.btn; close(); f.focus();
+      });
+      menu.addEventListener("keydown", (e) => {
+        const opts = $$(".ssort__opt", menu), i = opts.indexOf(document.activeElement);
+        if (e.key === "ArrowDown") { e.preventDefault(); opts[(i + 1) % opts.length]?.focus(); }
+        if (e.key === "ArrowUp") { e.preventDefault(); opts[(i - 1 + opts.length) % opts.length]?.focus(); }
+        if (e.key === "Escape" || e.key === "Tab") { const f = cur?.btn; close(); f?.focus(); }
+      });
+      document.addEventListener("click", (e) => { if (menu && !menu.hidden && !menu.contains(e.target) && !e.target.closest(".pick__btn")) close(); });
+      addEventListener("resize", close);
+      addEventListener("scroll", () => { if (menu && !menu.hidden && !menu.classList.contains("is-sheet")) close(); }, { passive: true });
+    }
+    cur = { sel, btn };
+    const label = sel.closest("label")?.querySelector(":scope > span")?.textContent.trim() || sel.getAttribute("aria-label") || T("Chuno", "Choose");
+    const opts = [...sel.options].map((o, i) => ({ o, i })).filter(({ o }) => !o.hidden && !(o.disabled && o.value === ""));
+    menu.setAttribute("aria-label", label);
+    menu.innerHTML = `<p class="ssort__h hand">${escHtml(label)}</p><div class="pickmenu__list">` + opts.map(({ o, i }) => {
+      const m = o.text.match(EMO), ic = m ? m[1] : "", txt = m ? o.text.slice(m[0].length) : o.text, on = i === sel.selectedIndex && o.value !== "";
+      return `<button type="button" role="option" class="ssort__opt${on ? " is-on" : ""}" aria-selected="${on}" data-i="${i}"${o.disabled ? " disabled" : ""}>${ic ? `<span class="ssort__ic" aria-hidden="true">${ic}</span>` : ""}<span>${escHtml(txt)}</span><i class="ssort__tick" aria-hidden="true"></i></button>`;
+    }).join("") + `</div>`;
+    const r = sel.getBoundingClientRect(), phone = innerWidth <= 560;
+    menu.classList.toggle("is-sheet", phone);
+    if (!phone) { menu.style.top = (r.bottom + scrollY + 6) + "px"; menu.style.left = (r.left + scrollX) + "px"; menu.style.width = Math.max(240, r.width) + "px"; }
+    else { menu.style.top = menu.style.left = menu.style.width = ""; document.body.classList.add("ssort-on"); }
+    menu.hidden = false; requestAnimationFrame(() => menu.classList.add("is-open"));
+    btn.setAttribute("aria-expanded", "true");
+    ($(".ssort__opt.is-on", menu) || $(".ssort__opt", menu))?.focus({ preventScroll: true });
+  }
+  function add(sel) {
+    if (sel.dataset.pick || sel.multiple || sel.id === "shopSort" || sel.closest(".shopbar__sort, .no-pick")) return;
+    sel.dataset.pick = "1";
+    const wrap = document.createElement("span"); wrap.className = "pick";
+    sel.before(wrap); wrap.appendChild(sel);
+    const btn = document.createElement("button");
+    btn.type = "button"; btn.className = "pick__btn"; btn.setAttribute("aria-haspopup", "listbox"); btn.setAttribute("aria-expanded", "false");
+    const name = () => (sel.closest("label")?.querySelector(":scope > span")?.textContent.trim() || "") + ": " + (sel.selectedOptions[0]?.text || "");
+    btn.setAttribute("aria-label", name());
+    sel.addEventListener("change", () => btn.setAttribute("aria-label", name()));
+    sel.tabIndex = -1; sel.setAttribute("aria-hidden", "true");
+    wrap.appendChild(btn);
+    btn.addEventListener("click", (e) => { e.preventDefault(); if (sel.disabled) return; menu && !menu.hidden && cur?.sel === sel ? close() : open(sel, btn); });
+    btn.addEventListener("keydown", (e) => { if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); open(sel, btn); } });
+  }
+  const scan = (root) => (root.matches?.("select") ? [root] : [...(root.querySelectorAll?.("select") || [])]).forEach(add);
+  const start = () => { scan(document.body); new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => n.nodeType === 1 && scan(n)))).observe(document.body, { childList: true, subtree: true }); };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
+})();
 
 /* ---------- Emoji: Microsoft's Fluent Flat set everywhere (MIT licence) ----------
    Each emoji in the page is wrapped as <span class="emo"> with its Fluent picture as the background; the character

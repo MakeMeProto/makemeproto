@@ -125,7 +125,7 @@
         <span class="deal__pic">${deal.thumb ? `<img src="${esc(deal.thumb)}" alt="" loading="lazy">` : ""}</span>
         <span class="deal__info">
           <b class="deal__title">${esc(deal.title)}</b>
-          <span class="deal__price"><b>${inr(deal.price)}</b>${deal.was > deal.price ? `<s>${inr(deal.was)}</s>` : ""}${off ? `<i class="deal__off">${off}% off</i>` : ""}</span>
+          <span class="deal__price"><b>${inr(deal.price)}</b>${deal.was > deal.price ? `<span class="psave"><s>${inr(deal.was)}</s>${off ? `<span class="psave__off">${off}% off</span>` : ""}</span>` : ""}</span>
           <span class="deal__clock" aria-label="${"Ends in"}"><small class="hand">${"ends in"}</small><span data-dc="h">00</span><em>:</em><span data-dc="m">00</span><em>:</em><span data-dc="s">00</span></span>
         </span>
         <span class="deal__go btn btn--accent">${"Grab it"} →</span>
