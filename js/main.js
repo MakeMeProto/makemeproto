@@ -209,6 +209,7 @@ function mmpLoader(text, mood = "think", small = false) {
         <g class="mload__eyes"><g transform="translate(46 60)"><circle r="10" fill="#fff"/><circle class="proto__pupil mload__pupil" r="4.5"/></g><g transform="translate(74 60)"><circle r="10" fill="#fff"/><circle class="proto__pupil mload__pupil" r="4.5"/></g></g>
         <g class="mload__shut"><path d="M38 61h16M66 61h16"/></g>
         <path class="mload__mouth" d="M52 82q8 5 16 0"/>
+        ${window.mmpOutfitSvg ? window.mmpOutfitSvg() : ""}
       </g>
       <path class="mload__fil" d="M14 114c18-6 30 6 48 0s30-6 46 0"/>
       <g class="mload__z"><text x="98" y="22">z</text><text x="108" y="10">z</text></g>
@@ -2178,6 +2179,399 @@ function initReviews() {
   });
 }
 
+/* =========================================================
+   Festive themes (the app picks one: More → Website → Festive theme)
+   Each season changes the colours, the page background, a gentle animation, Proto's outfit,
+   a decoration under the menu and a greeting. "auto" follows the calendar below.
+   ========================================================= */
+const SEASONS = {
+  winter:    { hi: ["Sardi aa gayi! Garam chai aur garam prints ☕", "Winter's here! Hot chai, fresh prints ☕"], fx: "snow", garland: "", outfit: "beanie" },
+  christmas: { hi: ["Merry Christmas! 🎄 Santa bhi 3D print karwata hai", "Merry Christmas! 🎄 Even Santa orders 3D prints"], fx: "snow", garland: "lights", outfit: "santa", flyer: "santa" },
+  newyear:   { hi: ["Happy New Year! 🎉 Naye saal, naye ideas", "Happy New Year! 🎉 New year, new ideas"], fx: "confetti", garland: "bunting", outfit: "party", fireworks: true },
+  valentine: { hi: ["Pyaar bhi print hota hai 💝 Couple gifts dekho", "Love, printed 💝 Check out couple gifts"], fx: "hearts", garland: "hearts", outfit: "hearts" },
+  holi:      { hi: ["Happy Holi! 🎨 Rang barse, prints barse", "Happy Holi! 🎨 Colours everywhere"], fx: "gulal", garland: "", outfit: "holi" },
+  tiranga:   { hi: ["Jai Hind! 🇮🇳 Made in India, printed in India", "Jai Hind! 🇮🇳 Made and printed in India"], fx: "tricolour", garland: "tricolour", outfit: "flag", flyer: "kite" },
+  rakhi:     { hi: ["Happy Raksha Bandhan! 🪢 Bhai-behen ke liye gifts", "Happy Raksha Bandhan! 🪢 Gifts for siblings"], fx: "petals", garland: "marigold", outfit: "rakhi" },
+  ganesh:    { hi: ["Ganpati Bappa Morya! 🌼", "Ganpati Bappa Morya! 🌼"], fx: "petals", garland: "marigold", outfit: "garland" },
+  navratri:  { hi: ["Navratri ki shubhkamnayein! 💃 Garba time", "Happy Navratri! 💃 Garba time"], fx: "sparkle", garland: "marigold", outfit: "dandiya" },
+  diwali:    { hi: ["Happy Diwali! 🪔 Roshni aur mithaas bhari ho", "Happy Diwali! 🪔 Light, sweets and good prints"], fx: "diya", garland: "lights", outfit: "diya", fireworks: true },
+  eid:       { hi: ["Eid Mubarak! 🌙", "Eid Mubarak! 🌙"], fx: "stars", garland: "lanterns", outfit: "moon", flyer: "lantern" },
+};
+// "auto": [season, from, to] in India time (mm-dd for every year, or full dates for festivals that move)
+const SEASON_CAL = [
+  ["newyear", "12-28", "01-03"], ["christmas", "12-15", "12-27"], ["tiranga", "01-20", "01-27"], ["tiranga", "08-10", "08-16"],
+  ["valentine", "02-07", "02-15"],
+  ["holi", "2027-03-16", "2027-03-23"], ["holi", "2028-03-05", "2028-03-12"],
+  ["eid", "2027-03-08", "2027-03-12"], ["eid", "2028-02-25", "2028-02-29"],
+  ["rakhi", "2027-08-12", "2027-08-18"], ["rakhi", "2028-08-01", "2028-08-06"],
+  ["ganesh", "2027-09-01", "2027-09-14"], ["ganesh", "2028-08-20", "2028-09-02"],
+  ["navratri", "2027-09-30", "2027-10-09"], ["navratri", "2028-09-19", "2028-09-28"],
+  ["diwali", "2027-10-20", "2027-11-01"], ["diwali", "2028-10-08", "2028-10-20"],
+  ["winter", "12-01", "02-28"],
+];
+function seasonFor(date) {
+  const iso = new Date(date.getTime() + 330 * 60000).toISOString().slice(0, 10), md = iso.slice(5);
+  for (const [s, a, b] of SEASON_CAL) {
+    if (a.length === 10 ? iso >= a && iso <= b : a <= b ? md >= a && md <= b : md >= a || md <= b) return s;
+  }
+  return "";
+}
+function seasonNow() {
+  let s = ((siteCfg() || {}).season || "").trim();
+  // ?season=diwali previews one in this tab (it stays while you click around); ?season=off ends the preview
+  const q = /[?&]season=([a-z]+)/.exec(location.search);
+  try { if (q) { if (q[1] === "off") sessionStorage.removeItem("mmp-season"); else sessionStorage.setItem("mmp-season", q[1]); } const pv = sessionStorage.getItem("mmp-season"); if (pv) s = pv; } catch (e) { if (q) s = q[1]; }
+  if (s === "auto") s = seasonFor(new Date());
+  return SEASONS[s] ? s : "";
+}
+
+/* Proto's outfits, drawn in his own picture (120 × 110, head top at y 14–26, arms end near x 10 / 110, y 36) */
+const OUTFITS = {
+  santa: `<path d="M24 22C40 0 70-14 96-12c6 1 8 6 6 10l-4 14z" fill="#D6262E" stroke="var(--ink)" stroke-width="3" stroke-linejoin="round"/><rect x="18" y="12" width="92" height="14" rx="7" fill="#fff" stroke="var(--ink)" stroke-width="3"/><circle cx="102" cy="-10" r="8" fill="#fff" stroke="var(--ink)" stroke-width="3"/>`,
+  beanie: `<path d="M26 22c0-26 18-36 40-36s40 10 40 36z" fill="#3E7BD6" stroke="var(--ink)" stroke-width="3"/><path d="M40-6v24M54-12v30M68-14v32M82-12v30M96-4v22" stroke="rgba(255,255,255,.45)" stroke-width="3"/><rect x="20" y="12" width="92" height="13" rx="6" fill="#fff" stroke="var(--ink)" stroke-width="3"/><circle cx="66" cy="-16" r="8" fill="#fff" stroke="var(--ink)" stroke-width="3"/><path d="M18 84h84v12H18z" fill="#D6262E" stroke="var(--ink)" stroke-width="3"/><path d="M80 94l4 16h12l-4-16" fill="#D6262E" stroke="var(--ink)" stroke-width="3" stroke-linejoin="round"/><path d="M30 84v12M44 84v12M58 84v12M72 84v12" stroke="rgba(255,255,255,.5)" stroke-width="3"/>`,
+  party: `<path d="M46 18 66-26 86 18z" fill="#7A3FE6" stroke="var(--ink)" stroke-width="3" stroke-linejoin="round"/><path d="M52 6l26-4M57-6l18-3" stroke="#FFD23F" stroke-width="4" stroke-linecap="round"/><circle cx="66" cy="-28" r="6" fill="#FFD23F" stroke="var(--ink)" stroke-width="3"/><path d="M40 18c10 4 42 4 52 0" fill="none" stroke="var(--ink)" stroke-width="3"/>`,
+  hearts: `<path d="M48 16c-2-10-8-18-14-24M78 16c2-10 8-18 14-24" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linecap="round"/><path class="sx-bob" d="M34-8c-4-6-14-2-10 6l10 10 10-10c4-8-6-12-10-6z" fill="#E5336B" stroke="var(--ink)" stroke-width="2.5"/><path class="sx-bob sx-bob--2" d="M92-8c-4-6-14-2-10 6l10 10 10-10c4-8-6-12-10-6z" fill="#E5336B" stroke="var(--ink)" stroke-width="2.5"/>`,
+  holi: `<circle cx="36" cy="38" r="7" fill="#FF3D8B" opacity=".75"/><circle cx="88" cy="74" r="8" fill="#22B8CF" opacity=".7"/><circle cx="80" cy="34" r="5" fill="#FFC107" opacity=".8"/><circle cx="30" cy="80" r="6" fill="#4CAF50" opacity=".7"/><circle cx="62" cy="22" r="6" fill="#9C27B0" opacity=".7"/>`,
+  flag: `<path d="M110 36V-14" stroke="var(--ink)" stroke-width="3" stroke-linecap="round"/><g class="sx-wave"><path d="M110-14h30v10h-30z" fill="#FF9933"/><path d="M110-4h30v10h-30z" fill="#fff"/><path d="M110 6h30v10h-30z" fill="#138808"/><circle cx="125" cy="1" r="3.2" fill="none" stroke="#000080" stroke-width="1.6"/><path d="M110-14h30v30h-30z" fill="none" stroke="var(--ink)" stroke-width="2"/></g>`,
+  rakhi: `<path d="M100 44c6 2 12 2 16-1" stroke="#E4572E" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="108" cy="44" r="8" fill="#F2B400" stroke="var(--ink)" stroke-width="2.5"/><circle cx="108" cy="44" r="3.5" fill="#E4572E"/><path d="M104 52l-4 8M112 52l4 8" stroke="#E4572E" stroke-width="3" stroke-linecap="round"/>`,
+  garland: `<path d="M60 30v9" stroke="#E4572E" stroke-width="4" stroke-linecap="round"/>${Array.from({ length: 9 }, (_, i) => { const x = 24 + i * 9.2, y = 86 + Math.sin(i / 8 * Math.PI) * 9; return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5.6" fill="${i % 2 ? "#FFB000" : "#FF7A00"}" stroke="var(--ink)" stroke-width="1.8"/>`; }).join("")}`,
+  dandiya: `<g class="sx-tap"><path d="M110 36 128 4" stroke="#D7266C" stroke-width="5" stroke-linecap="round"/><path d="M114 29l3-5M120 19l3-5" stroke="#F5A300" stroke-width="5"/></g><g class="sx-tap sx-tap--2"><path d="M10 36-8 4" stroke="#D7266C" stroke-width="5" stroke-linecap="round"/><path d="M6 29l-3-5M0 19l-3-5" stroke="#F5A300" stroke-width="5"/></g>`,
+  diya: `<path d="M-6 34c2 8 26 8 28 0z" fill="#C8641E" stroke="var(--ink)" stroke-width="2.5" stroke-linejoin="round"/><path class="sx-flame" d="M8 33c-6-4-4-12 0-18 4 6 6 14 0 18z" fill="#FFB000" stroke="#FF6A00" stroke-width="1.5"/>${Array.from({ length: 9 }, (_, i) => { const x = 24 + i * 9.2, y = 86 + Math.sin(i / 8 * Math.PI) * 9; return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5.4" fill="${i % 2 ? "#FFB000" : "#FF7A00"}" stroke="var(--ink)" stroke-width="1.8"/>`; }).join("")}`,
+  moon: `<g class="sx-bob"><path d="M84-18a14 14 0 1 0 12 22 11 11 0 1 1-12-22z" fill="#F2C94C" stroke="var(--ink)" stroke-width="2.5"/><path d="M102-12l2 5 5 1-4 3 1 5-4-3-4 3 1-5-4-3 5-1z" fill="#F2C94C" stroke="var(--ink)" stroke-width="1.5"/></g>`,
+};
+
+/* the animation: soft shapes drifting over the page, plus each festival's special moment
+   (fireworks, Santa's sleigh, a kite…). Built to stay light: shapes are drawn once into small
+   sprites and stamped each frame, the canvas works at 1× pixels, phones run at ~30 fps,
+   it rests while the page scrolls on phones, and it stops when the tab is hidden. */
+function seasonFx(kind, season, fireworks) {
+  if (!kind || matchMedia("(prefers-reduced-motion: reduce)").matches) return () => {};
+  const cv = document.createElement("canvas"); cv.className = "season-fx"; cv.setAttribute("aria-hidden", "true");
+  document.body.appendChild(cv);
+  const ctx = cv.getContext("2d", { alpha: true });
+  const touch = matchMedia("(hover: none)").matches, small = innerWidth < 700;
+  let W = 0, H = 0, raf = 0, stop = false, items = [], bursts = [], rockets = [], last = 0, scrollT = 0;
+  const css = getComputedStyle(document.documentElement), acc = css.getPropertyValue("--accent").trim() || "#FF5A1F", mint = css.getPropertyValue("--mint").trim() || "#1FBF8F";
+  const PAL = {
+    confetti: ["#FF5A1F", "#FFD23F", "#7A3FE6", "#1FBF8F", "#3557FF", "#E5336B"], gulal: ["#FF3D8B", "#FFC107", "#22B8CF", "#4CAF50", "#9C27B0", "#FF7A00"],
+    tricolour: ["#FF9933", "#FFFFFF", "#138808"], petals: ["#FF7A00", "#FFB000", "#FF9F1C"], sparkle: ["#FFD23F", "#FF3D8B", "#F5A300", acc], diya: ["#FFB000", "#FF7A00", "#FFD23F"],
+    hearts: ["#E5336B", "#FF6F91", "#FF9AB5"], stars: ["#F2C94C", "#FFFFFF", mint], snow: ["#FFFFFF"],
+  }[kind] || [acc];
+  const N = Math.round(({ snow: 46, confetti: 34, hearts: 14, gulal: 10, tricolour: 28, petals: 22, sparkle: 22, diya: 14, stars: 20 }[kind] || 18) * (small ? .65 : 1));
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const pick = (a) => a[Math.floor(Math.random() * a.length)];
+
+  // sprites: each shape drawn once, then stamped (much cheaper than gradients every frame)
+  const cache = new Map();
+  const sprite = (type, color, r) => {
+    const key = type + color + r;
+    if (cache.has(key)) return cache.get(key);
+    const s = Math.ceil(r * (type === "glow" || type === "cloud" ? 2.4 : 1.5)) * 2 + 4, c = document.createElement("canvas"); c.width = c.height = s;
+    const g = c.getContext("2d"), m = s / 2; g.translate(m, m); g.fillStyle = color;
+    if (type === "dot") { g.beginPath(); g.arc(0, 0, r, 0, 6.28); g.fill(); g.strokeStyle = "rgba(90,120,150,.4)"; g.lineWidth = .8; g.stroke(); }
+    else if (type === "heart") { g.beginPath(); g.moveTo(0, r * .45); g.bezierCurveTo(-r * 1.5, -r * .5, -r * .6, -r * 1.6, 0, -r * .55); g.bezierCurveTo(r * .6, -r * 1.6, r * 1.5, -r * .5, 0, r * .45); g.fill(); }
+    else if (type === "star") { g.beginPath(); for (let i = 0; i < 8; i++) { const rr = i % 2 ? r * .35 : r, an = i * Math.PI / 4; g.lineTo(Math.cos(an) * rr, Math.sin(an) * rr); } g.closePath(); g.fill(); }
+    else if (type === "petal") { g.beginPath(); g.ellipse(0, 0, r, r * .5, 0, 0, 6.28); g.fill(); }
+    else if (type === "glow" || type === "cloud") { const k = type === "glow" ? r * 2.2 : r; const gr = g.createRadialGradient(0, 0, 0, 0, 0, k);
+      if (type === "glow") { gr.addColorStop(0, "rgba(255,226,120,.95)"); gr.addColorStop(.3, color + "aa"); gr.addColorStop(1, color + "00"); } else { gr.addColorStop(0, color + "50"); gr.addColorStop(1, color + "00"); }
+      g.fillStyle = gr; g.beginPath(); g.arc(0, 0, k, 0, 6.28); g.fill(); }
+    cache.set(key, c); return c;
+  };
+  const SHAPE = { snow: "dot", hearts: "heart", sparkle: "star", stars: "star", petals: "petal", diya: "glow", gulal: "cloud" }[kind];
+  const rises = kind === "hearts" || kind === "diya" || kind === "gulal";
+  const make = (fresh) => {
+    const r = kind === "gulal" ? Math.round(rnd(22, 40)) : kind === "snow" ? Math.round(rnd(2, 4)) : Math.round(rnd(4, 8));
+    return { x: rnd(0, W), y: fresh ? (rises ? H + rnd(10, 60) : rnd(-60, -10)) : rnd(0, H), r,
+      vy: (rises ? -1 : 1) * (kind === "snow" ? rnd(.35, .9) : kind === "sparkle" || kind === "stars" ? rnd(.05, .2) : rnd(.5, 1.2)), vx: rnd(-.3, .3), a: rnd(0, 6.28), va: rnd(-.03, .03),
+      c: pick(PAL), t: rnd(0, 6.28), life: rnd(.45, 1) };
+  };
+  const fit = () => { W = innerWidth; H = innerHeight; cv.width = W; cv.height = H; };   // 1× pixels: soft shapes don't need more, and it's 4× less work
+  fit(); addEventListener("resize", fit);
+  items = Array.from({ length: N }, () => make(false));
+
+  // special moments
+  const BURST = ["#FFD23F", "#FF5A1F", "#FF3D8B", "#7A3FE6", "#1FBF8F", "#3557FF", "#FFFFFF"];
+  const boom = (x, y, colours, n, speed) => { const c = pick(colours); for (let i = 0; i < n; i++) { const an = (i / n) * 6.28 + rnd(-.1, .1), sp = rnd(.5, 1) * speed;
+    bursts.push({ x, y, vx: Math.cos(an) * sp, vy: Math.sin(an) * sp, life: 1, c: Math.random() < .25 ? pick(colours) : c, r: rnd(1.6, 2.8) }); } };
+  const launch = () => { if (document.hidden || stop) return; rockets.push({ x: rnd(W * .15, W * .85), y: H + 10, vy: -rnd(7, 9.5), tx: rnd(H * .12, H * .4), c: pick(BURST) }); };
+  let fwT = 0;
+  if (fireworks) { const loop = () => { launch(); if (Math.random() < .4) setTimeout(launch, 350); fwT = setTimeout(loop, rnd(3500, 6500)); }; fwT = setTimeout(loop, 1500); }
+  // a tap anywhere leaves a little festive puff where the finger was (it never blocks the tap itself)
+  const TAP = { holi: PAL, valentine: ["#E5336B", "#FF8FAB"], diwali: ["#FFD23F", "#FF7A00", "#FFB000"], newyear: BURST, christmas: ["#FFFFFF", "#C8102E", "#1E7B4F"], navratri: PAL, tiranga: ["#FF9933", "#FFFFFF", "#138808"] };
+  const onTap = (e) => { if (!TAP[season] || e.target.closest("input,textarea,select,.guide,.pickmenu,.ssort")) return; boom(e.clientX, e.clientY, TAP[season], season === "holi" ? 26 : 14, season === "holi" ? 3.4 : 2.4); };
+  document.addEventListener("pointerdown", onTap, { passive: true });
+
+  const onScroll = () => { scrollT = performance.now(); };
+  if (touch) addEventListener("scroll", onScroll, { passive: true });
+  const frameGap = touch || small ? 32 : 15;   // ~30 fps on phones, ~60 on computers
+
+  const tick = (now) => {
+    if (stop) return;
+    raf = requestAnimationFrame(tick);
+    if (now - last < frameGap) return;
+    if (touch && now - scrollT < 160) return;            // rest while the thumb is scrolling: scrolling stays buttery
+    const k = Math.min(2.5, (now - last) / 16.7); last = now;
+    ctx.clearRect(0, 0, W, H);
+    for (const p of items) {
+      p.t += .04 * k; p.a += p.va * k; p.y += p.vy * k; p.x += (p.vx + Math.sin(p.t) * (kind === "snow" || kind === "petals" ? .45 : .2)) * k;
+      if ((p.vy > 0 && p.y > H + 50) || (p.vy < 0 && p.y < -60) || p.x < -60 || p.x > W + 60) Object.assign(p, make(true));
+      if (kind === "confetti" || kind === "tricolour") {
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a); ctx.globalAlpha = .9; ctx.fillStyle = p.c;
+        const h = p.r / 2 * Math.abs(Math.cos(p.t)); ctx.fillRect(-p.r / 2, -h / 2, p.r, h);
+        if (p.c === "#FFFFFF") { ctx.strokeStyle = "rgba(0,0,0,.15)"; ctx.strokeRect(-p.r / 2, -h / 2, p.r, h); }
+        ctx.restore(); continue;
+      }
+      const sp = sprite(SHAPE, SHAPE === "dot" ? "#FFFFFF" : p.c, p.r);
+      ctx.globalAlpha = kind === "hearts" ? .55 * p.life : kind === "sparkle" || kind === "stars" ? .35 + .6 * Math.abs(Math.sin(p.t)) : kind === "diya" ? .5 + .45 * Math.abs(Math.sin(p.t)) : kind === "snow" ? .9 : 1;
+      if (SHAPE === "petal") { ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a); ctx.drawImage(sp, -sp.width / 2, -sp.height / 2); ctx.restore(); }
+      else ctx.drawImage(sp, p.x - sp.width / 2, p.y - sp.height / 2);
+    }
+    // rockets and bursts
+    for (let i = rockets.length - 1; i >= 0; i--) { const r = rockets[i]; r.y += r.vy * k; r.vy *= Math.pow(.985, k);
+      ctx.globalAlpha = 1; ctx.fillStyle = "#FFE08A"; ctx.fillRect(r.x - 1, r.y, 2, 10);
+      if (r.y < r.tx || r.vy > -1.5) { rockets.splice(i, 1); boom(r.x, r.y, BURST, small ? 34 : 48, rnd(3.2, 4.4)); } }
+    for (let i = bursts.length - 1; i >= 0; i--) { const b = bursts[i]; b.x += b.vx * k; b.y += b.vy * k; b.vy += .045 * k; b.vx *= Math.pow(.985, k); b.life -= .016 * k;
+      if (b.life <= 0) { bursts.splice(i, 1); continue; }
+      ctx.globalAlpha = b.life; ctx.fillStyle = b.c; ctx.fillRect(b.x - b.r / 2, b.y - b.r / 2, b.r, b.r); }
+    ctx.globalAlpha = 1;
+  };
+  const vis = () => { cancelAnimationFrame(raf); if (!document.hidden && !stop) raf = requestAnimationFrame(tick); };
+  document.addEventListener("visibilitychange", vis);
+  raf = requestAnimationFrame(tick);
+  return () => { stop = true; clearTimeout(fwT); cancelAnimationFrame(raf); removeEventListener("resize", fit); removeEventListener("scroll", onScroll);
+    document.removeEventListener("visibilitychange", vis); document.removeEventListener("pointerdown", onTap); cv.remove(); };
+}
+
+/* flying visitors: Santa's sleigh at Christmas, a kite on Republic / Independence Day, a lantern for Eid, a rocket at New Year */
+const FLYERS = {
+  santa: `<svg viewBox="0 0 260 70" aria-hidden="true"><g fill="none" stroke="#2a1a10" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M150 44H104M108 44l-18-6M30 44l40 0"/><g class="fl-legs"><path d="M18 40l-4 12M28 40l4 12M58 40l-4 12M68 40l4 12"/></g>
+    <path d="M10 36c4-10 26-10 30 0z" fill="#9b6a3c"/><path d="M50 36c4-10 26-10 30 0z" fill="#9b6a3c"/><path d="M36 28l4-10 4 4M76 28l4-10 4 4" /><circle cx="40" cy="30" r="2.6" fill="#D6262E" stroke="none"/><circle cx="80" cy="30" r="2.6" fill="#D6262E" stroke="none"/></g>
+    <path d="M150 50h96c6 0 8-6 4-10l-6-4H160z" fill="#C8102E" stroke="#2a1a10" stroke-width="2.4"/><path d="M146 58h104c6 0 8-4 6-8" fill="none" stroke="#D4A017" stroke-width="3" stroke-linecap="round"/>
+    <rect x="198" y="18" width="26" height="22" rx="10" fill="#C8102E" stroke="#2a1a10" stroke-width="2.4"/><circle cx="211" cy="16" r="9" fill="#f6d2b8" stroke="#2a1a10" stroke-width="2.2"/><path d="M203 12c4-12 16-12 18-2l6-4" fill="#C8102E" stroke="#2a1a10" stroke-width="2.2"/><circle cx="228" cy="5" r="3.5" fill="#fff" stroke="#2a1a10" stroke-width="1.6"/><path d="M204 20c2 8 12 8 14 0" fill="#fff" stroke="#2a1a10" stroke-width="1.6"/>
+    <rect x="172" y="26" width="18" height="16" rx="2" fill="#1E7B4F" stroke="#2a1a10" stroke-width="2"/><path d="M181 26v16M172 34h18" stroke="#FFD23F" stroke-width="2"/></svg>`,
+  kite: `<svg viewBox="0 0 80 130" aria-hidden="true"><path d="M40 4 72 40 40 76 8 40z" fill="#FF9933" stroke="#2a1a10" stroke-width="2.4" stroke-linejoin="round"/><path d="M40 40 72 40 40 76 8 40z" fill="#138808"/><path d="M40 4 72 40H8z" fill="#FF9933"/><path d="M24 40h32" stroke="#fff" stroke-width="8"/><circle cx="40" cy="40" r="5" fill="none" stroke="#000080" stroke-width="2"/><path d="M40 4v72M8 40h64" stroke="#2a1a10" stroke-width="1.6"/><path d="M40 4 72 40 40 76 8 40z" fill="none" stroke="#2a1a10" stroke-width="2.4" stroke-linejoin="round"/><path class="fl-tail" d="M40 76c-8 12 8 20 0 32s8 14 2 20" fill="none" stroke="#2a1a10" stroke-width="1.6"/><path d="M34 92l6 4 6-4M34 110l6 4 6-4" fill="none" stroke="#FF9933" stroke-width="3"/></svg>`,
+  lantern: `<svg viewBox="0 0 60 110" aria-hidden="true"><path d="M30 0v14" stroke="#7a5a1a" stroke-width="2"/><path d="M18 14h24l-4 8H22z" fill="#D4A017" stroke="#2a1a10" stroke-width="2"/><path d="M14 22h32c4 20 4 44 0 60H14c-4-16-4-40 0-60z" fill="#128C6E" stroke="#2a1a10" stroke-width="2.4"/><ellipse cx="30" cy="52" rx="9" ry="16" fill="#FFE08A" class="fl-glow"/><path d="M14 82h32l-6 10H20z" fill="#D4A017" stroke="#2a1a10" stroke-width="2"/><path d="M30 92v14" stroke="#D4A017" stroke-width="3" stroke-linecap="round"/></svg>`,
+};
+function seasonFlyer(type) {
+  if (!type || !FLYERS[type] || matchMedia("(prefers-reduced-motion: reduce)").matches) return () => {};
+  let t = 0, el = null, dead = false;
+  const fly = () => {
+    if (dead) return;
+    if (!document.hidden) {
+      el = document.createElement("div"); el.className = `season-flyer season-flyer--${type}`; el.innerHTML = FLYERS[type];
+      el.style.setProperty("--y", Math.round(70 + Math.random() * Math.max(40, innerHeight * .25)) + "px");
+      document.body.appendChild(el); el.addEventListener("animationend", () => el && el.remove(), { once: true });
+    }
+    t = setTimeout(fly, type === "santa" ? 22000 : 28000);
+  };
+  t = setTimeout(fly, 2500);
+  return () => { dead = true; clearTimeout(t); $$(".season-flyer").forEach((e) => e.remove()); };
+}
+
+window.mmpSeasonTip = () => null;
+function initSeasons() {
+  const root = document.documentElement;
+  let stopFx = () => {}, cur = null;
+  const apply = () => {
+    const s = seasonNow();
+    if (s === cur) return;
+    cur = s; stopFx();
+    $$(".season-garland, .season-hi").forEach((e) => e.remove());
+    $$("#guide .sx-outfit").forEach((e) => e.remove());
+    if (!s) { root.removeAttribute("data-season"); window.mmpSeasonTip = () => null; seasonTouches(""); renderFestive(); return; }
+    const S = SEASONS[s];
+    root.setAttribute("data-season", s);
+    ["--accent", "--accent-ink", "--paper", "--paper-2", "--line", "--white"].forEach((v) => root.style.removeProperty(v));   // the season's colours win over a custom colour
+    // under the menu: lights, bunting, marigolds…
+    const nav = $(".nav");
+    if (nav && S.garland) { const g = document.createElement("div"); g.className = `season-garland season-garland--${S.garland}`; g.setAttribute("aria-hidden", "true"); nav.appendChild(g); }
+    // Proto dresses up
+    const head = $("#guide .guide__head");
+    if (head && OUTFITS[S.outfit]) head.insertAdjacentHTML("beforeend", `<g class="sx-outfit sx-${S.outfit}">${OUTFITS[S.outfit]}</g>`);
+    // a hand-written greeting on the home page
+    const h1 = $(".intro__copy h1, .hero__copy h1");
+    if (h1) h1.insertAdjacentHTML("afterend", `<p class="season-hi hand" data-hi="${escHtml(S.hi[0])}">${escHtml(S.hi[1])}</p>`);
+    window.mmpSeasonTip = () => [S.hi[0], S.hi[1]];
+    seasonTouches(s); renderFestive();
+    const hiEl = $(".season-hi"); if (hiEl) { original.set(hiEl, hiEl.innerHTML); if (LANG !== "en") hiEl.innerHTML = hiEl.getAttribute("data-hi"); }
+    if ((siteCfg() || {}).seasonFx === false) stopFx = () => {};
+    else { const a = seasonFx(S.fx, s, !!S.fireworks), b = seasonFlyer(S.flyer); stopFx = () => { a(); b(); }; }
+  };
+  apply();
+  addEventListener("mmp:site", apply);
+}
+
+
+/* ---------- Festive extras: gift row, "order by" date, festival offer, catch game, tab icon, share card ---------- */
+const SEASON_META = {
+  winter:    { emoji: "❄️", name: ["Sardi", "Winter"], gifts: ["Sardi ke gifts", "Winter picks"], catchE: "❄️", tags: ["winter", "gift", "lamp"] },
+  christmas: { emoji: "🎄", name: ["Christmas", "Christmas"], gifts: ["Christmas gifts", "Christmas gifts"], catchE: "🎁", tags: ["christmas", "xmas", "santa", "gift"], day: ["12-25"] },
+  newyear:   { emoji: "🎉", name: ["New Year", "New Year"], gifts: ["Naye saal ke gifts", "New Year gifts"], catchE: "🎉", tags: ["new year", "newyear", "party", "desk"], day: ["01-01"] },
+  valentine: { emoji: "💝", name: ["Valentine's", "Valentine's"], gifts: ["Pyaar wale gifts", "Gifts for your person"], catchE: "💖", tags: ["valentine", "love", "couple", "lithophane", "name"], day: ["02-14"] },
+  holi:      { emoji: "🎨", name: ["Holi", "Holi"], gifts: ["Holi ke rang", "Colourful picks"], catchE: "🎨", tags: ["holi", "colour", "color"], day: ["2027-03-22", "2028-03-11"] },
+  tiranga:   { emoji: "🇮🇳", name: ["Tiranga", "Republic / Independence Day"], gifts: ["Desh ke liye", "Made in India picks"], catchE: "🪁", tags: ["india", "tiranga", "republic", "independence"], day: ["01-26", "08-15"] },
+  rakhi:     { emoji: "🪢", name: ["Rakhi", "Raksha Bandhan"], gifts: ["Bhai-behen ke gifts", "Gifts for siblings"], catchE: "🪢", tags: ["rakhi", "raksha", "sibling", "brother", "sister", "name"], day: ["2027-08-17", "2028-08-05"] },
+  ganesh:    { emoji: "🌼", name: ["Ganesh Chaturthi", "Ganesh Chaturthi"], gifts: ["Bappa ke liye", "For Bappa"], catchE: "🌼", tags: ["ganesh", "ganpati", "ganesha", "idol", "pooja"], day: ["2027-09-04", "2028-08-23"] },
+  navratri:  { emoji: "💃", name: ["Navratri", "Navratri"], gifts: ["Navratri ke gifts", "Navratri picks"], catchE: "🌺", tags: ["navratri", "garba", "dandiya", "durga"], day: ["2027-09-30", "2028-09-19"] },
+  diwali:    { emoji: "🪔", name: ["Diwali", "Diwali"], gifts: ["Diwali gifts", "Diwali gifts"], catchE: "🪔", tags: ["diwali", "deepawali", "lamp", "diya", "idol", "festive"], day: ["2026-11-08", "2027-10-29", "2028-10-17"] },
+  eid:       { emoji: "🌙", name: ["Eid", "Eid"], gifts: ["Eid ke gifts", "Eid gifts"], catchE: "🌙", tags: ["eid", "ramadan", "lantern", "lamp"], day: ["2027-03-10", "2028-02-27"] },
+};
+const isoIN = (d) => new Date(d.getTime() + 330 * 60000).toISOString().slice(0, 10);
+// the next festival day (yyyy-mm-dd) on or after today, or ""
+function seasonDay(s) {
+  const m = SEASON_META[s]; if (!m || !m.day) return "";
+  const today = isoIN(new Date()), y = +today.slice(0, 4);
+  const all = m.day.flatMap((d) => d.length === 10 ? [d] : [`${y}-${d}`, `${y + 1}-${d}`]).filter((d) => d >= today).sort();
+  return all[0] || "";
+}
+const niceDay = (iso) => new Date(iso + "T12:00:00+05:30").toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
+// "Order by Fri, 29 Oct to get it before Diwali", worked out from the delivery days the app sets
+function seasonOrderBy(s) {
+  const day = seasonDay(s); if (!day) return null;
+  const days = (window.mmpDays && window.mmpDays()) || 10, by = new Date(new Date(day + "T12:00:00+05:30").getTime() - (days + 1) * 86400000);
+  const today = isoIN(new Date()), byIso = isoIN(by), nm = SEASON_META[s].name;
+  if (today > day) return null;
+  const left = Math.round((new Date(byIso + "T12:00:00+05:30") - new Date(today + "T12:00:00+05:30")) / 86400000);
+  return byIso >= today
+    ? { ok: true, hi: `${nm[0]} se pehle chahiye? ${niceDay(byIso)} tak order karo${left <= 5 ? ` (${left ? left + " din baaki" : "aaj last din"})` : ""}`, en: `Want it before ${nm[1]}? Order by ${niceDay(byIso)}${left <= 5 ? ` (${left ? left + " day" + (left > 1 ? "s" : "") + " left" : "last day"})` : ""}` }
+    : { ok: false, hi: `${nm[0]} ke baad pahunchega, phir bhi pyaara gift 🎁`, en: `It'll arrive after ${nm[1]}, still a lovely gift 🎁` };
+}
+// the festival offer the app picked (a coupon code); its words come from the shop's offers when it's shown there
+function seasonOffer() {
+  const code = String((siteCfg() || {}).seasonOffer || "").trim().toUpperCase(); if (!code) return null;
+  const o = (window.mmpOffers ? mmpOffers() : []).find((x) => String(x.code).toUpperCase() === code);
+  return { code, text: o ? o.text : "", min: o ? o.min : 0 };
+}
+function seasonProducts(s) {
+  const m = SEASON_META[s]; if (!m) return [];
+  const all = window.mmpLiveProducts || mmpFeed().products || [];
+  const hit = (p) => { const hay = [p.title, p.category, ...(p.tags || [])].join(" ").toLowerCase(); return m.tags.some((t) => hay.includes(t)); };
+  const strong = all.filter((p) => (p.tags || []).some((t) => m.tags.slice(0, 2).includes(String(t).toLowerCase())));
+  return (strong.length >= 2 ? strong : all.filter(hit)).slice(0, 10);
+}
+const offerChip = (o) => o ? `<div class="sfest__offer"><span class="sfest__code mono">${escHtml(o.code)}</span><span>${escHtml(o.text || T("Festival offer", "Festival offer"))}${o.min ? ` · ₹${o.min}+` : ""}</span><button type="button" class="sfest__use" data-offer="${escHtml(o.code)}">${T("Use karo", "Use")}</button></div>` : "";
+const orderByLine = (ob) => ob ? `<p class="sfest__by${ob.ok ? "" : " sfest__by--late"}"><span aria-hidden="true">${ob.ok ? "⏳" : "💌"}</span>${escHtml(T(ob.hi, ob.en))}</p>` : "";
+
+function renderFestive() {
+  const s = document.documentElement.dataset.season || "";
+  $$(".sfest, .sfest-bar").forEach((e) => e.remove());
+  if (!s) return;
+  const m = SEASON_META[s], ob = seasonOrderBy(s), offer = seasonOffer();
+  // home: under the greeting, the date and the offer
+  const hi = $(".season-hi");
+  if (hi && ob) hi.insertAdjacentHTML("afterend", `<div class="sfest-bar">${orderByLine(ob)}</div>`);
+  // a gift row on the home page and the shop
+  const list = seasonProducts(s);
+  const host = $("#picks") || $("#shopGrid")?.closest("section") || null;
+  if (!host || !list.length) return;
+  const sec = document.createElement("section");
+  sec.className = "section sfest"; sec.setAttribute("aria-label", T(m.gifts[0], m.gifts[1]));
+  sec.innerHTML = `<div class="wrap">
+    <div class="sfest__head"><h2><span class="sfest__emoji" aria-hidden="true">${m.emoji}</span> ${escHtml(T(m.gifts[0], m.gifts[1]))}</h2>${orderByLine(ob)}</div>
+    <div class="recent__strip sfest__strip">${list.map((p, i) => `<a class="rpol" href="${mmpHref(p)}" style="--t:${[-2.5, 2, -1.5, 3, -2, 1.5][i % 6]}deg">
+      <span class="rpol__img">${p.thumbs && p.thumbs[0] ? `<img src="${escHtml(mmpLhw(p.thumbs[0], 360))}" alt="" loading="lazy" decoding="async">` : `<span aria-hidden="true">${m.emoji}</span>`}</span>
+      <span class="rpol__t hand">${escHtml(p.title)}</span><span class="rpol__p">${inr(p.price)}${p.was > p.price ? ` <s>${inr(p.was)}</s>` : ""}</span></a>`).join("")}
+      <a class="rpol rpol--gift" href="gift-cards.html" style="--t:2deg"><span class="rpol__img"><span aria-hidden="true">🎁</span></span><span class="rpol__t hand">${T("Gift card do", "Give a gift card")}</span><span class="rpol__p">${T("₹500 se", "from ₹500")}</span></a>
+    </div>
+    <div class="sfest__foot">${offerChip(offer)}<button type="button" class="sfest__game" data-season-game>🎮 ${T(`${m.catchE} pakdo, inaam jeeto`, `Catch the ${m.catchE}, win a treat`)}</button></div></div>`;
+  host.parentNode.insertBefore(sec, host.id === "picks" ? host : host);
+}
+window.renderFestive = renderFestive;
+addEventListener("mmp:site", renderFestive);
+
+/* the catch game: Proto at the bottom, festive things falling; catch 10 in 30 seconds */
+function seasonGame() {
+  const s = document.documentElement.dataset.season || ""; if (!s) return;
+  const m = SEASON_META[s], offer = seasonOffer(), GOAL = 10, TIME = 30;
+  const d = document.createElement("div");
+  d.className = "v3d sgame"; d.setAttribute("role", "dialog"); d.setAttribute("aria-modal", "true"); d.setAttribute("aria-label", T("Game", "Game"));
+  d.innerHTML = `<div class="v3d__box sgame__box"><div class="v3d__top"><p class="v3d__title hand">🎮 ${T(`${GOAL} ${m.catchE} pakdo`, `Catch ${GOAL} ${m.catchE}`)}</p><button type="button" class="v3d__x" aria-label="${T("Band karo", "Close")}">✕</button></div>
+    <div class="sgame__hud"><span>${m.catchE} <b data-score>0</b>/${GOAL}</span><span>⏱️ <b data-time>${TIME}</b>s</span></div>
+    <div class="sgame__stage"><canvas></canvas><div class="sgame__msg" data-msg><p class="hand">${T("Ungli ya mouse se Proto ko left-right chalao", "Move Proto left and right with your finger or mouse")}</p><button type="button" class="btn btn--accent" data-go>▶ ${T("Shuru karo", "Start")}</button></div></div></div>`;
+  document.body.appendChild(d); document.body.classList.add("v3d-on");
+  const cv = $("canvas", d), ctx = cv.getContext("2d"), stage = $(".sgame__stage", d);
+  let W = 0, H = 0, px = 0, items = [], score = 0, left = TIME, raf = 0, run = false, lastSpawn = 0, t0 = 0, last = 0;
+  const fit = () => { W = stage.clientWidth; H = stage.clientHeight; cv.width = W; cv.height = H; px = px || W / 2; };
+  fit();
+  const close = () => { run = false; cancelAnimationFrame(raf); d.remove(); document.body.classList.remove("v3d-on"); removeEventListener("resize", fit); };
+  $(".v3d__x", d).addEventListener("click", close);
+  d.addEventListener("click", (e) => { if (e.target === d) close(); });
+  const move = (e) => { const r = cv.getBoundingClientRect(); px = Math.max(30, Math.min(W - 30, e.clientX - r.left)); };
+  cv.addEventListener("pointermove", move); cv.addEventListener("pointerdown", move); cv.style.touchAction = "none";
+  const accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#FF5A1F";
+  const drawProto = () => { const y = H - 46; ctx.save(); ctx.translate(px, y);
+    ctx.fillStyle = accent; ctx.strokeStyle = "#141414"; ctx.lineWidth = 3; ctx.beginPath(); ctx.roundRect(-28, -10, 56, 42, 8); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#fff"; [-12, 12].forEach((x) => { ctx.beginPath(); ctx.arc(x, 6, 7, 0, 6.28); ctx.fill(); ctx.stroke(); });
+    ctx.fillStyle = "#141414"; [-12, 12].forEach((x) => { ctx.beginPath(); ctx.arc(x + 2, 4, 3, 0, 6.28); ctx.fill(); });
+    ctx.beginPath(); ctx.arc(0, 18, 6, 0.2, Math.PI - 0.2); ctx.stroke(); ctx.restore(); };
+  const end = (won) => {
+    run = false; cancelAnimationFrame(raf);
+    const msg = $("[data-msg]", d); msg.hidden = false;
+    msg.innerHTML = won
+      ? `<p class="sgame__win hand">🎉 ${T("Jeet gaye!", "You did it!")}</p>${offer ? `<p>${T("Aapka inaam:", "Your treat:")}</p><div class="sfest__offer sfest__offer--big"><span class="sfest__code mono">${escHtml(offer.code)}</span><span>${escHtml(offer.text || T("Festival offer", "Festival offer"))}</span><button type="button" class="sfest__use" data-offer="${escHtml(offer.code)}">${T("Use karo", "Use")}</button></div>` : `<p>${T("Proto bahut khush hai 😄", "Proto is very proud 😄")}</p>`}
+         <a class="btn btn--ghost btn--sm" href="shop.html">🛍️ ${T("Shop dekho", "See the shop")}</a>`
+      : `<p class="hand sgame__win">${T(`${score} pakde! Phir try karo?`, `${score} caught! Try again?`)}</p><button type="button" class="btn btn--accent" data-go>🔁 ${T("Phir se", "Play again")}</button>`;
+    const go = $("[data-go]", msg); if (go) go.addEventListener("click", start);
+  };
+  const tick = (now) => {
+    if (!run) return;
+    raf = requestAnimationFrame(tick);
+    const k = Math.min(2.5, (now - last) / 16.7); last = now;
+    left = Math.max(0, TIME - Math.floor((now - t0) / 1000)); $("[data-time]", d).textContent = left;
+    if (now - lastSpawn > Math.max(420, 900 - score * 40)) { lastSpawn = now; items.push({ x: 20 + Math.random() * (W - 40), y: -20, v: 2.2 + Math.random() * 1.6 + score * .12, bad: Math.random() < .18 }); }
+    ctx.clearRect(0, 0, W, H);
+    ctx.font = "30px system-ui, 'Apple Color Emoji', 'Segoe UI Emoji'"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    for (let i = items.length - 1; i >= 0; i--) { const it = items[i]; it.y += it.v * k;
+      if (it.y > H - 66 && it.y < H - 26 && Math.abs(it.x - px) < 38) { items.splice(i, 1); if (it.bad) { score = Math.max(0, score - 1); } else score++; $("[data-score]", d).textContent = score; if (score >= GOAL) return end(true); continue; }
+      if (it.y > H + 30) { items.splice(i, 1); continue; }
+      ctx.fillText(it.bad ? "🧱" : m.catchE, it.x, it.y); }
+    drawProto();
+    if (left <= 0) end(false);
+  };
+  function start() { const msg = $("[data-msg]", d); msg.hidden = true; score = 0; items = []; $("[data-score]", d).textContent = 0; t0 = last = performance.now(); lastSpawn = 0; run = true; raf = requestAnimationFrame(tick); }
+  $("[data-go]", d).addEventListener("click", start);
+  addEventListener("resize", fit);
+}
+document.addEventListener("click", (e) => { if (e.target.closest("[data-season-game]")) seasonGame(); });
+
+/* small touches: the tab icon and title, Proto's outfit on loaders */
+let seasonTitleWas = null;
+function seasonTouches(s) {
+  const link = document.querySelector("link[rel='icon']");
+  if (link && !link.dataset.was) link.dataset.was = link.href;
+  if (seasonTitleWas == null) seasonTitleWas = document.title;
+  const m = SEASON_META[s];
+  if (!m) { if (link) link.href = link.dataset.was; document.title = seasonTitleWas; return; }
+  if (link) link.href = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><text x='16' y='26' font-size='26' text-anchor='middle'>${m.emoji}</text></svg>`)}`;
+  document.title = m.emoji + " " + seasonTitleWas;
+}
+window.mmpOutfitSvg = () => { const s = document.documentElement.dataset.season, S = SEASONS[s]; return S && OUTFITS[S.outfit] ? `<g class="sx-outfit" transform="translate(0 10)">${OUTFITS[S.outfit]}</g>` : ""; };
+
+/* after an order: the greeting, and a festive card to share */
+window.mmpSeasonThanks = () => {
+  const s = document.documentElement.dataset.season || "", S = SEASONS[s], m = SEASON_META[s]; if (!S || !m) return "";
+  return `<div class="sthanks"><p class="hand">${escHtml(T(S.hi[0], S.hi[1]))}</p><button type="button" class="btn btn--ghost btn--sm" data-season-card>📸 ${T("Festive card share karo", "Share a festive card")}</button></div>`;
+};
+async function seasonCard() {
+  const s = document.documentElement.dataset.season || "", S = SEASONS[s], m = SEASON_META[s]; if (!S) return;
+  const css = getComputedStyle(document.documentElement), acc = css.getPropertyValue("--accent").trim(), paper = css.getPropertyValue("--paper").trim(), ink = css.getPropertyValue("--ink").trim() || "#141414";
+  const c = document.createElement("canvas"); c.width = c.height = 1080; const g = c.getContext("2d");
+  g.fillStyle = paper; g.fillRect(0, 0, 1080, 1080);
+  const gr = g.createRadialGradient(540, 420, 60, 540, 420, 620); gr.addColorStop(0, acc + "33"); gr.addColorStop(1, acc + "00"); g.fillStyle = gr; g.fillRect(0, 0, 1080, 1080);
+  g.font = "120px system-ui, 'Apple Color Emoji', 'Segoe UI Emoji'"; g.textAlign = "center"; g.textBaseline = "middle";
+  [[140, 160], [940, 200], [180, 900], [920, 880]].forEach(([x, y], i) => { g.globalAlpha = .35; g.font = (70 + i * 10) + "px system-ui, 'Apple Color Emoji', 'Segoe UI Emoji'"; g.fillText(m.emoji, x, y); });
+  g.globalAlpha = 1; g.font = "230px system-ui, 'Apple Color Emoji', 'Segoe UI Emoji'"; g.fillText(m.emoji, 540, 360);
+  g.fillStyle = ink; g.font = "800 78px Inter, system-ui, sans-serif"; g.fillText("I just ordered from", 540, 600);
+  g.fillStyle = acc; g.font = "800 96px Inter, system-ui, sans-serif"; g.fillText("MakeMeProto", 540, 700);
+  g.fillStyle = ink; g.font = "500 44px Inter, system-ui, sans-serif"; g.fillText(S.hi[1].replace(/\s*[\u{1F300}-\u{1FAFF}\u2600-\u27BF]\uFE0F?/gu, "").slice(0, 46), 540, 800);
+  g.font = "600 40px Inter, system-ui, sans-serif"; g.fillStyle = acc; g.fillText("makemeproto.com", 540, 960);
+  const blob = await new Promise((r) => c.toBlob(r, "image/png")), file = new File([blob], "makemeproto-festive.png", { type: "image/png" });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], text: "I just ordered from MakeMeProto " + m.emoji + " makemeproto.com" }); return; } catch (e) { if (e && e.name === "AbortError") return; } }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "makemeproto-festive.png"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+document.addEventListener("click", (e) => { if (e.target.closest("[data-season-card]")) seasonCard(); });
+
 /* ---------- Colour theme switcher ---------- */
 function initThemer() {
   const root = document.documentElement;
@@ -2190,7 +2584,7 @@ function initThemer() {
   const set = (name, announce) => {
     CUSTOM_VARS.forEach((v) => root.style.removeProperty(v));
     const acc = ((siteCfg() || {}).accent || "");
-    if (name === "custom" && /^#[0-9a-f]{6}$/i.test(acc)) {
+    if (name === "custom" && /^#[0-9a-f]{6}$/i.test(acc) && !seasonNow()) {
       root.removeAttribute("data-theme");
       [["--accent", acc], ["--accent-ink", mix(acc, "#000000", .78)], ["--paper", mix(acc, "#F7F5F0", .06)], ["--paper-2", mix(acc, "#EDE9E1", .12)],
        ["--line", mix(acc, "#DDD8CC", .18)], ["--white", mix(acc, "#FFFDF9", .02)]].forEach(([k, v]) => root.style.setProperty(k, v));
@@ -2586,7 +2980,9 @@ function initGuide() {
   // don't keep the bubble open while the hand is busy with it
   bubble.addEventListener("pointerenter", () => clearTimeout(hideT));
   bubble.addEventListener("pointerleave", () => { clearTimeout(hideT); hideT = setTimeout(hide, 3500); });
-  $("#guideBot").addEventListener("click", () => { quiet = false; say(current, true); });
+  TIPS.season = () => window.mmpSeasonTip();
+  let seasonSaid = false;
+  $("#guideBot").addEventListener("click", () => { quiet = false; if (!seasonSaid && window.mmpSeasonTip()) { seasonSaid = true; say("season", true); return; } say(current, true); });
   $("#guideX").addEventListener("click", () => { quiet = true; hide(); });
   window.addEventListener("mmp:lang", () => { if (bubble.classList.contains("show")) say(current, true); });
   window.addEventListener("mmp:print", () => { g.classList.add("cheer"); hide(); window.mmpGuide?.wake(); });
@@ -3235,6 +3631,7 @@ document.addEventListener("DOMContentLoaded", () => {
   initLang();
   initBirth();
   initThemer();
+  initSeasons();
   initProgress();
   initDoodles();
   initNav();
@@ -3360,7 +3757,9 @@ document.addEventListener("click", (e) => { if (e.target.closest("[data-recent-c
 
 /* ---------- Product page extras (called by the shop after it draws the page) ---------- */
 window.mmpPdpExtras = (p, box) => {
-  mmpRecent.add(p.id);
+  mmpRecent.add(p.id); window.mmpEvent("product");
+  const trust = $(".pdp__trust", box);
+  if (trust && !$("[data-pinbox]", box)) { trust.insertAdjacentHTML("afterend", pinboxHtml("pdp")); initPinbox($("[data-pinbox]", box), [p.id]); }
   const sec = $("[data-recent]"); if (sec) { sec.dataset.recentSkip = p.id; renderRecent(); }
   // offers: coupons the owner chose to show (Ops app → Coupons → "Show on product pages")
   const off = $("[data-offers]", box);
@@ -3385,6 +3784,7 @@ document.addEventListener("click", (e) => {
   toast({ icon: "🏷️", title: `${b.dataset.offer} ${T("lag jaayega", "will be applied")}`, text: T("Checkout pe discount dikhega.", "You'll see the discount at checkout."), timeout: 3500 });
 });
 
+const protoMini = (big) => `<svg class="qa__proto${big ? " qa__proto--big" : ""}" viewBox="0 0 120 110" aria-hidden="true"><g><path class="proto__side" d="M98 26 112 14v62l-14 14Z"/><path class="proto__top" d="M22 26 36 14h76L98 26Z"/><rect class="proto__front" x="22" y="26" width="76" height="64" rx="6"/><path class="proto__lines" d="M22 46h76M22 66h76"/><g transform="translate(46 50)"><circle r="10" fill="#fff"/><circle class="proto__pupil" r="4.5"/></g><g transform="translate(74 50)"><circle r="10" fill="#fff"/><circle class="proto__pupil" r="4.5"/></g><path d="M50 70q10 8 20 0" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linecap="round"/>${window.mmpOutfitSvg ? window.mmpOutfitSvg().replace('transform="translate(0 10)"', "") : ""}</g></svg>`;
 /* ---------- Product questions: answered ones show here; new ones go to the Ops app (Inbox → Questions) ---------- */
 function initQA(sec, p) {
   sec.innerHTML = `<div class="pqa__head"><h2 class="pdp__h">${T("Sawaal aur jawaab", "Questions & answers")}</h2><span class="pqa__count mono" data-qa-count hidden></span></div>
@@ -3410,9 +3810,9 @@ function initQA(sec, p) {
     list.innerHTML = qs.length ? qs.map((q, i) => `<article class="qa">
         <div class="qa__row"><span class="qa__av" style="--n:${["#fff1a8", "#d7f4e8", "#ffd9cf", "#e6dcfa"][i % 4]}" aria-hidden="true">${escHtml((q.name || "?").trim().charAt(0).toUpperCase())}</span>
           <div class="qa__bub"><p>${escHtml(q.q)}</p><small class="mono">${escHtml(q.name)}${q.date ? " · " + escHtml(q.date) : ""}</small></div></div>
-        <div class="qa__row qa__row--us"><div class="qa__bub qa__bub--us"><p>${escHtml(q.a)}</p><small class="hand">${T("— MakeMeProto team", "— the MakeMeProto team")}</small></div><span class="qa__me" aria-hidden="true"><i></i><i></i></span></div>
+        <div class="qa__row qa__row--us"><div class="qa__bub qa__bub--us"><p>${escHtml(q.a)}</p><small class="hand">${T("— MakeMeProto team", "— the MakeMeProto team")}</small></div>${protoMini()}</div>
       </article>`).join("")
-      : `<div class="pqa__empty"><span class="qa__me qa__me--big" aria-hidden="true"><i></i><i></i></span><p class="hand">${T("Abhi tak koi sawaal nahi. Pehla aap poocho! 🙋", "No questions yet. Be the first to ask! 🙋")}</p></div>`;
+      : `<div class="pqa__empty">${protoMini(true)}<p class="hand">${T("Abhi tak koi sawaal nahi. Pehla aap poocho! 🙋", "No questions yet. Be the first to ask! 🙋")}</p></div>`;
   };
   if (CONFIG.forms && CONFIG.forms.endpoint) postEntry({ form: "questions", product: p.id }).then((r) => draw((r && r.ok && r.questions) || [])).catch(() => draw([]));
   else draw([]);
@@ -3540,6 +3940,66 @@ document.addEventListener("click", (e) => {
   (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast({ icon: "📋", title: T("Copy ho gaya", "Copied"), text: t, timeout: 2500 }))
     .catch(() => { prompt(T("Copy karo:", "Copy this:"), t); });
 });
+
+
+/* ---------- Pincode: delivery date and charge before checkout (product page, cart; checkout picks it up) ---------- */
+const FAR_STATES = ["Andaman and Nicobar Islands", "Lakshadweep", "Ladakh", "Jammu and Kashmir", "Arunachal Pradesh", "Assam", "Manipur", "Meghalaya", "Mizoram", "Nagaland", "Sikkim", "Tripura"];
+window.mmpPin = {
+  KEY: "mmp-pin",
+  get() { try { const p = JSON.parse(localStorage.getItem(this.KEY) || "null"); return p && /^[1-9]\d{5}$/.test(p.pin) ? p : null; } catch (e) { return null; } },
+  save(p) { try { localStorage.setItem(this.KEY, JSON.stringify(p)); } catch (e) { /* private mode */ } window.dispatchEvent(new CustomEvent("mmp:pin", { detail: p })); },
+  // India Post's public lookup (the same one checkout uses): pincode → district and state
+  lookup(pin) {
+    return fetch("https://api.postalpincode.in/pincode/" + pin).then((r) => r.json()).then((d) => {
+      const po = d && d[0] && d[0].Status === "Success" && d[0].PostOffice && d[0].PostOffice[0];
+      if (!po) throw new Error("pin");
+      return { pin, district: po.District, state: po.State === "Delhi" || /delhi/i.test(po.State) ? "Delhi" : po.State };
+    });
+  },
+  // "arrives by": the delivery days the app sets, plus a little for far-off states
+  arrive(state) {
+    const base = (window.mmpDays && window.mmpDays()) || 10, extra = FAR_STATES.includes(state) ? 3 : 0;
+    const d = new Date(Date.now() + (base + extra) * 86400000);
+    return { days: base + extra, date: d.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" }) };
+  },
+};
+const pinboxHtml = (ctx) => { const p = mmpPin.get();
+  return `<div class="pinbox" data-pinbox="${ctx}" role="group">
+    <label class="pinbox__l" for="pin-${ctx}"><span aria-hidden="true">📍</span> ${T("Kahan bhejna hai?", "Delivering where?")}</label>
+    <div class="ccoupon__form pinbox__row"><input id="pin-${ctx}" class="pinbox__in mono" type="text" inputmode="numeric" maxlength="6" autocomplete="postal-code" placeholder="${T("Pincode", "Pincode")}" value="${p ? p.pin : ""}">
+      <button type="button" class="btn btn--ghost btn--sm pinbox__go">${T("Check", "Check")}</button></div>
+    <p class="pinbox__out" data-pin-out role="status" aria-live="polite"></p></div>`; };
+// what the pincode means for this product: charge + date (asks the shop for the real charge for that state)
+async function pinResult(form, ids) {
+  const out = $("[data-pin-out]", form), p = mmpPin.get(); if (!p) { out.innerHTML = ""; return; }
+  const a = mmpPin.arrive(p.state);
+  out.innerHTML = `<span class="pinbox__place">${escHtml(p.district)}, ${escHtml(p.state)}</span>`;
+  let ship = "";
+  if (ids && CONFIG.forms && CONFIG.forms.endpoint) {
+    try {
+      const q = await postEntry({ form: "cart", items: ids.map((id) => ({ id, qty: 1 })), state: p.state });
+      if (q && q.ok) ship = (q.shipping + (q.packaging || 0)) > 0 ? T(`Delivery ₹${(q.shipping + (q.packaging || 0)).toLocaleString("en-IN")}`, `Delivery ₹${(q.shipping + (q.packaging || 0)).toLocaleString("en-IN")}`) + (q.freeShipAbove > 0 ? T(` · ₹${q.freeShipAbove.toLocaleString("en-IN")}+ pe shipping free`, ` · free shipping over ₹${q.freeShipAbove.toLocaleString("en-IN")}`) : "") : T("Free delivery 🎉", "Free delivery 🎉");
+    } catch (e) { /* offline: date only */ }
+  }
+  out.innerHTML = `<span class="pinbox__ok"><span class="pinbox__ic" aria-hidden="true">🚚</span><span class="pinbox__txt"><b>${T(`${a.date} tak pahunchega`, `Arrives by ${a.date}`)}</b>
+    <small>${escHtml(p.district)}, ${escHtml(p.state)} · ${T(`lagbhag ${a.days} din`, `about ${a.days} days`)}${ship ? " · " + ship : ""}</small></span></span>`;
+}
+function initPinbox(form, ids, onChange) {
+  if (!form) return;
+  const inp = $(".pinbox__in", form), out = $("[data-pin-out]", form);
+  const go = async () => {
+    const pin = inp.value.trim();
+    if (!/^[1-9]\d{5}$/.test(pin)) { out.innerHTML = `<span class="pinbox__bad">${T("6 number ka pincode daalo", "Enter a 6-digit pincode")}</span>`; return; }
+    if ((mmpPin.get() || {}).pin === pin && out.textContent) return;
+    out.innerHTML = `<span class="pinbox__wait">${T("Dhoondh raha hoon…", "Checking…")}</span>`;
+    try { mmpPin.save(await mmpPin.lookup(pin)); await pinResult(form, ids); onChange && onChange(); }
+    catch (err) { out.innerHTML = `<span class="pinbox__bad">${T("Ye pincode nahi mila, ek baar check karo", "Couldn't find that pincode, please check it")}</span>`; }
+  };
+  inp.addEventListener("input", () => { inp.value = inp.value.replace(/\D/g, "").slice(0, 6); if (inp.value.length === 6) go(); });
+  inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); go(); } });   // never submits the order form around it
+  $(".pinbox__go", form).addEventListener("click", go);
+  if (mmpPin.get()) pinResult(form, ids);
+}
 
 /* ---------- Dropdowns: our own picker instead of the phone's built-in popup ----------
    The real <select> stays (it holds the value and keeps forms working); a see-through button on top opens a menu in
@@ -3742,6 +4202,14 @@ document.addEventListener("click", (e) => {
   if (ios) setTimeout(show, 8000);
 })();
 
+/* shop funnel steps for the Ops app (Visitors → Shop funnel): each counted once per visit, only on the live site */
+window.mmpEvent = (name) => {
+  try {
+    if (!/(^|\.)makemeproto\.com$/.test(location.hostname) || !navigator.sendBeacon || !(CONFIG.forms && CONFIG.forms.endpoint)) return;
+    const k = "mmp-ev-" + name; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, "1");
+    navigator.sendBeacon(CONFIG.forms.endpoint, new Blob([JSON.stringify({ form: "visit", page: "ev." + name, event: true })], { type: "text/plain" }));
+  } catch (e) { /* counting is never worth an error */ }
+};
 /* visit counts for the Ops app (no cookies, no personal data): page, where the visit came from, first visit today or not.
    Only on the live site, once per page per session. */
 (() => {

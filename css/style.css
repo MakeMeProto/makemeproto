@@ -5219,3 +5219,166 @@ body.v3d-on .wa-float, body.v3d-on .guide, body.v3d-on .totop { display: none; }
 .pdp__sharefab svg { width: 21px; height: 21px; }
 .pdp__sharefab:hover { transform: scale(1.06); }
 .pdp__actions:not(:has(*)) { display: none; }
+
+/* ===== Festive themes (html[data-season], set from the app) ===== */
+html[data-season="winter"]    { --paper:#EEF3F8; --paper-2:#DCE7F1; --line:#cbd8e4; --white:#fbfdff; --accent:#2F78D0; --accent-ink:#1d56a0; --mint:#7FC8E8; }
+html[data-season="christmas"] { --paper:#F7F2EA; --paper-2:#EEE4D4; --line:#e2d5c0; --white:#fffdf8; --accent:#C8102E; --accent-ink:#960b22; --mint:#1E7B4F; }
+html[data-season="newyear"]   { --paper:#F3F1FA; --paper-2:#E4E0F3; --line:#d6d0ea; --white:#fdfcff; --accent:#6D3CE0; --accent-ink:#4f27ad; --mint:#D4A017; }
+html[data-season="valentine"] { --paper:#FCF0F3; --paper-2:#F6DDE4; --line:#efcdd7; --white:#fffafb; --accent:#E5336B; --accent-ink:#b71e51; --mint:#FF8FAB; }
+html[data-season="holi"]      { --paper:#FFF7EE; --paper-2:#FDE9D6; --line:#f3dcc4; --white:#fffcf8; --accent:#E91E7A; --accent-ink:#b0125a; --mint:#22B8CF; }
+html[data-season="tiranga"]   { --paper:#F8F6EF; --paper-2:#EDE9DC; --line:#ddd7c4; --white:#fffef9; --accent:#E8740C; --accent-ink:#b35505; --mint:#138808; }
+html[data-season="rakhi"]     { --paper:#FFF6EC; --paper-2:#FCE7D2; --line:#f1d8bd; --white:#fffcf7; --accent:#E4572E; --accent-ink:#b23d1a; --mint:#E0A100; }
+html[data-season="ganesh"]    { --paper:#FFF5E6; --paper-2:#FCE5C4; --line:#f0d4aa; --white:#fffcf5; --accent:#F07800; --accent-ink:#b85a00; --mint:#C81D25; }
+html[data-season="navratri"]  { --paper:#FFF2F6; --paper-2:#FADDE7; --line:#f0cbd8; --white:#fffafc; --accent:#D7266C; --accent-ink:#a61552; --mint:#F5A300; }
+html[data-season="diwali"]    { --paper:#FFF5E2; --paper-2:#FBE3B8; --line:#efd19c; --white:#fffcf3; --accent:#E8590C; --accent-ink:#b04306; --mint:#D4A017; }
+html[data-season="eid"]       { --paper:#F0F6F2; --paper-2:#DDEBE2; --line:#cadfd1; --white:#fbfefc; --accent:#128C6E; --accent-ink:#0b6650; --mint:#D4A017; }
+
+/* the page background: a faint pattern behind everything */
+html[data-season] body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: .5; background-repeat: repeat; }
+html[data-season="winter"] body::before, html[data-season="christmas"] body::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cg fill='none' stroke='%2390abc4' stroke-width='1.4' stroke-linecap='round' opacity='.5'%3E%3Cpath d='M40 28v24M28 40h24M31 31l18 18M49 31 31 49'/%3E%3Cpath d='M120 100v16M112 108h16M114 102l12 12M126 102l-12 12'/%3E%3C/g%3E%3Ccircle cx='100' cy='30' r='2' fill='%2390abc4' opacity='.4'/%3E%3Ccircle cx='20' cy='120' r='2.5' fill='%2390abc4' opacity='.4'/%3E%3C/svg%3E"); }
+html[data-season="newyear"] body::before { background-image: radial-gradient(circle at 20% 30%, rgba(212,160,23,.18) 0 2px, transparent 3px), radial-gradient(circle at 70% 80%, rgba(109,60,224,.16) 0 2px, transparent 3px); background-size: 90px 90px, 130px 130px; }
+html[data-season="valentine"] body::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cpath d='M40 52c-6-10-22-4-16 8l16 16 16-16c6-12-10-18-16-8z' fill='%23E5336B' opacity='.12'/%3E%3Cpath d='M108 112c-4-7-15-3-11 5l11 11 11-11c4-8-7-12-11-5z' fill='%23E5336B' opacity='.1'/%3E%3C/svg%3E"); }
+html[data-season="holi"] body::before { opacity: 1; background-image: radial-gradient(ellipse 340px 260px at 8% 18%, rgba(255,61,139,.12), transparent 70%), radial-gradient(ellipse 380px 280px at 92% 40%, rgba(34,184,207,.12), transparent 70%), radial-gradient(ellipse 320px 240px at 30% 85%, rgba(255,193,7,.14), transparent 70%), radial-gradient(ellipse 300px 220px at 80% 95%, rgba(76,175,80,.1), transparent 70%); background-repeat: no-repeat; }
+html[data-season="tiranga"] body::before { opacity: 1; background: linear-gradient(180deg, rgba(255,153,51,.08) 0, transparent 22%, transparent 78%, rgba(19,136,8,.07) 100%); }
+html[data-season="rakhi"] body::before, html[data-season="ganesh"] body::before, html[data-season="diwali"] body::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cg fill='none' stroke='%23E8590C' stroke-width='1.3' opacity='.22'%3E%3Ccircle cx='45' cy='45' r='16'/%3E%3Ccircle cx='45' cy='45' r='7'/%3E%3Cpath d='M45 22v-8M45 76v-8M22 45h-8M76 45h-8M29 29l-6-6M61 61l6 6M61 29l6-6M29 61l-6 6'/%3E%3Ccircle cx='135' cy='135' r='12'/%3E%3Cpath d='M135 117v-6M135 159v-6M117 135h-6M159 135h-6'/%3E%3C/g%3E%3C/svg%3E"); }
+html[data-season="navratri"] body::before { background-image: radial-gradient(circle, rgba(215,38,108,.14) 1.6px, transparent 2.2px), radial-gradient(circle, rgba(245,163,0,.16) 1.6px, transparent 2.2px); background-size: 22px 22px, 22px 22px; background-position: 0 0, 11px 11px; opacity: .6; }
+html[data-season="eid"] body::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cpath d='M44 30a14 14 0 1 0 12 22 11 11 0 1 1-12-22z' fill='%23D4A017' opacity='.16'/%3E%3Cpath d='M120 100l2 5 5 1-4 3 1 5-4-3-4 3 1-5-4-3 5-1z' fill='%23128C6E' opacity='.16'/%3E%3C/svg%3E"); }
+
+/* the falling / rising animation */
+.season-fx { position: fixed; inset: 0; z-index: 65; pointer-events: none; }
+body.ssort-on .season-fx, body.v3d-on .season-fx { display: none; }
+
+/* decorations hanging under the menu */
+.season-garland { position: absolute; left: 0; right: 0; top: 100%; height: 22px; pointer-events: none; background-repeat: repeat-x; z-index: 2; }
+.season-garland--lights { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='22'%3E%3Cpath d='M0 2q18 10 36 0t36 0' fill='none' stroke='%23333' stroke-width='1.2'/%3E%3Cellipse cx='18' cy='12' rx='4' ry='6' fill='%23FF3B30'/%3E%3Cellipse cx='54' cy='12' rx='4' ry='6' fill='%23FFD23F'/%3E%3C/svg%3E"); animation: twinkle 1.6s steps(2) infinite; }
+.season-garland--lights::after { content: ""; position: absolute; inset: 0; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='22'%3E%3Cellipse cx='36' cy='6' rx='4' ry='5.5' fill='%2334C759'/%3E%3Cellipse cx='0' cy='6' rx='4' ry='5.5' fill='%233B82F6'/%3E%3Cellipse cx='72' cy='6' rx='4' ry='5.5' fill='%233B82F6'/%3E%3C/svg%3E"); background-repeat: repeat-x; animation: twinkle 1.6s steps(2) .8s infinite; }
+html[data-season="diwali"] .season-garland--lights { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='22'%3E%3Cpath d='M0 2q18 10 36 0t36 0' fill='none' stroke='%237a4a1a' stroke-width='1.2'/%3E%3Ccircle cx='18' cy='12' r='4.5' fill='%23FFB000'/%3E%3Ccircle cx='54' cy='12' r='4.5' fill='%23FF7A00'/%3E%3C/svg%3E"); }
+html[data-season="diwali"] .season-garland--lights::after { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='22'%3E%3Ccircle cx='36' cy='6' r='4' fill='%23FFD23F'/%3E%3Ccircle cx='0' cy='6' r='4' fill='%23FFE08A'/%3E%3Ccircle cx='72' cy='6' r='4' fill='%23FFE08A'/%3E%3C/svg%3E"); }
+@keyframes twinkle { 50% { opacity: .35; } }
+.season-garland--bunting { height: 20px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='20'%3E%3Cpath d='M0 1h96' stroke='%23333' stroke-width='1'/%3E%3Cpath d='M4 1l10 16 10-16z' fill='%23FF5A1F'/%3E%3Cpath d='M28 1l10 16 10-16z' fill='%23FFD23F'/%3E%3Cpath d='M52 1l10 16 10-16z' fill='%237A3FE6'/%3E%3Cpath d='M76 1l10 16 10-16z' fill='%231FBF8F'/%3E%3C/svg%3E"); }
+.season-garland--tricolour { height: 20px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='20'%3E%3Cpath d='M0 1h72' stroke='%23333' stroke-width='1'/%3E%3Cpath d='M4 1l10 16 10-16z' fill='%23FF9933'/%3E%3Cpath d='M28 1l10 16 10-16z' fill='%23fff' stroke='%23ccc'/%3E%3Cpath d='M52 1l10 16 10-16z' fill='%23138808'/%3E%3C/svg%3E"); }
+.season-garland--marigold { height: 26px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='26'%3E%3Cpath d='M0 3q15 14 30 0t30 0' fill='none' stroke='%23FFB000' stroke-width='7' stroke-dasharray='1 6.5' stroke-linecap='round'/%3E%3Cpath d='M0 3q15 14 30 0t30 0' fill='none' stroke='%23FF7A00' stroke-width='7' stroke-dasharray='1 6.5' stroke-dashoffset='3.7' stroke-linecap='round'/%3E%3Cpath d='M30 3v14' stroke='%23138808' stroke-width='1.5'/%3E%3Ccircle cx='30' cy='20' r='3.5' fill='%23FF7A00'/%3E%3C/svg%3E"); }
+.season-garland--hearts { height: 20px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='20'%3E%3Cpath d='M0 2q15 8 30 0t30 0' fill='none' stroke='%23E5336B' stroke-width='1'/%3E%3Cpath d='M15 8c-2-4-8-2-6 2l6 6 6-6c2-4-4-6-6-2z' fill='%23E5336B'/%3E%3Cpath d='M45 8c-2-4-8-2-6 2l6 6 6-6c2-4-4-6-6-2z' fill='%23FF8FAB'/%3E%3C/svg%3E"); animation: sway 3s ease-in-out infinite; }
+.season-garland--lanterns { height: 30px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='30'%3E%3Cpath d='M0 2h120' stroke='%23999' stroke-width='1'/%3E%3Cpath d='M30 2v6M90 2v10' stroke='%23999'/%3E%3Crect x='24' y='8' width='12' height='16' rx='4' fill='%23D4A017'/%3E%3Crect x='84' y='12' width='12' height='14' rx='4' fill='%23128C6E'/%3E%3C/svg%3E"); animation: sway 4s ease-in-out infinite; transform-origin: top; }
+@keyframes sway { 50% { transform: translateY(2px); } }
+
+/* Proto's outfit bits */
+.guide .proto__body { overflow: visible; }
+.sx-bob { animation: sxBob 1.8s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
+.sx-bob--2 { animation-delay: .4s; }
+@keyframes sxBob { 50% { transform: translateY(-4px) rotate(6deg); } }
+.sx-wave { animation: sxWave 1.4s ease-in-out infinite; transform-box: fill-box; transform-origin: 0 50%; }
+@keyframes sxWave { 50% { transform: skewY(-6deg) scaleX(.94); } }
+.sx-flame { animation: sxFlame .5s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: 50% 100%; }
+@keyframes sxFlame { to { transform: scaleY(1.18) scaleX(.9); } }
+.sx-tap { animation: sxTap .9s ease-in-out infinite; transform-box: fill-box; transform-origin: 0 100%; }
+.sx-tap--2 { transform-origin: 100% 100%; animation-direction: reverse; }
+@keyframes sxTap { 50% { transform: rotate(-10deg); } }
+
+/* the greeting under the home title */
+.season-hi { display: inline-block; margin: 6px 0 4px; padding: 4px 14px; font-size: 1.35rem; color: var(--accent-ink); background: color-mix(in srgb, var(--accent) 10%, var(--white)); border-radius: 999px; transform: rotate(-2deg); animation: seasonHi .6s cubic-bezier(.2,1.6,.4,1) both .3s; }
+@keyframes seasonHi { from { transform: rotate(-2deg) scale(.6); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .season-garland, .season-garland::after, .sx-bob, .sx-wave, .sx-flame, .sx-tap, .season-hi { animation: none; } }
+
+/* festive flying visitors + smoother layers */
+html[data-season] body::before { transform: translateZ(0); }
+.season-fx { transform: translateZ(0); }
+.season-flyer { position: fixed; z-index: 64; top: var(--y, 90px); left: 0; pointer-events: none; will-change: transform; }
+.season-flyer--santa { width: min(260px, 52vw); animation: flySanta 13s linear forwards; }
+.season-flyer--santa svg { display: block; width: 100%; animation: flyBob 1.2s ease-in-out infinite; }
+.season-flyer--santa .fl-legs { animation: flyLegs .35s steps(2) infinite; }
+@keyframes flySanta { from { transform: translateX(-110%) rotate(-4deg); } to { transform: translateX(calc(100vw + 20px)) rotate(-4deg); } }
+@keyframes flyBob { 50% { transform: translateY(-10px); } }
+@keyframes flyLegs { 50% { transform: translateY(-2px); } }
+.season-flyer--kite { width: 54px; left: auto; right: 0; animation: flyKite 20s ease-in-out forwards; }
+.season-flyer--kite svg { display: block; width: 100%; animation: kiteSway 2.4s ease-in-out infinite; transform-origin: 50% 0; }
+@keyframes flyKite { from { transform: translate(110%, 30px); } 50% { transform: translate(-45vw, -20px); } to { transform: translate(-105vw, 40px); } }
+@keyframes kiteSway { 50% { transform: rotate(8deg); } }
+.season-flyer--lantern { width: 38px; animation: flyLantern 22s linear forwards; }
+.season-flyer--lantern svg { display: block; width: 100%; animation: kiteSway 3s ease-in-out infinite; transform-origin: 50% 0; }
+.season-flyer--lantern .fl-glow { animation: twinkle 1.4s ease-in-out infinite; }
+@keyframes flyLantern { from { transform: translate(-60px, 60vh); } to { transform: translate(calc(100vw + 60px), -10vh); } }
+body.ssort-on .season-flyer, body.v3d-on .season-flyer { display: none; }
+
+/* festive extras: order-by line, offer chip, gift row, game, thanks */
+.sfest-bar { display: grid; gap: 8px; margin: 2px 0 12px; max-width: 560px; }
+.sfest__by { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 700; font-size: .92rem; color: var(--accent-ink); }
+.sfest__by--late { color: var(--ink-2); font-weight: 600; }
+.sfest__offer { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 8px 8px 10px; background: var(--white); border: 2px dashed var(--accent); border-radius: 14px; font-size: .9rem; }
+.sfest__code { background: color-mix(in srgb, var(--accent) 14%, var(--white)); color: var(--accent-ink); padding: 3px 8px; border-radius: 6px; font-weight: 700; letter-spacing: .05em; }
+.sfest__offer > span:nth-child(2) { flex: 1; min-width: 120px; font-weight: 600; }
+.sfest__use { font: inherit; font-weight: 700; font-size: .85rem; border: 0; border-radius: 999px; padding: 7px 14px; background: var(--accent); color: #fff; cursor: pointer; }
+.sfest__offer--big { justify-content: center; margin: 8px 0 14px; }
+.sfest { padding-top: 28px; padding-bottom: 28px; background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 6%, transparent), transparent); }
+.sfest__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-bottom: 10px; }
+.sfest__head h2 { margin: 0; }
+.sfest__emoji { display: inline-block; animation: sfestWig 2.6s ease-in-out infinite; }
+@keyframes sfestWig { 0%, 80%, 100% { transform: rotate(0); } 88% { transform: rotate(-14deg) scale(1.1); } 94% { transform: rotate(10deg); } }
+.sfest__game { font: inherit; font-weight: 700; font-size: .9rem; padding: 8px 16px; border-radius: 999px; border: 1.5px solid var(--ink); background: #fff1a8; color: var(--ink); cursor: pointer; box-shadow: 2px 2px 0 var(--ink); }
+.sfest__game:hover { transform: translateY(-1px); }
+.sfest .sfest__by, .sfest .sfest__offer { margin-bottom: 8px; max-width: 560px; }
+.rpol--gift .rpol__img { background: #fff1a8; font-size: 2.4rem; }
+.sgame__box { max-width: 460px; }
+.sgame__hud { display: flex; justify-content: space-between; padding: 8px 16px; font-weight: 700; border-bottom: 1.5px dashed var(--line); }
+.sgame__stage { position: relative; height: min(62vh, 480px); background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 8%, var(--white)), var(--paper)); }
+.sgame__stage canvas { display: block; width: 100%; height: 100%; cursor: none; }
+.sgame__msg { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; padding: 20px; text-align: center; background: color-mix(in srgb, var(--paper) 82%, transparent); }
+.sgame__msg[hidden] { display: none; }
+.sgame__msg p { margin: 0; font-size: 1.1rem; }
+.sgame__win { font-size: 2rem !important; color: var(--accent-ink); }
+.sthanks { margin: 16px 0; padding: 14px 16px; border-radius: 16px; background: color-mix(in srgb, var(--accent) 9%, var(--white)); display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.sthanks p { margin: 0; font-size: 1.3rem; color: var(--accent-ink); }
+@media (prefers-reduced-motion: reduce) { .sfest__emoji { animation: none; } }
+
+/* breathing room for the new features */
+.season-hi { margin: 14px 0 6px; }
+.sfest-bar { margin: 4px 0 18px; }
+.sfest__by { font-size: .88rem; font-weight: 600; opacity: .9; }
+.sfest { padding-top: 56px; padding-bottom: 56px; }
+.sfest__head { display: grid; gap: 6px; margin-bottom: 18px; justify-content: start; }
+.sfest__foot { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 18px; }
+.sfest__foot .sfest__offer { flex: 1 1 280px; max-width: 460px; margin: 0; border-width: 1.5px; }
+.sfest__strip { padding-top: 18px; padding-bottom: 22px; gap: 22px; }
+.offers { margin: 20px 0 22px; }
+.offers__row { gap: 14px; }
+.fitg { margin: 24px 4px 22px; padding: 18px 18px 16px; }
+.pqa__head { margin-bottom: 18px; }
+.pqa__list { gap: 24px; margin-bottom: 22px; }
+.qa { gap: 10px; }
+.pqa__ask { padding: 18px 20px; }
+.recent__head { margin-bottom: 22px; }
+.recent__strip { gap: 22px; }
+.refer__inner { gap: 36px 48px; }
+.refer__steps { margin-top: 18px; }
+.gpage { gap: 36px; }
+.gpage__form { gap: 18px; }
+.gpage__step { margin: 6px 0 10px; }
+.gpage__perks { gap: 12px; margin-top: 22px; }
+.sthanks { margin: 22px 0; padding: 18px 20px; }
+
+
+/* pincode check: same inline field + button as the coupon box (shared component), result like the applied-coupon chip */
+.pinbox { margin: 18px 0 4px; padding-top: 16px; border-top: 1px dashed var(--line); display: grid; gap: 10px; }
+.pinbox__l { font-weight: 700; font-size: .92rem; display: flex; align-items: center; gap: 6px; margin: 0; }
+.pinbox__in { text-transform: none !important; letter-spacing: .14em !important; }
+.pinbox__out { margin: 0; font-size: .88rem; }
+.pinbox__out:empty { display: none; }
+.pinbox__ok { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; border: 1.5px dashed #1FBF8F; background: color-mix(in srgb, #1FBF8F 10%, transparent); }
+.pinbox__ic { font-size: 1.2rem; }
+.pinbox__txt { display: grid; gap: 1px; }
+.pinbox__txt b { font-size: .95rem; }
+.pinbox__txt small { font-size: .8rem; color: #0b6a45; }
+.pinbox__bad { display: block; color: #c73f0c; font-weight: 600; font-size: .82rem; }
+.pinbox__wait { display: block; color: var(--muted); font-size: .82rem; }
+.csum .pinbox { margin: 0 0 14px; padding: 0 0 14px; border-top: 0; border-bottom: 1px dashed var(--line); }
+.pinbox, .pinbox > * { min-width: 0; }
+.receipt .pinbox { margin-top: 10px; }
+.receipt .pinbox__l { display: none; }
+.receipt .pinbox__row::before { content: "Delivering where? 📍"; }
+html[lang="hi"] .receipt .pinbox__row::before { content: "Kahan bhejna hai? 📍"; }
+/* Q&A: our own Proto answers, and no "0" bubble */
+.qa__proto { flex: none; width: 40px; height: 37px; overflow: visible; transform: rotate(4deg); }
+.qa__proto--big { width: 64px; height: 59px; }
+.pqa__count[hidden] { display: none; }
