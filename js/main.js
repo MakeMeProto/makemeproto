@@ -2178,6 +2178,151 @@ function initReviews() {
   });
 }
 
+/* =========================================================
+   Festive themes (the app picks one: More → Website → Festive theme)
+   Each season changes the colours, the page background, a gentle animation, Proto's outfit,
+   a decoration under the menu and a greeting. "auto" follows the calendar below.
+   ========================================================= */
+const SEASONS = {
+  winter:    { hi: ["Sardi aa gayi! Garam chai aur garam prints ☕", "Winter's here! Hot chai, fresh prints ☕"], fx: "snow", garland: "", outfit: "beanie" },
+  christmas: { hi: ["Merry Christmas! 🎄 Santa bhi 3D print karwata hai", "Merry Christmas! 🎄 Even Santa orders 3D prints"], fx: "snow", garland: "lights", outfit: "santa" },
+  newyear:   { hi: ["Happy New Year! 🎉 Naye saal, naye ideas", "Happy New Year! 🎉 New year, new ideas"], fx: "confetti", garland: "bunting", outfit: "party" },
+  valentine: { hi: ["Pyaar bhi print hota hai 💝 Couple gifts dekho", "Love, printed 💝 Check out couple gifts"], fx: "hearts", garland: "hearts", outfit: "hearts" },
+  holi:      { hi: ["Happy Holi! 🎨 Rang barse, prints barse", "Happy Holi! 🎨 Colours everywhere"], fx: "gulal", garland: "", outfit: "holi" },
+  tiranga:   { hi: ["Jai Hind! 🇮🇳 Made in India, printed in India", "Jai Hind! 🇮🇳 Made and printed in India"], fx: "tricolour", garland: "tricolour", outfit: "flag" },
+  rakhi:     { hi: ["Happy Raksha Bandhan! 🪢 Bhai-behen ke liye gifts", "Happy Raksha Bandhan! 🪢 Gifts for siblings"], fx: "petals", garland: "marigold", outfit: "rakhi" },
+  ganesh:    { hi: ["Ganpati Bappa Morya! 🌼", "Ganpati Bappa Morya! 🌼"], fx: "petals", garland: "marigold", outfit: "garland" },
+  navratri:  { hi: ["Navratri ki shubhkamnayein! 💃 Garba time", "Happy Navratri! 💃 Garba time"], fx: "sparkle", garland: "marigold", outfit: "dandiya" },
+  diwali:    { hi: ["Happy Diwali! 🪔 Roshni aur mithaas bhari ho", "Happy Diwali! 🪔 Light, sweets and good prints"], fx: "diya", garland: "lights", outfit: "diya" },
+  eid:       { hi: ["Eid Mubarak! 🌙", "Eid Mubarak! 🌙"], fx: "stars", garland: "lanterns", outfit: "moon" },
+};
+// "auto": [season, from, to] in India time (mm-dd for every year, or full dates for festivals that move)
+const SEASON_CAL = [
+  ["newyear", "12-28", "01-03"], ["christmas", "12-15", "12-27"], ["tiranga", "01-20", "01-27"], ["tiranga", "08-10", "08-16"],
+  ["valentine", "02-07", "02-15"],
+  ["holi", "2027-03-16", "2027-03-23"], ["holi", "2028-03-05", "2028-03-12"],
+  ["eid", "2027-03-08", "2027-03-12"], ["eid", "2028-02-25", "2028-02-29"],
+  ["rakhi", "2027-08-12", "2027-08-18"], ["rakhi", "2028-08-01", "2028-08-06"],
+  ["ganesh", "2027-09-01", "2027-09-14"], ["ganesh", "2028-08-20", "2028-09-02"],
+  ["navratri", "2027-09-30", "2027-10-09"], ["navratri", "2028-09-19", "2028-09-28"],
+  ["diwali", "2027-10-20", "2027-11-01"], ["diwali", "2028-10-08", "2028-10-20"],
+  ["winter", "12-01", "02-28"],
+];
+function seasonFor(date) {
+  const iso = new Date(date.getTime() + 330 * 60000).toISOString().slice(0, 10), md = iso.slice(5);
+  for (const [s, a, b] of SEASON_CAL) {
+    if (a.length === 10 ? iso >= a && iso <= b : a <= b ? md >= a && md <= b : md >= a || md <= b) return s;
+  }
+  return "";
+}
+function seasonNow() {
+  let s = ((siteCfg() || {}).season || "").trim();
+  // ?season=diwali previews one in this tab (it stays while you click around); ?season=off ends the preview
+  const q = /[?&]season=([a-z]+)/.exec(location.search);
+  try { if (q) { if (q[1] === "off") sessionStorage.removeItem("mmp-season"); else sessionStorage.setItem("mmp-season", q[1]); } const pv = sessionStorage.getItem("mmp-season"); if (pv) s = pv; } catch (e) { if (q) s = q[1]; }
+  if (s === "auto") s = seasonFor(new Date());
+  return SEASONS[s] ? s : "";
+}
+
+/* Proto's outfits, drawn in his own picture (120 × 110, head top at y 14–26, arms end near x 10 / 110, y 36) */
+const OUTFITS = {
+  santa: `<path d="M24 22C40 0 70-14 96-12c6 1 8 6 6 10l-4 14z" fill="#D6262E" stroke="var(--ink)" stroke-width="3" stroke-linejoin="round"/><rect x="18" y="12" width="92" height="14" rx="7" fill="#fff" stroke="var(--ink)" stroke-width="3"/><circle cx="102" cy="-10" r="8" fill="#fff" stroke="var(--ink)" stroke-width="3"/>`,
+  beanie: `<path d="M26 22c0-26 18-36 40-36s40 10 40 36z" fill="#3E7BD6" stroke="var(--ink)" stroke-width="3"/><path d="M40-6v24M54-12v30M68-14v32M82-12v30M96-4v22" stroke="rgba(255,255,255,.45)" stroke-width="3"/><rect x="20" y="12" width="92" height="13" rx="6" fill="#fff" stroke="var(--ink)" stroke-width="3"/><circle cx="66" cy="-16" r="8" fill="#fff" stroke="var(--ink)" stroke-width="3"/><path d="M18 84h84v12H18z" fill="#D6262E" stroke="var(--ink)" stroke-width="3"/><path d="M80 94l4 16h12l-4-16" fill="#D6262E" stroke="var(--ink)" stroke-width="3" stroke-linejoin="round"/><path d="M30 84v12M44 84v12M58 84v12M72 84v12" stroke="rgba(255,255,255,.5)" stroke-width="3"/>`,
+  party: `<path d="M46 18 66-26 86 18z" fill="#7A3FE6" stroke="var(--ink)" stroke-width="3" stroke-linejoin="round"/><path d="M52 6l26-4M57-6l18-3" stroke="#FFD23F" stroke-width="4" stroke-linecap="round"/><circle cx="66" cy="-28" r="6" fill="#FFD23F" stroke="var(--ink)" stroke-width="3"/><path d="M40 18c10 4 42 4 52 0" fill="none" stroke="var(--ink)" stroke-width="3"/>`,
+  hearts: `<path d="M48 16c-2-10-8-18-14-24M78 16c2-10 8-18 14-24" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linecap="round"/><path class="sx-bob" d="M34-8c-4-6-14-2-10 6l10 10 10-10c4-8-6-12-10-6z" fill="#E5336B" stroke="var(--ink)" stroke-width="2.5"/><path class="sx-bob sx-bob--2" d="M92-8c-4-6-14-2-10 6l10 10 10-10c4-8-6-12-10-6z" fill="#E5336B" stroke="var(--ink)" stroke-width="2.5"/>`,
+  holi: `<circle cx="36" cy="38" r="7" fill="#FF3D8B" opacity=".75"/><circle cx="88" cy="74" r="8" fill="#22B8CF" opacity=".7"/><circle cx="80" cy="34" r="5" fill="#FFC107" opacity=".8"/><circle cx="30" cy="80" r="6" fill="#4CAF50" opacity=".7"/><circle cx="62" cy="22" r="6" fill="#9C27B0" opacity=".7"/>`,
+  flag: `<path d="M110 36V-14" stroke="var(--ink)" stroke-width="3" stroke-linecap="round"/><g class="sx-wave"><path d="M110-14h30v10h-30z" fill="#FF9933"/><path d="M110-4h30v10h-30z" fill="#fff"/><path d="M110 6h30v10h-30z" fill="#138808"/><circle cx="125" cy="1" r="3.2" fill="none" stroke="#000080" stroke-width="1.6"/><path d="M110-14h30v30h-30z" fill="none" stroke="var(--ink)" stroke-width="2"/></g>`,
+  rakhi: `<path d="M100 44c6 2 12 2 16-1" stroke="#E4572E" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="108" cy="44" r="8" fill="#F2B400" stroke="var(--ink)" stroke-width="2.5"/><circle cx="108" cy="44" r="3.5" fill="#E4572E"/><path d="M104 52l-4 8M112 52l4 8" stroke="#E4572E" stroke-width="3" stroke-linecap="round"/>`,
+  garland: `<path d="M60 30v9" stroke="#E4572E" stroke-width="4" stroke-linecap="round"/>${Array.from({ length: 9 }, (_, i) => { const x = 24 + i * 9.2, y = 86 + Math.sin(i / 8 * Math.PI) * 9; return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5.6" fill="${i % 2 ? "#FFB000" : "#FF7A00"}" stroke="var(--ink)" stroke-width="1.8"/>`; }).join("")}`,
+  dandiya: `<g class="sx-tap"><path d="M110 36 128 4" stroke="#D7266C" stroke-width="5" stroke-linecap="round"/><path d="M114 29l3-5M120 19l3-5" stroke="#F5A300" stroke-width="5"/></g><g class="sx-tap sx-tap--2"><path d="M10 36-8 4" stroke="#D7266C" stroke-width="5" stroke-linecap="round"/><path d="M6 29l-3-5M0 19l-3-5" stroke="#F5A300" stroke-width="5"/></g>`,
+  diya: `<path d="M-6 34c2 8 26 8 28 0z" fill="#C8641E" stroke="var(--ink)" stroke-width="2.5" stroke-linejoin="round"/><path class="sx-flame" d="M8 33c-6-4-4-12 0-18 4 6 6 14 0 18z" fill="#FFB000" stroke="#FF6A00" stroke-width="1.5"/>${Array.from({ length: 9 }, (_, i) => { const x = 24 + i * 9.2, y = 86 + Math.sin(i / 8 * Math.PI) * 9; return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5.4" fill="${i % 2 ? "#FFB000" : "#FF7A00"}" stroke="var(--ink)" stroke-width="1.8"/>`; }).join("")}`,
+  moon: `<g class="sx-bob"><path d="M84-18a14 14 0 1 0 12 22 11 11 0 1 1-12-22z" fill="#F2C94C" stroke="var(--ink)" stroke-width="2.5"/><path d="M102-12l2 5 5 1-4 3 1 5-4-3-4 3 1-5-4-3 5-1z" fill="#F2C94C" stroke="var(--ink)" stroke-width="1.5"/></g>`,
+};
+
+/* the animation: a few soft shapes drifting across the whole page (no clicks blocked, pauses when hidden) */
+function seasonFx(kind) {
+  if (!kind || matchMedia("(prefers-reduced-motion: reduce)").matches) return () => {};
+  const cv = document.createElement("canvas"); cv.className = "season-fx"; cv.setAttribute("aria-hidden", "true");
+  document.body.appendChild(cv);
+  const ctx = cv.getContext("2d"), dpr = Math.min(2, devicePixelRatio || 1);
+  let W = 0, H = 0, raf = 0, stop = false, items = [];
+  const css = getComputedStyle(document.documentElement), acc = css.getPropertyValue("--accent").trim() || "#FF5A1F", mint = css.getPropertyValue("--mint").trim() || "#1FBF8F";
+  const PAL = {
+    confetti: ["#FF5A1F", "#FFD23F", "#7A3FE6", "#1FBF8F", "#3557FF", "#E5336B"], gulal: ["#FF3D8B", "#FFC107", "#22B8CF", "#4CAF50", "#9C27B0", "#FF7A00"],
+    tricolour: ["#FF9933", "#FFFFFF", "#138808"], petals: ["#FF7A00", "#FFB000", "#FF9F1C"], sparkle: ["#FFD23F", "#FF3D8B", "#F5A300", acc], diya: ["#FFB000", "#FF7A00", "#FFD23F"],
+    hearts: ["#E5336B", "#FF6F91", "#FF9AB5"], stars: ["#F2C94C", "#FFFFFF", mint], snow: ["#FFFFFF"],
+  }[kind] || [acc];
+  const small = innerWidth < 700, N = { snow: small ? 34 : 60, confetti: small ? 26 : 44, hearts: small ? 12 : 20, gulal: small ? 10 : 16, tricolour: small ? 22 : 36,
+    petals: small ? 18 : 30, sparkle: small ? 18 : 30, diya: small ? 12 : 20, stars: small ? 16 : 26 }[kind] || 20;
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const rises = kind === "hearts" || kind === "diya" || kind === "gulal";
+  const make = (fresh) => ({ x: rnd(0, W), y: fresh ? (rises ? H + rnd(10, 60) : rnd(-60, -10)) : rnd(0, H), r: kind === "gulal" ? rnd(18, 42) : kind === "snow" ? rnd(1.6, 4.2) : rnd(4, 9),
+    vy: (rises ? -1 : 1) * (kind === "snow" ? rnd(.3, .9) : kind === "sparkle" || kind === "stars" ? rnd(.05, .2) : rnd(.5, 1.3)), vx: rnd(-.3, .3), a: rnd(0, 6.28), va: rnd(-.03, .03),
+    c: PAL[Math.floor(Math.random() * PAL.length)], t: rnd(0, 6.28), life: rnd(.4, 1) });
+  const fit = () => { W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + "px"; cv.style.height = H + "px"; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); };
+  fit(); addEventListener("resize", fit);
+  items = Array.from({ length: N }, () => make(false));
+  const heart = (r) => { ctx.beginPath(); ctx.moveTo(0, r * .35); ctx.bezierCurveTo(-r * 1.2, -r * .4, -r * .5, -r * 1.3, 0, -r * .45); ctx.bezierCurveTo(r * .5, -r * 1.3, r * 1.2, -r * .4, 0, r * .35); ctx.fill(); };
+  const star = (r) => { ctx.beginPath(); for (let i = 0; i < 8; i++) { const rr = i % 2 ? r * .35 : r, an = i * Math.PI / 4; ctx.lineTo(Math.cos(an) * rr, Math.sin(an) * rr); } ctx.closePath(); ctx.fill(); };
+  const draw = (p) => {
+    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a); ctx.fillStyle = p.c;
+    if (kind === "snow") { ctx.globalAlpha = .9; ctx.beginPath(); ctx.arc(0, 0, p.r, 0, 6.28); ctx.fill(); ctx.globalAlpha = .35; ctx.strokeStyle = "#7f9cb8"; ctx.lineWidth = .8; ctx.stroke(); }
+    else if (kind === "confetti" || kind === "tricolour") { ctx.globalAlpha = .9; ctx.fillRect(-p.r / 2, -p.r / 4, p.r, p.r / 2 * Math.abs(Math.cos(p.t))); if (p.c === "#FFFFFF") { ctx.strokeStyle = "rgba(0,0,0,.15)"; ctx.strokeRect(-p.r / 2, -p.r / 4, p.r, p.r / 2 * Math.abs(Math.cos(p.t))); } }
+    else if (kind === "hearts") { ctx.globalAlpha = .55 * p.life; heart(p.r * 1.4); }
+    else if (kind === "gulal") { const g = ctx.createRadialGradient(0, 0, 0, 0, 0, p.r); g.addColorStop(0, p.c + "55"); g.addColorStop(1, p.c + "00"); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, p.r, 0, 6.28); ctx.fill(); }
+    else if (kind === "petals") { ctx.globalAlpha = .85; ctx.beginPath(); ctx.ellipse(0, 0, p.r, p.r * .5, 0, 0, 6.28); ctx.fill(); }
+    else if (kind === "sparkle" || kind === "stars") { ctx.globalAlpha = (.35 + .65 * Math.abs(Math.sin(p.t))) * (kind === "stars" ? .8 : 1); star(p.r * (kind === "stars" ? 1 : .9)); }
+    else if (kind === "diya") { const g = ctx.createRadialGradient(0, 0, 0, 0, 0, p.r * 2.2); g.addColorStop(0, "rgba(255,210,63,.9)"); g.addColorStop(.35, "rgba(255,140,0,.45)"); g.addColorStop(1, "rgba(255,122,0,0)");
+      ctx.globalAlpha = .55 + .45 * Math.abs(Math.sin(p.t)); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, p.r * 2.2, 0, 6.28); ctx.fill(); }
+    ctx.restore();
+  };
+  const tick = () => {
+    if (stop) return;
+    ctx.clearRect(0, 0, W, H);
+    for (const p of items) {
+      p.t += .04; p.a += p.va; p.y += p.vy; p.x += p.vx + Math.sin(p.t) * (kind === "snow" || kind === "petals" ? .45 : .2);
+      if ((p.vy > 0 && p.y > H + 50) || (p.vy < 0 && p.y < -60) || p.x < -60 || p.x > W + 60) Object.assign(p, make(true));
+      draw(p);
+    }
+    raf = requestAnimationFrame(tick);
+  };
+  const vis = () => { cancelAnimationFrame(raf); if (!document.hidden) raf = requestAnimationFrame(tick); };
+  document.addEventListener("visibilitychange", vis);
+  raf = requestAnimationFrame(tick);
+  return () => { stop = true; cancelAnimationFrame(raf); removeEventListener("resize", fit); document.removeEventListener("visibilitychange", vis); cv.remove(); };
+}
+
+window.mmpSeasonTip = () => null;
+function initSeasons() {
+  const root = document.documentElement;
+  let stopFx = () => {}, cur = null;
+  const apply = () => {
+    const s = seasonNow();
+    if (s === cur) return;
+    cur = s; stopFx();
+    $$(".season-garland, .season-hi").forEach((e) => e.remove());
+    $$("#guide .sx-outfit").forEach((e) => e.remove());
+    if (!s) { root.removeAttribute("data-season"); window.mmpSeasonTip = () => null; return; }
+    const S = SEASONS[s];
+    root.setAttribute("data-season", s);
+    ["--accent", "--accent-ink", "--paper", "--paper-2", "--line", "--white"].forEach((v) => root.style.removeProperty(v));   // the season's colours win over a custom colour
+    // under the menu: lights, bunting, marigolds…
+    const nav = $(".nav");
+    if (nav && S.garland) { const g = document.createElement("div"); g.className = `season-garland season-garland--${S.garland}`; g.setAttribute("aria-hidden", "true"); nav.appendChild(g); }
+    // Proto dresses up
+    const head = $("#guide .guide__head");
+    if (head && OUTFITS[S.outfit]) head.insertAdjacentHTML("beforeend", `<g class="sx-outfit sx-${S.outfit}">${OUTFITS[S.outfit]}</g>`);
+    // a hand-written greeting on the home page
+    const h1 = $(".intro__copy h1, .hero__copy h1");
+    if (h1) h1.insertAdjacentHTML("afterend", `<p class="season-hi hand" data-hi="${escHtml(S.hi[0])}">${escHtml(S.hi[1])}</p>`);
+    window.mmpSeasonTip = () => [S.hi[0], S.hi[1]];
+    const hiEl = $(".season-hi"); if (hiEl) { original.set(hiEl, hiEl.innerHTML); if (LANG !== "en") hiEl.innerHTML = hiEl.getAttribute("data-hi"); }
+    stopFx = (siteCfg() || {}).seasonFx === false ? () => {} : seasonFx(S.fx);
+  };
+  apply();
+  addEventListener("mmp:site", apply);
+}
+
 /* ---------- Colour theme switcher ---------- */
 function initThemer() {
   const root = document.documentElement;
@@ -2190,7 +2335,7 @@ function initThemer() {
   const set = (name, announce) => {
     CUSTOM_VARS.forEach((v) => root.style.removeProperty(v));
     const acc = ((siteCfg() || {}).accent || "");
-    if (name === "custom" && /^#[0-9a-f]{6}$/i.test(acc)) {
+    if (name === "custom" && /^#[0-9a-f]{6}$/i.test(acc) && !seasonNow()) {
       root.removeAttribute("data-theme");
       [["--accent", acc], ["--accent-ink", mix(acc, "#000000", .78)], ["--paper", mix(acc, "#F7F5F0", .06)], ["--paper-2", mix(acc, "#EDE9E1", .12)],
        ["--line", mix(acc, "#DDD8CC", .18)], ["--white", mix(acc, "#FFFDF9", .02)]].forEach(([k, v]) => root.style.setProperty(k, v));
@@ -2586,7 +2731,9 @@ function initGuide() {
   // don't keep the bubble open while the hand is busy with it
   bubble.addEventListener("pointerenter", () => clearTimeout(hideT));
   bubble.addEventListener("pointerleave", () => { clearTimeout(hideT); hideT = setTimeout(hide, 3500); });
-  $("#guideBot").addEventListener("click", () => { quiet = false; say(current, true); });
+  TIPS.season = () => window.mmpSeasonTip();
+  let seasonSaid = false;
+  $("#guideBot").addEventListener("click", () => { quiet = false; if (!seasonSaid && window.mmpSeasonTip()) { seasonSaid = true; say("season", true); return; } say(current, true); });
   $("#guideX").addEventListener("click", () => { quiet = true; hide(); });
   window.addEventListener("mmp:lang", () => { if (bubble.classList.contains("show")) say(current, true); });
   window.addEventListener("mmp:print", () => { g.classList.add("cheer"); hide(); window.mmpGuide?.wake(); });
@@ -3235,6 +3382,7 @@ document.addEventListener("DOMContentLoaded", () => {
   initLang();
   initBirth();
   initThemer();
+  initSeasons();
   initProgress();
   initDoodles();
   initNav();

@@ -2599,9 +2599,11 @@ function applySale(list, pct) {
    Saved in Script property SITE_SETTINGS; the website gets them with the product list (products_ → site).
    ========================================================= */
 const SITE_THEMES = ["filament", "neem", "neela", "gulabi", "jamun", "custom"];   // orange, green, blue, pink, purple (css/style.css), or "custom" with accent
+const SITE_SEASONS = ["off", "auto", "winter", "christmas", "newyear", "valentine", "holi", "tiranga", "rakhi", "ganesh", "navratri", "diwali", "eid"];   // festive themes (js/main.js SEASONS)
 const FAQ_TOPICS = ["order", "price", "files", "quality", "delivery"];    // the groups on the Guide page
 const SITE = {
   theme: "filament", themeUntil: "", accent: "",   // a festive colour; after themeUntil the site goes back to orange. accent: #RRGGBB for "custom"
+  season: "off", seasonUntil: "", seasonFx: true,   // festive theme: colours, background, animation and Proto's outfit; "auto" follows the calendar
   home: { tagline: "", offer: "", featured: [] },   // tagline replaces the line under "Think it. Design it. Print it."; offer is a small note under the buttons
   work: [],                                    // Media post IDs shown in "What we can make" on the Services page
   faqs: [],                                    // [{ topic, q, a }] added to the Guide page FAQs
@@ -2633,7 +2635,9 @@ function checkSite(d) {
   if (!/^\d{10,15}$/.test(whatsapp)) return { ok: false, error: "whatsapp", message: "Add the WhatsApp number with the country code, like 91 84870 72210." };
   if (phone2 && !/^\d{10,15}$/.test(phone2)) return { ok: false, error: "phone2", message: "The second number needs the country code too, or leave it empty." };
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, error: "email", message: "That email doesn't look right." };
+  const season = SITE_SEASONS.indexOf(String(d.season)) >= 0 ? String(d.season) : "off";
   return { ok: true, settings: { theme: theme, themeUntil: theme === "filament" ? "" : day(d.themeUntil), accent: theme === "custom" ? accent : "",
+    season: season, seasonUntil: season === "off" || season === "auto" ? "" : day(d.seasonUntil), seasonFx: d.seasonFx !== false,
     home: { tagline: clean(home.tagline, 160).replace(/\n/g, " "), offer: clean(home.offer, 90).replace(/\n/g, " "), featured: featured },
     work: work, faqs: faqs, holidays: holidays,
     contact: { whatsapp: whatsapp, phone: clean(c.phone, 30) || "+" + whatsapp, phone2: phone2, email: email, hours: clean(c.hours, 80),
@@ -2651,7 +2655,8 @@ function publicSite(set, media, now) {
   const today = Utilities_day(now);
   const byId = {}; (media || []).forEach((m) => { byId[m.id] = m; });
   const theme = themeNow(set, now);
-  return { theme: theme, accent: theme === "custom" ? set.accent || "" : "", home: set.home,
+  const season = set.season && set.season !== "off" && !(set.seasonUntil && today > set.seasonUntil) ? set.season : "";
+  return { theme: theme, accent: theme === "custom" ? set.accent || "" : "", season: season, seasonFx: set.seasonFx !== false, home: set.home,
     work: (set.work || []).map((id) => byId[id]).filter((m) => m && m.kind !== "video" && m.thumb).map((m) => ({ thumb: m.thumb, url: m.url, title: m.title, caption: m.caption })),
     faqs: set.faqs || [], holidays: (set.holidays || []).filter((h) => h.to >= today), contact: set.contact };
 }
