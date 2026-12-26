@@ -5281,3 +5281,23 @@ html[data-season="diwali"] .season-garland--lights::after { background-image: ur
 .season-hi { display: inline-block; margin: 6px 0 4px; padding: 4px 14px; font-size: 1.35rem; color: var(--accent-ink); background: color-mix(in srgb, var(--accent) 10%, var(--white)); border-radius: 999px; transform: rotate(-2deg); animation: seasonHi .6s cubic-bezier(.2,1.6,.4,1) both .3s; }
 @keyframes seasonHi { from { transform: rotate(-2deg) scale(.6); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .season-garland, .season-garland::after, .sx-bob, .sx-wave, .sx-flame, .sx-tap, .season-hi { animation: none; } }
+
+/* festive flying visitors + smoother layers */
+html[data-season] body::before { transform: translateZ(0); }
+.season-fx { transform: translateZ(0); }
+.season-flyer { position: fixed; z-index: 64; top: var(--y, 90px); left: 0; pointer-events: none; will-change: transform; }
+.season-flyer--santa { width: min(260px, 52vw); animation: flySanta 13s linear forwards; }
+.season-flyer--santa svg { display: block; width: 100%; animation: flyBob 1.2s ease-in-out infinite; }
+.season-flyer--santa .fl-legs { animation: flyLegs .35s steps(2) infinite; }
+@keyframes flySanta { from { transform: translateX(-110%) rotate(-4deg); } to { transform: translateX(calc(100vw + 20px)) rotate(-4deg); } }
+@keyframes flyBob { 50% { transform: translateY(-10px); } }
+@keyframes flyLegs { 50% { transform: translateY(-2px); } }
+.season-flyer--kite { width: 54px; left: auto; right: 0; animation: flyKite 20s ease-in-out forwards; }
+.season-flyer--kite svg { display: block; width: 100%; animation: kiteSway 2.4s ease-in-out infinite; transform-origin: 50% 0; }
+@keyframes flyKite { from { transform: translate(110%, 30px); } 50% { transform: translate(-45vw, -20px); } to { transform: translate(-105vw, 40px); } }
+@keyframes kiteSway { 50% { transform: rotate(8deg); } }
+.season-flyer--lantern { width: 38px; animation: flyLantern 22s linear forwards; }
+.season-flyer--lantern svg { display: block; width: 100%; animation: kiteSway 3s ease-in-out infinite; transform-origin: 50% 0; }
+.season-flyer--lantern .fl-glow { animation: twinkle 1.4s ease-in-out infinite; }
+@keyframes flyLantern { from { transform: translate(-60px, 60vh); } to { transform: translate(calc(100vw + 60px), -10vh); } }
+body.ssort-on .season-flyer, body.v3d-on .season-flyer { display: none; }

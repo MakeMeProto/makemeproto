@@ -2185,16 +2185,16 @@ function initReviews() {
    ========================================================= */
 const SEASONS = {
   winter:    { hi: ["Sardi aa gayi! Garam chai aur garam prints ☕", "Winter's here! Hot chai, fresh prints ☕"], fx: "snow", garland: "", outfit: "beanie" },
-  christmas: { hi: ["Merry Christmas! 🎄 Santa bhi 3D print karwata hai", "Merry Christmas! 🎄 Even Santa orders 3D prints"], fx: "snow", garland: "lights", outfit: "santa" },
-  newyear:   { hi: ["Happy New Year! 🎉 Naye saal, naye ideas", "Happy New Year! 🎉 New year, new ideas"], fx: "confetti", garland: "bunting", outfit: "party" },
+  christmas: { hi: ["Merry Christmas! 🎄 Santa bhi 3D print karwata hai", "Merry Christmas! 🎄 Even Santa orders 3D prints"], fx: "snow", garland: "lights", outfit: "santa", flyer: "santa" },
+  newyear:   { hi: ["Happy New Year! 🎉 Naye saal, naye ideas", "Happy New Year! 🎉 New year, new ideas"], fx: "confetti", garland: "bunting", outfit: "party", fireworks: true },
   valentine: { hi: ["Pyaar bhi print hota hai 💝 Couple gifts dekho", "Love, printed 💝 Check out couple gifts"], fx: "hearts", garland: "hearts", outfit: "hearts" },
   holi:      { hi: ["Happy Holi! 🎨 Rang barse, prints barse", "Happy Holi! 🎨 Colours everywhere"], fx: "gulal", garland: "", outfit: "holi" },
-  tiranga:   { hi: ["Jai Hind! 🇮🇳 Made in India, printed in India", "Jai Hind! 🇮🇳 Made and printed in India"], fx: "tricolour", garland: "tricolour", outfit: "flag" },
+  tiranga:   { hi: ["Jai Hind! 🇮🇳 Made in India, printed in India", "Jai Hind! 🇮🇳 Made and printed in India"], fx: "tricolour", garland: "tricolour", outfit: "flag", flyer: "kite" },
   rakhi:     { hi: ["Happy Raksha Bandhan! 🪢 Bhai-behen ke liye gifts", "Happy Raksha Bandhan! 🪢 Gifts for siblings"], fx: "petals", garland: "marigold", outfit: "rakhi" },
   ganesh:    { hi: ["Ganpati Bappa Morya! 🌼", "Ganpati Bappa Morya! 🌼"], fx: "petals", garland: "marigold", outfit: "garland" },
   navratri:  { hi: ["Navratri ki shubhkamnayein! 💃 Garba time", "Happy Navratri! 💃 Garba time"], fx: "sparkle", garland: "marigold", outfit: "dandiya" },
-  diwali:    { hi: ["Happy Diwali! 🪔 Roshni aur mithaas bhari ho", "Happy Diwali! 🪔 Light, sweets and good prints"], fx: "diya", garland: "lights", outfit: "diya" },
-  eid:       { hi: ["Eid Mubarak! 🌙", "Eid Mubarak! 🌙"], fx: "stars", garland: "lanterns", outfit: "moon" },
+  diwali:    { hi: ["Happy Diwali! 🪔 Roshni aur mithaas bhari ho", "Happy Diwali! 🪔 Light, sweets and good prints"], fx: "diya", garland: "lights", outfit: "diya", fireworks: true },
+  eid:       { hi: ["Eid Mubarak! 🌙", "Eid Mubarak! 🌙"], fx: "stars", garland: "lanterns", outfit: "moon", flyer: "lantern" },
 };
 // "auto": [season, from, to] in India time (mm-dd for every year, or full dates for festivals that move)
 const SEASON_CAL = [
@@ -2239,57 +2239,133 @@ const OUTFITS = {
   moon: `<g class="sx-bob"><path d="M84-18a14 14 0 1 0 12 22 11 11 0 1 1-12-22z" fill="#F2C94C" stroke="var(--ink)" stroke-width="2.5"/><path d="M102-12l2 5 5 1-4 3 1 5-4-3-4 3 1-5-4-3 5-1z" fill="#F2C94C" stroke="var(--ink)" stroke-width="1.5"/></g>`,
 };
 
-/* the animation: a few soft shapes drifting across the whole page (no clicks blocked, pauses when hidden) */
-function seasonFx(kind) {
+/* the animation: soft shapes drifting over the page, plus each festival's special moment
+   (fireworks, Santa's sleigh, a kite…). Built to stay light: shapes are drawn once into small
+   sprites and stamped each frame, the canvas works at 1× pixels, phones run at ~30 fps,
+   it rests while the page scrolls on phones, and it stops when the tab is hidden. */
+function seasonFx(kind, season, fireworks) {
   if (!kind || matchMedia("(prefers-reduced-motion: reduce)").matches) return () => {};
   const cv = document.createElement("canvas"); cv.className = "season-fx"; cv.setAttribute("aria-hidden", "true");
   document.body.appendChild(cv);
-  const ctx = cv.getContext("2d"), dpr = Math.min(2, devicePixelRatio || 1);
-  let W = 0, H = 0, raf = 0, stop = false, items = [];
+  const ctx = cv.getContext("2d", { alpha: true });
+  const touch = matchMedia("(hover: none)").matches, small = innerWidth < 700;
+  let W = 0, H = 0, raf = 0, stop = false, items = [], bursts = [], rockets = [], last = 0, scrollT = 0;
   const css = getComputedStyle(document.documentElement), acc = css.getPropertyValue("--accent").trim() || "#FF5A1F", mint = css.getPropertyValue("--mint").trim() || "#1FBF8F";
   const PAL = {
     confetti: ["#FF5A1F", "#FFD23F", "#7A3FE6", "#1FBF8F", "#3557FF", "#E5336B"], gulal: ["#FF3D8B", "#FFC107", "#22B8CF", "#4CAF50", "#9C27B0", "#FF7A00"],
     tricolour: ["#FF9933", "#FFFFFF", "#138808"], petals: ["#FF7A00", "#FFB000", "#FF9F1C"], sparkle: ["#FFD23F", "#FF3D8B", "#F5A300", acc], diya: ["#FFB000", "#FF7A00", "#FFD23F"],
     hearts: ["#E5336B", "#FF6F91", "#FF9AB5"], stars: ["#F2C94C", "#FFFFFF", mint], snow: ["#FFFFFF"],
   }[kind] || [acc];
-  const small = innerWidth < 700, N = { snow: small ? 34 : 60, confetti: small ? 26 : 44, hearts: small ? 12 : 20, gulal: small ? 10 : 16, tricolour: small ? 22 : 36,
-    petals: small ? 18 : 30, sparkle: small ? 18 : 30, diya: small ? 12 : 20, stars: small ? 16 : 26 }[kind] || 20;
+  const N = Math.round(({ snow: 46, confetti: 34, hearts: 14, gulal: 10, tricolour: 28, petals: 22, sparkle: 22, diya: 14, stars: 20 }[kind] || 18) * (small ? .65 : 1));
   const rnd = (a, b) => a + Math.random() * (b - a);
+  const pick = (a) => a[Math.floor(Math.random() * a.length)];
+
+  // sprites: each shape drawn once, then stamped (much cheaper than gradients every frame)
+  const cache = new Map();
+  const sprite = (type, color, r) => {
+    const key = type + color + r;
+    if (cache.has(key)) return cache.get(key);
+    const s = Math.ceil(r * (type === "glow" || type === "cloud" ? 2.4 : 1.5)) * 2 + 4, c = document.createElement("canvas"); c.width = c.height = s;
+    const g = c.getContext("2d"), m = s / 2; g.translate(m, m); g.fillStyle = color;
+    if (type === "dot") { g.beginPath(); g.arc(0, 0, r, 0, 6.28); g.fill(); g.strokeStyle = "rgba(90,120,150,.4)"; g.lineWidth = .8; g.stroke(); }
+    else if (type === "heart") { g.beginPath(); g.moveTo(0, r * .45); g.bezierCurveTo(-r * 1.5, -r * .5, -r * .6, -r * 1.6, 0, -r * .55); g.bezierCurveTo(r * .6, -r * 1.6, r * 1.5, -r * .5, 0, r * .45); g.fill(); }
+    else if (type === "star") { g.beginPath(); for (let i = 0; i < 8; i++) { const rr = i % 2 ? r * .35 : r, an = i * Math.PI / 4; g.lineTo(Math.cos(an) * rr, Math.sin(an) * rr); } g.closePath(); g.fill(); }
+    else if (type === "petal") { g.beginPath(); g.ellipse(0, 0, r, r * .5, 0, 0, 6.28); g.fill(); }
+    else if (type === "glow" || type === "cloud") { const k = type === "glow" ? r * 2.2 : r; const gr = g.createRadialGradient(0, 0, 0, 0, 0, k);
+      if (type === "glow") { gr.addColorStop(0, "rgba(255,226,120,.95)"); gr.addColorStop(.3, color + "aa"); gr.addColorStop(1, color + "00"); } else { gr.addColorStop(0, color + "50"); gr.addColorStop(1, color + "00"); }
+      g.fillStyle = gr; g.beginPath(); g.arc(0, 0, k, 0, 6.28); g.fill(); }
+    cache.set(key, c); return c;
+  };
+  const SHAPE = { snow: "dot", hearts: "heart", sparkle: "star", stars: "star", petals: "petal", diya: "glow", gulal: "cloud" }[kind];
   const rises = kind === "hearts" || kind === "diya" || kind === "gulal";
-  const make = (fresh) => ({ x: rnd(0, W), y: fresh ? (rises ? H + rnd(10, 60) : rnd(-60, -10)) : rnd(0, H), r: kind === "gulal" ? rnd(18, 42) : kind === "snow" ? rnd(1.6, 4.2) : rnd(4, 9),
-    vy: (rises ? -1 : 1) * (kind === "snow" ? rnd(.3, .9) : kind === "sparkle" || kind === "stars" ? rnd(.05, .2) : rnd(.5, 1.3)), vx: rnd(-.3, .3), a: rnd(0, 6.28), va: rnd(-.03, .03),
-    c: PAL[Math.floor(Math.random() * PAL.length)], t: rnd(0, 6.28), life: rnd(.4, 1) });
-  const fit = () => { W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + "px"; cv.style.height = H + "px"; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); };
+  const make = (fresh) => {
+    const r = kind === "gulal" ? Math.round(rnd(22, 40)) : kind === "snow" ? Math.round(rnd(2, 4)) : Math.round(rnd(4, 8));
+    return { x: rnd(0, W), y: fresh ? (rises ? H + rnd(10, 60) : rnd(-60, -10)) : rnd(0, H), r,
+      vy: (rises ? -1 : 1) * (kind === "snow" ? rnd(.35, .9) : kind === "sparkle" || kind === "stars" ? rnd(.05, .2) : rnd(.5, 1.2)), vx: rnd(-.3, .3), a: rnd(0, 6.28), va: rnd(-.03, .03),
+      c: pick(PAL), t: rnd(0, 6.28), life: rnd(.45, 1) };
+  };
+  const fit = () => { W = innerWidth; H = innerHeight; cv.width = W; cv.height = H; };   // 1× pixels: soft shapes don't need more, and it's 4× less work
   fit(); addEventListener("resize", fit);
   items = Array.from({ length: N }, () => make(false));
-  const heart = (r) => { ctx.beginPath(); ctx.moveTo(0, r * .35); ctx.bezierCurveTo(-r * 1.2, -r * .4, -r * .5, -r * 1.3, 0, -r * .45); ctx.bezierCurveTo(r * .5, -r * 1.3, r * 1.2, -r * .4, 0, r * .35); ctx.fill(); };
-  const star = (r) => { ctx.beginPath(); for (let i = 0; i < 8; i++) { const rr = i % 2 ? r * .35 : r, an = i * Math.PI / 4; ctx.lineTo(Math.cos(an) * rr, Math.sin(an) * rr); } ctx.closePath(); ctx.fill(); };
-  const draw = (p) => {
-    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a); ctx.fillStyle = p.c;
-    if (kind === "snow") { ctx.globalAlpha = .9; ctx.beginPath(); ctx.arc(0, 0, p.r, 0, 6.28); ctx.fill(); ctx.globalAlpha = .35; ctx.strokeStyle = "#7f9cb8"; ctx.lineWidth = .8; ctx.stroke(); }
-    else if (kind === "confetti" || kind === "tricolour") { ctx.globalAlpha = .9; ctx.fillRect(-p.r / 2, -p.r / 4, p.r, p.r / 2 * Math.abs(Math.cos(p.t))); if (p.c === "#FFFFFF") { ctx.strokeStyle = "rgba(0,0,0,.15)"; ctx.strokeRect(-p.r / 2, -p.r / 4, p.r, p.r / 2 * Math.abs(Math.cos(p.t))); } }
-    else if (kind === "hearts") { ctx.globalAlpha = .55 * p.life; heart(p.r * 1.4); }
-    else if (kind === "gulal") { const g = ctx.createRadialGradient(0, 0, 0, 0, 0, p.r); g.addColorStop(0, p.c + "55"); g.addColorStop(1, p.c + "00"); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, p.r, 0, 6.28); ctx.fill(); }
-    else if (kind === "petals") { ctx.globalAlpha = .85; ctx.beginPath(); ctx.ellipse(0, 0, p.r, p.r * .5, 0, 0, 6.28); ctx.fill(); }
-    else if (kind === "sparkle" || kind === "stars") { ctx.globalAlpha = (.35 + .65 * Math.abs(Math.sin(p.t))) * (kind === "stars" ? .8 : 1); star(p.r * (kind === "stars" ? 1 : .9)); }
-    else if (kind === "diya") { const g = ctx.createRadialGradient(0, 0, 0, 0, 0, p.r * 2.2); g.addColorStop(0, "rgba(255,210,63,.9)"); g.addColorStop(.35, "rgba(255,140,0,.45)"); g.addColorStop(1, "rgba(255,122,0,0)");
-      ctx.globalAlpha = .55 + .45 * Math.abs(Math.sin(p.t)); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, p.r * 2.2, 0, 6.28); ctx.fill(); }
-    ctx.restore();
-  };
-  const tick = () => {
+
+  // special moments
+  const BURST = ["#FFD23F", "#FF5A1F", "#FF3D8B", "#7A3FE6", "#1FBF8F", "#3557FF", "#FFFFFF"];
+  const boom = (x, y, colours, n, speed) => { const c = pick(colours); for (let i = 0; i < n; i++) { const an = (i / n) * 6.28 + rnd(-.1, .1), sp = rnd(.5, 1) * speed;
+    bursts.push({ x, y, vx: Math.cos(an) * sp, vy: Math.sin(an) * sp, life: 1, c: Math.random() < .25 ? pick(colours) : c, r: rnd(1.6, 2.8) }); } };
+  const launch = () => { if (document.hidden || stop) return; rockets.push({ x: rnd(W * .15, W * .85), y: H + 10, vy: -rnd(7, 9.5), tx: rnd(H * .12, H * .4), c: pick(BURST) }); };
+  let fwT = 0;
+  if (fireworks) { const loop = () => { launch(); if (Math.random() < .4) setTimeout(launch, 350); fwT = setTimeout(loop, rnd(3500, 6500)); }; fwT = setTimeout(loop, 1500); }
+  // a tap anywhere leaves a little festive puff where the finger was (it never blocks the tap itself)
+  const TAP = { holi: PAL, valentine: ["#E5336B", "#FF8FAB"], diwali: ["#FFD23F", "#FF7A00", "#FFB000"], newyear: BURST, christmas: ["#FFFFFF", "#C8102E", "#1E7B4F"], navratri: PAL, tiranga: ["#FF9933", "#FFFFFF", "#138808"] };
+  const onTap = (e) => { if (!TAP[season] || e.target.closest("input,textarea,select,.guide,.pickmenu,.ssort")) return; boom(e.clientX, e.clientY, TAP[season], season === "holi" ? 26 : 14, season === "holi" ? 3.4 : 2.4); };
+  document.addEventListener("pointerdown", onTap, { passive: true });
+
+  const onScroll = () => { scrollT = performance.now(); };
+  if (touch) addEventListener("scroll", onScroll, { passive: true });
+  const frameGap = touch || small ? 32 : 15;   // ~30 fps on phones, ~60 on computers
+
+  const tick = (now) => {
     if (stop) return;
+    raf = requestAnimationFrame(tick);
+    if (now - last < frameGap) return;
+    if (touch && now - scrollT < 160) return;            // rest while the thumb is scrolling: scrolling stays buttery
+    const k = Math.min(2.5, (now - last) / 16.7); last = now;
     ctx.clearRect(0, 0, W, H);
     for (const p of items) {
-      p.t += .04; p.a += p.va; p.y += p.vy; p.x += p.vx + Math.sin(p.t) * (kind === "snow" || kind === "petals" ? .45 : .2);
+      p.t += .04 * k; p.a += p.va * k; p.y += p.vy * k; p.x += (p.vx + Math.sin(p.t) * (kind === "snow" || kind === "petals" ? .45 : .2)) * k;
       if ((p.vy > 0 && p.y > H + 50) || (p.vy < 0 && p.y < -60) || p.x < -60 || p.x > W + 60) Object.assign(p, make(true));
-      draw(p);
+      if (kind === "confetti" || kind === "tricolour") {
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a); ctx.globalAlpha = .9; ctx.fillStyle = p.c;
+        const h = p.r / 2 * Math.abs(Math.cos(p.t)); ctx.fillRect(-p.r / 2, -h / 2, p.r, h);
+        if (p.c === "#FFFFFF") { ctx.strokeStyle = "rgba(0,0,0,.15)"; ctx.strokeRect(-p.r / 2, -h / 2, p.r, h); }
+        ctx.restore(); continue;
+      }
+      const sp = sprite(SHAPE, SHAPE === "dot" ? "#FFFFFF" : p.c, p.r);
+      ctx.globalAlpha = kind === "hearts" ? .55 * p.life : kind === "sparkle" || kind === "stars" ? .35 + .6 * Math.abs(Math.sin(p.t)) : kind === "diya" ? .5 + .45 * Math.abs(Math.sin(p.t)) : kind === "snow" ? .9 : 1;
+      if (SHAPE === "petal") { ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a); ctx.drawImage(sp, -sp.width / 2, -sp.height / 2); ctx.restore(); }
+      else ctx.drawImage(sp, p.x - sp.width / 2, p.y - sp.height / 2);
     }
-    raf = requestAnimationFrame(tick);
+    // rockets and bursts
+    for (let i = rockets.length - 1; i >= 0; i--) { const r = rockets[i]; r.y += r.vy * k; r.vy *= Math.pow(.985, k);
+      ctx.globalAlpha = 1; ctx.fillStyle = "#FFE08A"; ctx.fillRect(r.x - 1, r.y, 2, 10);
+      if (r.y < r.tx || r.vy > -1.5) { rockets.splice(i, 1); boom(r.x, r.y, BURST, small ? 34 : 48, rnd(3.2, 4.4)); } }
+    for (let i = bursts.length - 1; i >= 0; i--) { const b = bursts[i]; b.x += b.vx * k; b.y += b.vy * k; b.vy += .045 * k; b.vx *= Math.pow(.985, k); b.life -= .016 * k;
+      if (b.life <= 0) { bursts.splice(i, 1); continue; }
+      ctx.globalAlpha = b.life; ctx.fillStyle = b.c; ctx.fillRect(b.x - b.r / 2, b.y - b.r / 2, b.r, b.r); }
+    ctx.globalAlpha = 1;
   };
-  const vis = () => { cancelAnimationFrame(raf); if (!document.hidden) raf = requestAnimationFrame(tick); };
+  const vis = () => { cancelAnimationFrame(raf); if (!document.hidden && !stop) raf = requestAnimationFrame(tick); };
   document.addEventListener("visibilitychange", vis);
   raf = requestAnimationFrame(tick);
-  return () => { stop = true; cancelAnimationFrame(raf); removeEventListener("resize", fit); document.removeEventListener("visibilitychange", vis); cv.remove(); };
+  return () => { stop = true; clearTimeout(fwT); cancelAnimationFrame(raf); removeEventListener("resize", fit); removeEventListener("scroll", onScroll);
+    document.removeEventListener("visibilitychange", vis); document.removeEventListener("pointerdown", onTap); cv.remove(); };
+}
+
+/* flying visitors: Santa's sleigh at Christmas, a kite on Republic / Independence Day, a lantern for Eid, a rocket at New Year */
+const FLYERS = {
+  santa: `<svg viewBox="0 0 260 70" aria-hidden="true"><g fill="none" stroke="#2a1a10" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M150 44H104M108 44l-18-6M30 44l40 0"/><g class="fl-legs"><path d="M18 40l-4 12M28 40l4 12M58 40l-4 12M68 40l4 12"/></g>
+    <path d="M10 36c4-10 26-10 30 0z" fill="#9b6a3c"/><path d="M50 36c4-10 26-10 30 0z" fill="#9b6a3c"/><path d="M36 28l4-10 4 4M76 28l4-10 4 4" /><circle cx="40" cy="30" r="2.6" fill="#D6262E" stroke="none"/><circle cx="80" cy="30" r="2.6" fill="#D6262E" stroke="none"/></g>
+    <path d="M150 50h96c6 0 8-6 4-10l-6-4H160z" fill="#C8102E" stroke="#2a1a10" stroke-width="2.4"/><path d="M146 58h104c6 0 8-4 6-8" fill="none" stroke="#D4A017" stroke-width="3" stroke-linecap="round"/>
+    <rect x="198" y="18" width="26" height="22" rx="10" fill="#C8102E" stroke="#2a1a10" stroke-width="2.4"/><circle cx="211" cy="16" r="9" fill="#f6d2b8" stroke="#2a1a10" stroke-width="2.2"/><path d="M203 12c4-12 16-12 18-2l6-4" fill="#C8102E" stroke="#2a1a10" stroke-width="2.2"/><circle cx="228" cy="5" r="3.5" fill="#fff" stroke="#2a1a10" stroke-width="1.6"/><path d="M204 20c2 8 12 8 14 0" fill="#fff" stroke="#2a1a10" stroke-width="1.6"/>
+    <rect x="172" y="26" width="18" height="16" rx="2" fill="#1E7B4F" stroke="#2a1a10" stroke-width="2"/><path d="M181 26v16M172 34h18" stroke="#FFD23F" stroke-width="2"/></svg>`,
+  kite: `<svg viewBox="0 0 80 130" aria-hidden="true"><path d="M40 4 72 40 40 76 8 40z" fill="#FF9933" stroke="#2a1a10" stroke-width="2.4" stroke-linejoin="round"/><path d="M40 40 72 40 40 76 8 40z" fill="#138808"/><path d="M40 4 72 40H8z" fill="#FF9933"/><path d="M24 40h32" stroke="#fff" stroke-width="8"/><circle cx="40" cy="40" r="5" fill="none" stroke="#000080" stroke-width="2"/><path d="M40 4v72M8 40h64" stroke="#2a1a10" stroke-width="1.6"/><path d="M40 4 72 40 40 76 8 40z" fill="none" stroke="#2a1a10" stroke-width="2.4" stroke-linejoin="round"/><path class="fl-tail" d="M40 76c-8 12 8 20 0 32s8 14 2 20" fill="none" stroke="#2a1a10" stroke-width="1.6"/><path d="M34 92l6 4 6-4M34 110l6 4 6-4" fill="none" stroke="#FF9933" stroke-width="3"/></svg>`,
+  lantern: `<svg viewBox="0 0 60 110" aria-hidden="true"><path d="M30 0v14" stroke="#7a5a1a" stroke-width="2"/><path d="M18 14h24l-4 8H22z" fill="#D4A017" stroke="#2a1a10" stroke-width="2"/><path d="M14 22h32c4 20 4 44 0 60H14c-4-16-4-40 0-60z" fill="#128C6E" stroke="#2a1a10" stroke-width="2.4"/><ellipse cx="30" cy="52" rx="9" ry="16" fill="#FFE08A" class="fl-glow"/><path d="M14 82h32l-6 10H20z" fill="#D4A017" stroke="#2a1a10" stroke-width="2"/><path d="M30 92v14" stroke="#D4A017" stroke-width="3" stroke-linecap="round"/></svg>`,
+};
+function seasonFlyer(type) {
+  if (!type || !FLYERS[type] || matchMedia("(prefers-reduced-motion: reduce)").matches) return () => {};
+  let t = 0, el = null, dead = false;
+  const fly = () => {
+    if (dead) return;
+    if (!document.hidden) {
+      el = document.createElement("div"); el.className = `season-flyer season-flyer--${type}`; el.innerHTML = FLYERS[type];
+      el.style.setProperty("--y", Math.round(70 + Math.random() * Math.max(40, innerHeight * .25)) + "px");
+      document.body.appendChild(el); el.addEventListener("animationend", () => el && el.remove(), { once: true });
+    }
+    t = setTimeout(fly, type === "santa" ? 22000 : 28000);
+  };
+  t = setTimeout(fly, 2500);
+  return () => { dead = true; clearTimeout(t); $$(".season-flyer").forEach((e) => e.remove()); };
 }
 
 window.mmpSeasonTip = () => null;
@@ -2317,7 +2393,8 @@ function initSeasons() {
     if (h1) h1.insertAdjacentHTML("afterend", `<p class="season-hi hand" data-hi="${escHtml(S.hi[0])}">${escHtml(S.hi[1])}</p>`);
     window.mmpSeasonTip = () => [S.hi[0], S.hi[1]];
     const hiEl = $(".season-hi"); if (hiEl) { original.set(hiEl, hiEl.innerHTML); if (LANG !== "en") hiEl.innerHTML = hiEl.getAttribute("data-hi"); }
-    stopFx = (siteCfg() || {}).seasonFx === false ? () => {} : seasonFx(S.fx);
+    if ((siteCfg() || {}).seasonFx === false) stopFx = () => {};
+    else { const a = seasonFx(S.fx, s, !!S.fireworks), b = seasonFlyer(S.flyer); stopFx = () => { a(); b(); }; }
   };
   apply();
   addEventListener("mmp:site", apply);
