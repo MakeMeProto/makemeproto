@@ -38,6 +38,7 @@
     subtotal: () => api.items().filter((x) => !x.gone).reduce((n, x) => n + x.price * x.qty, 0),
     /** item: { id, slug, title, thumb, category, price (one piece), option, material, colour, hex, text, textLabel, photo (Drive id of the customer's photo), photoName, qty } */
     add(item) {
+      window.mmpEvent && window.mmpEvent("cart");
       const list = api.items(), key = keyOf(item), found = list.find((x) => x.key === key);
       if (found) found.qty = Math.min(maxQty(), found.qty + (item.qty || 1));
       else list.push({ ...item, key, qty: Math.min(maxQty(), item.qty || 1), added: Date.now() });
@@ -314,7 +315,8 @@
   api.lines = () => api.items().filter((x) => !x.gone).map(lineFor);
   api.base = () => location.href.split(/[?#]/)[0].replace(/[^/]*$/, "");
   // the state for shipping: the one passed in (checkout), else the one this browser saved last time
-  const savedState = () => { try { return (JSON.parse(localStorage.getItem("mmp-address") || "{}").state || ""); } catch (e) { return ""; } };
+  const savedAddrState = () => { try { return JSON.parse(localStorage.getItem("mmp-address") || "{}").state || ""; } catch (e) { return ""; } };
+  const savedState = () => { try { return (JSON.parse(localStorage.getItem("mmp-address") || "{}").state || "") || ((window.mmpPin && mmpPin.get()) || {}).state || ""; } catch (e) { return ""; } };
   // gift wrap and a printed message card, chosen at checkout (kept in this browser until the order is placed)
   const GIFT = "mmp-gift";
   api.gift = () => { const g = read(GIFT, null) || {}; return { wrap: !!g.wrap, box: !!g.box, message: String(g.message || "").slice(0, 160) }; };
@@ -430,6 +432,7 @@
           <p class="receipt__kicker mono"><span aria-hidden="true">🧾</span> ${T("MakeMeProto · aapki receipt", "MakeMeProto · your receipt")}</p>
           <h2 class="csum__title">${"Price details"}</h2>
           ${api.couponHtml(quote, couponMsg)}
+          ${typeof pinboxHtml === "function" && !savedAddrState() ? pinboxHtml("cart") : ""}
           ${api.breakdownHtml(q)}
           ${quote && quote.problems && quote.problems.length || items.some((x) => x.gone) ? `<p class="csum__warn">${"Some items are no longer in the shop and won't be ordered."}</p>` : ""}
           ${online ? `<a href="checkout.html" class="btn btn--accent btn--block csum__go">${"Place order"} →</a>
@@ -458,6 +461,7 @@
           </ul>
         </aside>
       </div>`;
+      if (typeof initPinbox === "function") initPinbox($('[data-pinbox="cart"]', box), null, () => ask());
       $("#cpClear").addEventListener("click", () => {
         const before = api.items();
         api.clear();

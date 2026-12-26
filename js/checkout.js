@@ -25,6 +25,7 @@
      ========================================================= */
   function initCheckout() {
     const box = $("#checkout");
+    if (box && window.mmpCart && mmpCart.count && mmpCart.count() > 0 && window.mmpEvent) window.mmpEvent("checkout");
     const api = window.mmpCart;
     let quote = null, couponMsg = null, pay = "full", busyPay = false, pending = null, asked = 0;
     // "idle" | "open" (Razorpay window open) | "verifying" (payment taken, confirming it): leaving is blocked unless idle
@@ -33,6 +34,8 @@
     const me = read("mmp-me", {}) || {}, saved = read(ADDR, {}) || {};
     const f = { name: saved.name || me.name || "", phone: saved.phone || me.phone || "", email: saved.email || "", line1: saved.line1 || "", line2: saved.line2 || "", landmark: saved.landmark || "",
       city: saved.city || "", state: saved.state || "", pincode: saved.pincode || "", agree: false };
+    const pinGuess = (window.mmpPin && mmpPin.get()) || null;   // the pincode they checked on a product or the cart
+    if (pinGuess && !f.pincode) { f.pincode = pinGuess.pin; f.state = f.state || pinGuess.state; f.city = f.city || pinGuess.district; }
 
     // saved addresses (people who ordered before this list existed have their last one)
     const allAddrs = () => { const l = (read(ADDRS, []) || []).filter((a) => a && a.line1 && a.pincode); return l.length ? l : saved.line1 && saved.pincode ? [saved] : []; };
@@ -373,6 +376,7 @@
       }
       const s = r.shop, a = s.amounts || {}, first = r.firstName || "";
       const paid = s.payment === "paid";
+      if (paid && window.mmpEvent) window.mmpEvent("paid");
       const confetti = Array.from({ length: 22 }, (_, i) => `<i style="--x:${(i * 47 + 3) % 100}%;--d:${(i % 7) * .14}s;--c:${["var(--accent)", "#1FBF8F", "#ffd84d", "#5b8cff", "var(--ink)"][i % 5]};--r:${(i * 61) % 360}deg"></i>`).join("");
       box.innerHTML = `${steps(4)}
       <div class="okhero">
@@ -399,6 +403,7 @@
             <li class="oknote" style="--n:#e3e9ff;--tilt:2deg"><span aria-hidden="true">🎉</span><b class="hand">Delivered</b>${T(`~${window.mmpDays()} din mein aapke ghar. Unboxing video bana lena!`, `At your door in about ${window.mmpDays()} days. Record a quick unboxing video!`)}</li>
           </ol>
           ${paid ? mmpGiftCardsHtml(s.giftCards, first) + mmpReferHtml(s.referral) : ""}
+          ${window.mmpSeasonThanks ? window.mmpSeasonThanks() : ""}
         </div>
         </div>
         <aside class="csum">
