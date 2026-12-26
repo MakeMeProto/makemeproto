@@ -140,7 +140,12 @@ def feed_xml(products):
     Images and Search). Merchant Center fetches it once a day; the hourly build keeps it up to date."""
     x = lambda v: html.escape(str(v if v is not None else ""), quote=False)
     items = []
+    # Google suspends new Merchant accounts for products named after film/comic characters (trademark policy),
+    # so those stay on the website but out of the Google list.
+    franchise = re.compile(r"deadpool|spider|marvel|avenger|batman|iron ?man|captain america|venom|joker|naruto|pok[eé]mon|disney|star wars|harry potter", re.I)
     for p in products:
+        if franchise.search(" ".join([str(p.get("title") or ""), str(p.get("description") or "")])):
+            continue
         try:
             price = float(p.get("price") or 0)
         except (TypeError, ValueError):
