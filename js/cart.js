@@ -38,6 +38,7 @@
     subtotal: () => api.items().filter((x) => !x.gone).reduce((n, x) => n + x.price * x.qty, 0),
     /** item: { id, slug, title, thumb, category, price (one piece), option, material, colour, hex, text, textLabel, photo (Drive id of the customer's photo), photoName, qty } */
     add(item) {
+      window.mmpEvent && window.mmpEvent("cart");
       const list = api.items(), key = keyOf(item), found = list.find((x) => x.key === key);
       if (found) found.qty = Math.min(maxQty(), found.qty + (item.qty || 1));
       else list.push({ ...item, key, qty: Math.min(maxQty(), item.qty || 1), added: Date.now() });

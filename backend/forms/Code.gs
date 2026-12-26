@@ -1003,9 +1003,9 @@ function buildReminders(x) {
     if (due < x.today) out.push({ key: "late:" + o.ref + ":" + due, kind: "order", ref: o.ref, title: "Late: " + first(o.name) + "'s order", text: o.ref + " was promised for " + o.expected + " and is still " + o.status.toLowerCase() + "." });
     else if (x.soon && due <= x.soon && o.status !== "Ready") out.push({ key: "soon:" + o.ref + ":" + due, kind: "order", ref: o.ref, title: "Due " + (due === x.today ? "today" : "soon") + ": " + first(o.name) + "'s order", text: o.ref + " is promised for " + o.expected + " and is still " + o.status.toLowerCase() + "." });
   });
-  x.orders.forEach((o) => {   // 5 days after delivery (they've used it by then): one tap opens WhatsApp with the Google review link (once, within 3 weeks)
+  x.orders.forEach((o) => {   // 5 days after delivery (they've used it by then): one tap opens WhatsApp asking for a photo review, plus Google (once, within 3 weeks)
     const d = (x.delivered || {})[o.ref];
-    if (o.status === "Delivered" && d >= 5 && d < 21) out.push({ key: "review:" + o.ref, kind: "review", ref: o.ref, title: "Ask " + first(o.name) + " for a Google review", text: o.ref + " was delivered " + Math.floor(d) + " days ago. Tap to send the review link on WhatsApp." });
+    if (o.status === "Delivered" && d >= 5 && d < 21) out.push({ key: "review:" + o.ref, kind: "review", ref: o.ref, title: "Ask " + first(o.name) + " for a photo review", text: o.ref + " was delivered " + Math.floor(d) + " days ago. Tap to ask on WhatsApp for a review with a photo (and Google)." });
   });
   filamentShort(x.spools, x.jobs || []).forEach((n) => out.push({ key: "short:" + n.spool.id + ":" + n.needed, kind: "stock", ref: n.spool.id,
     title: "Not enough " + n.spool.material + " " + n.spool.colour + " for the queue", text: "Queued prints need " + n.needed + " g, only " + n.spool.remaining + " g left. Buy more before it runs out mid-print." }));
@@ -3538,7 +3538,8 @@ const VISITS_TAB = "Visits";
 const VISITS_HEAD = ["Date", "Page views", "Visitors", "Phone visitors", "Pages", "Sources"];
 // pure: add one page view to a day's counts
 function addVisit(day, v) {
-  const out = { views: (day.views || 0) + 1, visitors: (day.visitors || 0) + (v.fresh ? 1 : 0), phone: (day.phone || 0) + (v.fresh && v.phone ? 1 : 0),
+  const ev = /^ev\./.test(v.page);   // shop funnel steps ride along in pages, but aren't page views
+  const out = { views: (day.views || 0) + (ev ? 0 : 1), visitors: (day.visitors || 0) + (v.fresh ? 1 : 0), phone: (day.phone || 0) + (v.fresh && v.phone ? 1 : 0),
     pages: Object.assign({}, day.pages || {}), sources: Object.assign({}, day.sources || {}) };
   if (Object.keys(out.pages).length < 80 || out.pages[v.page]) out.pages[v.page] = (out.pages[v.page] || 0) + 1;
   if (v.src && (Object.keys(out.sources).length < 40 || out.sources[v.src])) out.sources[v.src] = (out.sources[v.src] || 0) + 1;

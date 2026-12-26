@@ -3757,7 +3757,7 @@ document.addEventListener("click", (e) => { if (e.target.closest("[data-recent-c
 
 /* ---------- Product page extras (called by the shop after it draws the page) ---------- */
 window.mmpPdpExtras = (p, box) => {
-  mmpRecent.add(p.id);
+  mmpRecent.add(p.id); window.mmpEvent("product");
   const trust = $(".pdp__trust", box);
   if (trust && !$("[data-pinbox]", box)) { trust.insertAdjacentHTML("afterend", pinboxHtml("pdp")); initPinbox($("[data-pinbox]", box), [p.id]); }
   const sec = $("[data-recent]"); if (sec) { sec.dataset.recentSkip = p.id; renderRecent(); }
@@ -4201,6 +4201,14 @@ function initPinbox(form, ids, onChange) {
   if (ios) setTimeout(show, 8000);
 })();
 
+/* shop funnel steps for the Ops app (Visitors → Shop funnel): each counted once per visit, only on the live site */
+window.mmpEvent = (name) => {
+  try {
+    if (!/(^|\.)makemeproto\.com$/.test(location.hostname) || !navigator.sendBeacon || !(CONFIG.forms && CONFIG.forms.endpoint)) return;
+    const k = "mmp-ev-" + name; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, "1");
+    navigator.sendBeacon(CONFIG.forms.endpoint, new Blob([JSON.stringify({ form: "visit", page: "ev." + name, event: true })], { type: "text/plain" }));
+  } catch (e) { /* counting is never worth an error */ }
+};
 /* visit counts for the Ops app (no cookies, no personal data): page, where the visit came from, first visit today or not.
    Only on the live site, once per page per session. */
 (() => {

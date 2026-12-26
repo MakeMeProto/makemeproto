@@ -25,6 +25,7 @@
      ========================================================= */
   function initCheckout() {
     const box = $("#checkout");
+    if (box && window.mmpCart && mmpCart.count && mmpCart.count() > 0 && window.mmpEvent) window.mmpEvent("checkout");
     const api = window.mmpCart;
     let quote = null, couponMsg = null, pay = "full", busyPay = false, pending = null, asked = 0;
     // "idle" | "open" (Razorpay window open) | "verifying" (payment taken, confirming it): leaving is blocked unless idle
@@ -375,6 +376,7 @@
       }
       const s = r.shop, a = s.amounts || {}, first = r.firstName || "";
       const paid = s.payment === "paid";
+      if (paid && window.mmpEvent) window.mmpEvent("paid");
       const confetti = Array.from({ length: 22 }, (_, i) => `<i style="--x:${(i * 47 + 3) % 100}%;--d:${(i % 7) * .14}s;--c:${["var(--accent)", "#1FBF8F", "#ffd84d", "#5b8cff", "var(--ink)"][i % 5]};--r:${(i * 61) % 360}deg"></i>`).join("");
       box.innerHTML = `${steps(4)}
       <div class="okhero">
