@@ -5161,3 +5161,52 @@ body.v3d-on .wa-float, body.v3d-on .guide, body.v3d-on .totop { display: none; }
 @media (prefers-reduced-motion: reduce) { .pdp__3dcube, .qa__me i, .gpage__spark, .refer__tix--you, .refer__tix--friend { animation: none; } }
 .ptag { clip-path: none; border-radius: 22px 10px 10px 22px; padding-left: 28px; box-shadow: 2px 2px 0 var(--ink); }
 .ptag.is-on { box-shadow: 2px 2px 0 var(--accent); }
+
+/* ===== Shop extras v3: less "black shadow everywhere" — each piece gets its own look ===== */
+/* offers: soft paper coupons with a perforated edge (no ink outline) */
+.ticket { border: 0; box-shadow: 0 10px 24px -14px rgba(20,20,20,.35), 0 1px 0 rgba(20,20,20,.06); border-radius: 12px; }
+.ticket::before, .ticket::after { border: 0; background: var(--white); width: 16px; height: 16px; }
+.ticket::before { top: -8px; } .ticket::after { bottom: -8px; }
+.ticket__stub { border-left: 0; background: radial-gradient(circle, var(--white) 2px, transparent 2.5px) left center / 6px 10px repeat-y, rgba(255,255,255,.45); }
+.ticket__code { background: var(--white); padding: 3px 8px; border-radius: 6px; }
+/* fit guarantee: a real sticky note — no border, curled corner, soft lift */
+.fitg { border: 0; border-radius: 2px; background: linear-gradient(170deg, #dff7ec 0%, #c9efdd 100%); box-shadow: 0 14px 22px -16px rgba(20,20,20,.45); }
+.fitg::after { content: ""; position: absolute; right: 0; bottom: 0; width: 26px; height: 26px; background: linear-gradient(135deg, #b5e3cd 50%, var(--white) 50%); border-radius: 0 0 2px 0; box-shadow: -2px -2px 4px rgba(20,20,20,.08); }
+/* questions: clean filled bubbles, no outlines */
+.qa__bub { border: 0; box-shadow: none; background: var(--paper-2); }
+.qa__bub--us { background: var(--accent); color: #fff; }
+.qa__bub--us small { color: #fff1a8; }
+.qa__av { border: 0; }
+.qa__me { border: 0; box-shadow: 0 6px 12px -6px rgba(20,20,20,.5); }
+.pqa__form { box-shadow: none; border: 1.5px solid var(--line); }
+.pqa__ask { border-color: var(--line); background: transparent; }
+/* 3D: frosted pill on the photo */
+.pdp__3d { background: rgba(255,253,248,.85); backdrop-filter: blur(6px); border: 1px solid rgba(20,20,20,.12); box-shadow: 0 8px 18px -10px rgba(20,20,20,.5); transform: none; }
+.pdp__3d:hover { background: #fff; }
+/* gift card: glossy card with a soft coloured glow */
+.gcard__face { border: 0; box-shadow: 0 22px 40px -22px color-mix(in srgb, var(--accent) 70%, transparent), inset 0 0 0 1px rgba(255,255,255,.6); }
+.gcard__face::before { content: ""; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 30%, rgba(255,255,255,.55) 45%, transparent 60%); pointer-events: none; }
+.gcard__ribbon, .gcard__ribbon::after { border: 0; box-shadow: 0 0 0 1px rgba(0,0,0,.05); }
+.gcard__code { border-color: rgba(20,20,20,.35); }
+/* the message: a scrap of lined notebook paper */
+.gpage__msg { border: 0; border-radius: 2px; box-shadow: 0 10px 20px -14px rgba(20,20,20,.45); background: repeating-linear-gradient(var(--white) 0 27px, #e3ddd0 27px 28px); line-height: 28px; padding: 6px 16px; }
+.gpage__perks li > span:first-child { border: 0; background: var(--paper-2); }
+/* amounts: outline tags, filled when picked */
+.ptag { box-shadow: none; border-color: var(--line); }
+.ptag:hover { border-color: var(--ink); }
+.ptag.is-on { box-shadow: none; border-color: var(--ink); }
+/* refer: dashed-outline coupons and a dotted timeline instead of boxes */
+.refer__tix { box-shadow: none; border: 2px dashed var(--ink); background: transparent; }
+.refer__tix--you { background: #fff1a8; } .refer__tix--friend { background: #d7f4e8; }
+.refer__steps { position: relative; gap: 0; }
+.refer__steps li { background: none; border: 0; box-shadow: none; transform: none; border-radius: 0; flex-direction: column; text-align: center; padding: 0 10px; }
+.refer__steps li > b { width: 46px; height: 46px; background: var(--n); border: 0; font-size: 1.5rem; position: relative; z-index: 1; }
+.refer__steps::before { content: ""; position: absolute; top: 23px; left: 16%; right: 16%; border-top: 2px dotted var(--muted); }
+@media (max-width: 760px) {
+  .refer__steps { gap: 14px; }
+  .refer__steps li { flex-direction: row; text-align: left; padding: 0; }
+  .refer__steps::before { top: 10px; bottom: 10px; left: 22px; right: auto; border-top: 0; border-left: 2px dotted var(--muted); }
+}
+/* order page referral: plain dashed coupon */
+.rcard { box-shadow: none; border: 2px dashed var(--ink); background: color-mix(in srgb, #fff1a8 40%, var(--white)); }
+.rcard__mini { box-shadow: none; border: 0; }
