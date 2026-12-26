@@ -4887,7 +4887,7 @@ body.ssort-on .guide, body.ssort-on .wa-float, body.ssort-on .price-float { opac
 .rv__sort .schip, .rv__sort .schip:nth-child(n), .nav__links a.nav__tile, .nav__langsw, .consent__box, .track__where li > span, .news__perks li > span, .faq__cat > span[aria-hidden] { border-width: 1.5px !important; }
 
 /* shop: back-to-top sits on the same line as the WhatsApp button, just left of it */
-.totop { right: 90px; bottom: calc(25px + env(safe-area-inset-bottom)); }
+.totop { right: 25px; bottom: calc(90px + env(safe-area-inset-bottom)); }
 
 /* ---------- Reviews header v3: one tidy score card with both actions inside ---------- */
 .rv__side { display: flex; align-items: center; gap: 0; padding: 0; width: auto; }
