@@ -5214,3 +5214,8 @@ body.v3d-on .wa-float, body.v3d-on .guide, body.v3d-on .totop { display: none; }
 .pqa__wa svg { width: 16px; height: 16px; }
 .pdp__actions:not(:has(.pdp__askbtn)) .pdp__sharebtn { flex: 1; }
 .pdp__actions:not(:has(.pdp__askbtn)) { grid-template-columns: 1fr; } .pdp__actions:not(:has(.pdp__askbtn)) .pdp__sharebtn { width: 100%; }
+/* share: a round button on the photo, under the heart */
+.pdp__sharefab { position: absolute; z-index: 2; top: calc(max(14px, calc(2.2% + 6px)) + 58px); right: max(14px, calc(2.2% + 6px)); width: 48px; height: 48px; display: grid; place-items: center; border-radius: 50%; border: 0; background: var(--white); color: var(--ink); cursor: pointer; box-shadow: 0 4px 16px -6px rgba(0,0,0,.4); transition: transform .15s; }
+.pdp__sharefab svg { width: 21px; height: 21px; }
+.pdp__sharefab:hover { transform: scale(1.06); }
+.pdp__actions:not(:has(*)) { display: none; }
