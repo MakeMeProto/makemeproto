@@ -1167,6 +1167,12 @@ function initQuote() {
       grams.value = "";
       drop.classList.add("has-file");
       showFileMsg(`✓ ${f.name} · ${model.triangles.toLocaleString("en-IN")} triangles`);
+      if (window.mmpViewer) {
+        const v = document.createElement("button");
+        v.type = "button"; v.className = "pdp__3d pdp__3d--inline"; v.textContent = "🧊 " + T("3D mein dekho", "View in 3D");
+        v.addEventListener("click", async (e) => { e.stopPropagation(); mmpViewer.open({ buffer: await f.arrayBuffer(), title: f.name }); });
+        info.append(" ", v);
+      }
     } catch (e) {
       model = null; fileName = ""; stlFile = null;
       drop.classList.remove("has-file");
@@ -1793,6 +1799,7 @@ function initTrack() {
         <svg class="tx__squig" viewBox="0 0 200 20" aria-hidden="true"><path d="M2 10c12-12 24 12 36 0s24 12 36 0 24 12 36 0 24 12 36 0 24 12 36 0"/></svg>
       </div>
       ${stopped ? `<p class="trackres__banner">${escHtml(r.status)}</p>` : `<div class="tcard__journey"><p class="tcard__kicker mono">${"Your order's journey"}</p><ol class="ts">${story}</ol></div>`}
+      ${sh && sh.payment === "paid" ? mmpGiftCardsHtml(sh.giftCards, r.firstName) + mmpReferHtml(sh.referral) : ""}
       ${r.update ? `<div class="tp__update"><span class="tp__tape" aria-hidden="true"></span><b class="mono">${"Note from us"}</b><p>${escHtml(r.update)}</p></div>` : ""}
       ${(r.photos || []).length ? `<div class="tx__photos"><p class="tx__h hand">${"Fresh from our printer"}</p><div class="tx__strip">${r.photos.slice().reverse().map((ph, i) => `<a href="${escHtml(ph.full)}" target="_blank" rel="noopener" style="--t:${[-3, 2.5, -1.5, 3][i % 4]}deg"><img src="${escHtml(ph.thumb)}" alt="${"Photo of your print"}" loading="lazy"></a>`).join("")}</div></div>` : ""}
       ${stage === 6 ? `<div class="tx__love">
@@ -2532,6 +2539,7 @@ function initGuide() {
     "page-community": ["Printer hai? Adda join karo, free help 🧡", "Got a printer? Join the Adda, free help 🧡"],
     "page-about": ["Hum dono se milo 👋 Polaroid pe tap karo", "Meet us both 👋 Tap a polaroid"],
     "page-careers": ["Pasand ka role chuno, apply karo 💼", "Pick a role and apply 💼"],
+    "page-gifts": ["Amount chuno, message likho, ho gaya 🎁", "Pick an amount, add a note, done 🎁"],
     "page-track": ["Reference aur number daalo, main dhoondhta hoon 🔍", "Enter your reference and number, I'll find it 🔍"],
     "page-404": ["Main bhi dhoond raha hoon 🔍 Neeche wale links try karo!", "I'm looking for it too 🔍 Try the links below!"],
     "page-media": ["Koi bhi reel tap karo, yahin chalegi 🎬", "Tap any reel to play it right here 🎬"],
@@ -3273,7 +3281,7 @@ document.addEventListener("DOMContentLoaded", () => $$("[data-loader]").forEach(
   const FORMS = [
     ["[data-newsletter]", "subscribe"], ["#jobForm", "apply"], ["#contactForm", "send"], ["#addaForm", "send"], ["#bulkForm", "send"],
     ["#orderForm", "order"], ["#cpWa", "order"], ["#pdpForm", "order"], ["[data-rv-form]", "review"],
-    ["#priceAlert", "send"], ["[data-retform]", "send"],
+    ["#priceAlert", "send"], ["[data-retform]", "send"], ["[data-qa-form]", "send"],
   ];
   const TICK = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   function add(form, kind) {
@@ -3303,6 +3311,223 @@ document.addEventListener("DOMContentLoaded", () => $$("[data-loader]").forEach(
   const start = () => { scan(document.body); new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => n.nodeType === 1 && scan(n)))).observe(document.body, { childList: true, subtree: true }); };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
 })();
+
+/* =========================================================
+   Shop extras (shared components): recently viewed, offers on product pages, product questions,
+   3D viewer, gift card + referral cards
+   ========================================================= */
+const mmpFeed = () => { try { const c = JSON.parse(localStorage.getItem("mmp-shop") || "null"); return (c && c.d) || {}; } catch (e) { return {}; } };
+const mmpHref = (p) => (p.page || p.slug) && (!/\.github\.io$/.test(location.hostname) || /[?&]sample=1\b/.test(location.search)) ? `shop/${encodeURIComponent(p.page || p.slug)}.html` : `product.html?id=${encodeURIComponent(p.id)}`;
+const mmpLhw = (u, w) => /^https:\/\/lh3\.googleusercontent\.com\//.test(u || "") ? String(u).replace(/=w\d+(-rw)?$/, "") + "=w" + w + "-rw" : u;
+// one small product card (home picks, recently viewed)
+function miniCard(p) {
+  return `<a class="pcard" href="${mmpHref(p)}">
+    <span class="pcard__top"><span class="pcard__media pmedia">${p.thumbs && p.thumbs[0]
+      ? `<img src="${escHtml(mmpLhw(p.thumbs[0], 400))}" alt="${escHtml(p.title)}" loading="lazy" decoding="async" onload="this.classList.add('is-in')">`
+      : `<span class="pmedia__emoji" aria-hidden="true">🎁</span>`}</span></span>
+    <span class="pcard__body">
+      <span class="pcard__cat mono"><span>${escHtml(p.category || "")}</span></span>
+      <span class="pcard__title">${escHtml(p.title)}</span>
+      <span class="pcard__row"><span class="pcard__price">${inr(p.price)}</span></span>${p.was > p.price ? `<span class="psave"><s>${inr(p.was)}</s><span class="psave__off">${Math.round((1 - p.price / p.was) * 100)}% off</span></span>` : ""}
+    </span>
+  </a>`;
+}
+
+/* ---------- Recently viewed: the last products opened in this browser ---------- */
+window.mmpRecent = {
+  KEY: "mmp-recent",
+  list() { try { const l = JSON.parse(localStorage.getItem(this.KEY) || "[]"); return Array.isArray(l) ? l : []; } catch (e) { return []; } },
+  add(id) { if (!id) return; try { localStorage.setItem(this.KEY, JSON.stringify([id, ...this.list().filter((x) => x !== id)].slice(0, 12))); } catch (e) { /* private mode */ } renderRecent(); },
+  clear() { try { localStorage.removeItem(this.KEY); } catch (e) { /* private mode */ } renderRecent(); },
+};
+function renderRecent() {
+  const all = mmpFeed().products || [];
+  $$("[data-recent]").forEach((sec) => {
+    const skip = sec.dataset.recentSkip || "";
+    const items = mmpRecent.list().filter((id) => id !== skip).map((id) => all.find((p) => p.id === id)).filter(Boolean).slice(0, 8);
+    sec.hidden = !items.length;
+    const grid = $("[data-recent-grid]", sec);
+    if (grid) grid.innerHTML = items.map(miniCard).join("");
+  });
+}
+document.addEventListener("DOMContentLoaded", renderRecent);
+addEventListener("mmp:site", renderRecent);
+document.addEventListener("click", (e) => { if (e.target.closest("[data-recent-clear]")) mmpRecent.clear(); });
+
+/* ---------- Product page extras (called by the shop after it draws the page) ---------- */
+window.mmpPdpExtras = (p, box) => {
+  mmpRecent.add(p.id);
+  const sec = $("[data-recent]"); if (sec) { sec.dataset.recentSkip = p.id; renderRecent(); }
+  // offers: coupons the owner chose to show (Ops app → Coupons → "Show on product pages")
+  const off = $("[data-offers]", box);
+  if (off) {
+    const list = (window.mmpOffers ? mmpOffers() : []).filter((o) => !(o.products || []).length || o.products.indexOf(p.id) >= 0);
+    const cur = window.mmpCart ? mmpCart.coupon() : "";
+    off.innerHTML = list.length ? `<div class="offers"><p class="offers__h hand">🏷️ ${T("Aapke liye offers", "Offers for you")}</p>
+      ${list.map((o, i) => `<div class="offer" style="--n:${["#fff1a8", "#d7f4e8", "#ffd9cf", "#e6dcfa"][i % 4]}">
+        <span class="offer__code mono">${escHtml(o.code)}</span>
+        <span class="offer__t"><b>${escHtml(o.text)}</b>${o.min ? `<small>${T(`₹${o.min} ya usse upar ke order pe`, `on orders of ₹${o.min}+`)}</small>` : ""}${o.once ? `<small>${T("har customer ek baar", "once per customer")}</small>` : ""}</span>
+        <button type="button" class="offer__use" data-offer="${escHtml(o.code)}">${cur === o.code ? T("Lag gaya ✓", "Applied ✓") : T("Use karo", "Use")}</button>
+      </div>`).join("")}</div>` : "";
+  }
+  // 3D viewer
+  $("[data-view3d]", box)?.addEventListener("click", () => mmpViewer.open({ product: p.id, title: p.title, hex: (p.colours || [])[0] && p.colours[0].hex }));
+  // questions
+  const qa = $("[data-qa]", box); if (qa) initQA(qa, p);
+};
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-offer]"); if (!b || !window.mmpCart) return;
+  mmpCart.setCoupon(b.dataset.offer);
+  $$("[data-offer]").forEach((x) => { x.textContent = x === b ? T("Lag gaya ✓", "Applied ✓") : T("Use karo", "Use"); });
+  toast({ icon: "🏷️", title: `${b.dataset.offer} ${T("lag jaayega", "will be applied")}`, text: T("Checkout pe discount dikhega.", "You'll see the discount at checkout."), timeout: 3500 });
+});
+
+/* ---------- Product questions: answered ones show here; new ones go to the Ops app (Inbox → Questions) ---------- */
+function initQA(sec, p) {
+  sec.innerHTML = `<h2 class="pdp__h">${T("Sawaal aur jawaab", "Questions & answers")}</h2>
+    <div class="pqa__list" data-qa-list>${mmpLoader(T("Sawaal dhoondh raha hoon…", "Finding questions…"), "think", true)}</div>
+    <button type="button" class="btn btn--ghost btn--sm pqa__askbtn" data-qa-open aria-expanded="false">❓ ${T("Sawaal poocho", "Ask a question")}</button>
+    <form class="pqa__form" data-qa-form hidden novalidate>
+      <div class="hp" aria-hidden="true"><label>Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+      <label class="field"><span>${T("Aapka sawaal", "Your question")}</span><textarea name="question" rows="3" maxlength="400" required placeholder="${T("Jaise: kitna bhaari hai? Paani mein rakh sakte hain?", "e.g. How heavy is it? Can it hold water?")}"></textarea></label>
+      <div class="field-row">
+        <label class="field"><span>${T("Aapka naam", "Your name")}</span><input type="text" name="name" maxlength="40" autocomplete="name" required></label>
+        <label class="field"><span>WhatsApp <em>(${T("optional, jawab aane pe batayenge", "optional, we'll tell you when it's answered")})</em></span><input type="tel" name="phone" maxlength="15" inputmode="tel" autocomplete="tel" placeholder="98765 43210"></label>
+      </div>
+      <p class="pqa__hint" data-qa-hint role="status"></p>
+      <button type="submit" class="btn btn--accent">📤 ${T("Sawaal bhejo", "Send question")}</button>
+    </form>`;
+  const list = $("[data-qa-list]", sec), form = $("[data-qa-form]", sec), open = $("[data-qa-open]", sec), hint = $("[data-qa-hint]", sec);
+  const draw = (qs) => {
+    list.innerHTML = qs.length ? qs.map((q) => `<article class="pqa__item"><p class="pqa__q"><span class="pqa__tag mono">Q</span>${escHtml(q.q)}</p>
+      <p class="pqa__a"><span class="pqa__tag pqa__tag--a mono">A</span>${escHtml(q.a)}</p><p class="pqa__by mono">${escHtml(q.name)}${q.date ? " · " + escHtml(q.date) : ""}</p></article>`).join("")
+      : `<p class="pqa__empty hand">${T("Abhi tak koi sawaal nahi. Pehla aap poocho! 🙋", "No questions yet. Be the first to ask! 🙋")}</p>`;
+  };
+  if (CONFIG.forms && CONFIG.forms.endpoint) postEntry({ form: "questions", product: p.id }).then((r) => draw((r && r.ok && r.questions) || [])).catch(() => draw([]));
+  else draw([]);
+  open.addEventListener("click", () => { form.hidden = !form.hidden; open.setAttribute("aria-expanded", String(!form.hidden)); if (!form.hidden) $("textarea", form).focus(); });
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const f = new FormData(form), question = String(f.get("question") || "").trim(), name = String(f.get("name") || "").trim();
+    if (question.length < 8) { setHint(hint, T("Apna sawaal thoda detail mein likho.", "Write your question in a few words."), true); return; }
+    if (name.length < 2) { setHint(hint, T("Apna naam likho 🙂", "Please add your name 🙂"), true); return; }
+    const btn = $('button[type="submit"]', form); busy(btn, true, T("Bhej rahe hain…", "Sending…"));
+    try {
+      const r = await postEntry({ form: "ask", product: p.id, question, name, phone: String(f.get("phone") || ""), website: honeypot(form) });
+      if (r && r.ok) { form.reset(); form.hidden = true; open.setAttribute("aria-expanded", "false"); toast({ icon: "🙌", title: T("Sawaal mil gaya!", "Question sent!"), text: T("Jawab jald yahan dikhega.", "The answer will show here soon."), timeout: 5000 }); }
+      else setHint(hint, (r && r.message) || T("Bhej nahi paaye. Phir se try karo.", "Couldn't send. Please try again."), true);
+    } catch (err) { setHint(hint, T("Bhej nahi paaye. Phir se try karo.", "Couldn't send. Please try again."), true); }
+    busy(btn, false);
+  });
+}
+
+/* ---------- 3D viewer: spin a product's model (from the shop) or your own STL (Instant price) ---------- */
+window.mmpViewer = (() => {
+  const THREE_URL = "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
+  let THREE = null;
+  function stlPositions(buf) {
+    const dv = new DataView(buf), n = buf.byteLength >= 84 ? dv.getUint32(80, true) : 0;
+    if (n && 84 + n * 50 === buf.byteLength) {
+      const pos = new Float32Array(n * 9); let o = 84;
+      for (let t = 0; t < n; t++) { o += 12; for (let k = 0; k < 9; k++) { pos[t * 9 + k] = dv.getFloat32(o, true); o += 4; } o += 2; }
+      return pos;
+    }
+    const txt = new TextDecoder().decode(new Uint8Array(buf)), out = [], re = /vertex\s+([-\d.eE+]+)\s+([-\d.eE+]+)\s+([-\d.eE+]+)/g; let m;
+    while ((m = re.exec(txt))) out.push(+m[1], +m[2], +m[3]);
+    if (!out.length) throw new Error("empty");
+    return new Float32Array(out);
+  }
+  async function open({ product, buffer, title, hex }) {
+    const d = document.createElement("div");
+    d.className = "v3d"; d.setAttribute("role", "dialog"); d.setAttribute("aria-modal", "true"); d.setAttribute("aria-label", T("3D mein dekho", "View in 3D"));
+    d.innerHTML = `<div class="v3d__box"><div class="v3d__top"><p class="v3d__title hand">🧊 ${escHtml(title || T("Aapka model", "Your model"))}</p><button type="button" class="v3d__x" aria-label="${T("Band karo", "Close")}">✕</button></div>
+      <div class="v3d__stage">${mmpLoader(T("Model laa raha hoon…", "Loading the model…"), "print")}</div>
+      <p class="v3d__tip">${T("Ghumane ke liye drag karo · zoom ke liye pinch/scroll", "Drag to turn · pinch or scroll to zoom")}</p></div>`;
+    document.body.appendChild(d); document.body.classList.add("v3d-on");
+    let stop = false, renderer = null;
+    const close = () => { stop = true; renderer?.dispose(); d.remove(); document.body.classList.remove("v3d-on"); removeEventListener("keydown", esc); };
+    const esc = (e) => { if (e.key === "Escape") close(); };
+    addEventListener("keydown", esc);
+    $(".v3d__x", d).addEventListener("click", close);
+    d.addEventListener("click", (e) => { if (e.target === d) close(); });
+    const stage = $(".v3d__stage", d);
+    try {
+      if (!buffer) {
+        const r = await postEntry({ form: "model", product });
+        if (!r || !r.ok || !r.b64) throw new Error("none");
+        const bin = atob(r.b64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+        buffer = u8.buffer;
+      }
+      THREE = THREE || await import(THREE_URL);
+      if (stop) return;
+      const pos = stlPositions(buffer), g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.computeVertexNormals(); g.computeBoundingBox();
+      const bb = g.boundingBox, c = new THREE.Vector3(), size = new THREE.Vector3(); bb.getCenter(c); bb.getSize(size);
+      g.translate(-c.x, -c.y, -c.z); g.rotateX(-Math.PI / 2);   // STL files are usually Z-up
+      const r0 = Math.max(size.x, size.y, size.z) || 1;
+      stage.innerHTML = "";
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+      stage.appendChild(renderer.domElement);
+      const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(35, 1, r0 / 100, r0 * 20);
+      const accent = hex || getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#FF5A1F";
+      const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: accent, roughness: .55, metalness: .05 }));
+      scene.add(mesh, new THREE.HemisphereLight(0xffffff, 0x444444, 1.2));
+      const sun = new THREE.DirectionalLight(0xffffff, 1.4); sun.position.set(1, 2, 1.5); scene.add(sun);
+      let rx = .45, ry = .6, dist = r0 * 2.2, drag = null, pinch = 0, last = performance.now();
+      const pts = new Map();
+      const fit = () => { const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); };
+      fit(); addEventListener("resize", fit);
+      const el = renderer.domElement; el.style.touchAction = "none";
+      el.addEventListener("pointerdown", (e) => { pts.set(e.pointerId, [e.clientX, e.clientY]); drag = [e.clientX, e.clientY]; el.setPointerCapture(e.pointerId); });
+      el.addEventListener("pointermove", (e) => {
+        if (!pts.has(e.pointerId)) return;
+        pts.set(e.pointerId, [e.clientX, e.clientY]);
+        if (pts.size === 2) { const [a, b] = [...pts.values()], dd = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) dist = Math.max(r0 * .8, Math.min(r0 * 8, dist * pinch / dd)); pinch = dd; return; }
+        if (drag) { ry += (e.clientX - drag[0]) * .01; rx = Math.max(-1.4, Math.min(1.4, rx + (e.clientY - drag[1]) * .01)); drag = [e.clientX, e.clientY]; last = performance.now(); }
+      });
+      const up = (e) => { pts.delete(e.pointerId); if (pts.size < 2) pinch = 0; if (!pts.size) drag = null; };
+      el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
+      el.addEventListener("wheel", (e) => { e.preventDefault(); dist = Math.max(r0 * .8, Math.min(r0 * 8, dist * (1 + Math.sign(e.deltaY) * .1))); }, { passive: false });
+      const loop = (t) => {
+        if (stop) return;
+        if (!drag && t - last > 1500) ry += .006;   // turns slowly by itself until touched
+        cam.position.set(dist * Math.cos(rx) * Math.sin(ry), dist * Math.sin(rx), dist * Math.cos(rx) * Math.cos(ry)); cam.lookAt(0, 0, 0);
+        renderer.render(scene, cam); requestAnimationFrame(loop);
+      };
+      requestAnimationFrame(loop);
+    } catch (e) {
+      console.error(e);
+      stage.innerHTML = `<p class="v3d__err">${T("3D model khul nahi paaya. Photos dekho, ya WhatsApp pe poocho.", "The 3D model couldn't open. See the photos, or ask us on WhatsApp.")}</p>`;
+    }
+  }
+  return { open };
+})();
+
+/* ---------- Gift card and referral cards (order confirmation and Track order) ---------- */
+function mmpGiftCardsHtml(list, buyer) {
+  if (!list || !list.length) return "";
+  return `<section class="gcodes"><h2 class="gcodes__h">🎁 ${T("Aapke gift card", "Your gift cards")}</h2>
+    <p class="gcodes__sub">${T("Har card ka code neeche hai. WhatsApp pe bhejo ya copy karo.", "Each card's code is below. Send it on WhatsApp or copy it.")}</p>
+    ${list.map((g) => { const msg = `🎁 ${g.to ? `Hi ${g.to}! ` : ""}${g.from || buyer ? `${g.from || buyer} sent you` : "Here's"} a MakeMeProto gift card worth ₹${Number(g.amount).toLocaleString("en-IN")}!${g.message ? `\n\n“${g.message}”` : ""}\n\nYour code: ${g.code}\nUse it at checkout on makemeproto.com (valid till ${g.till}).`;
+      return `<div class="gcard"><div class="gcard__face"><span class="gcard__logo">make<b>me</b>proto</span><b class="gcard__amt">₹${Number(g.amount).toLocaleString("en-IN")}</b><span class="gcard__code mono">${escHtml(g.code)}</span>${g.to ? `<span class="gcard__to hand">${T("For", "For")} ${escHtml(g.to)}</span>` : ""}</div>
+        <div class="gcard__btns"><a class="btn btn--sm btn--wa" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">${T("WhatsApp pe bhejo", "Send on WhatsApp")}</a><button type="button" class="btn btn--sm btn--ghost" data-copy="${escHtml(g.code)}">📋 ${T("Code copy", "Copy code")}</button></div></div>`; }).join("")}
+  </section>`;
+}
+function mmpReferHtml(code) {
+  if (!code) return "";
+  const msg = `I order my 3D prints from MakeMeProto 🧡 Use my code ${code} and get ₹100 off your first order: ${location.origin.replace(/\/$/, "")}/shop.html`;
+  return `<section class="rcard"><span class="rcard__tape" aria-hidden="true"></span><p class="rcard__kick hand">${T("Dost ko batao, dono ko ₹100 🎉", "Tell a friend, you both get ₹100 🎉")}</p>
+    <p class="rcard__t">${T("Aapka referral code", "Your referral code")}</p><p class="rcard__code mono">${escHtml(code)}</p>
+    <p class="rcard__how">${T("Dost ko pehle order pe ₹100 off. Unka order hote hi aapko ₹100 ka code WhatsApp pe.", "Your friend gets ₹100 off their first order. When they order, you get a ₹100 code on WhatsApp.")}</p>
+    <div class="rcard__btns"><a class="btn btn--sm btn--wa" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">${T("Dost ko bhejo", "Share with a friend")}</a><button type="button" class="btn btn--sm btn--ghost" data-copy="${escHtml(code)}">📋 ${T("Code copy", "Copy code")}</button></div></section>`;
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-copy]"); if (!b) return;
+  const t = b.dataset.copy;
+  (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast({ icon: "📋", title: T("Copy ho gaya", "Copied"), text: t, timeout: 2500 }))
+    .catch(() => { prompt(T("Copy karo:", "Copy this:"), t); });
+});
 
 /* ---------- Dropdowns: our own picker instead of the phone's built-in popup ----------
    The real <select> stays (it holds the value and keeps forms working); a see-through button on top opens a menu in
@@ -3530,3 +3755,38 @@ document.addEventListener("DOMContentLoaded", () => $$("[data-loader]").forEach(
     navigator.sendBeacon(CONFIG.forms.endpoint, new Blob([JSON.stringify({ form: "visit", page, src, fresh, phone: matchMedia("(max-width: 760px)").matches })], { type: "text/plain" }));
   } catch (e) { /* counting is never worth an error */ }
 })();
+
+/* ---------- Gift cards page: pick an amount, write a note, add to the cart ---------- */
+document.addEventListener("DOMContentLoaded", () => {
+  const form = $("#giftForm"); if (!form) return;
+  let amt = 1000;
+  const chips = $$("[data-amt]", form), custom = $("[data-gift-custom]", form), cin = $('input[name="amount"]', form), hint = $("[data-gift-hint]", form);
+  const value = () => amt === "custom" ? Math.round(Number(cin.value) || 0) : amt;
+  const paint = () => {
+    const v = value();
+    $("[data-gift-amt]").textContent = v ? "₹" + v.toLocaleString("en-IN") : "₹—";
+    const to = $('input[name="to"]', form).value.trim();
+    $("[data-gift-to]").textContent = to ? T("Ke liye: ", "For ") + to : T("Aapke khaas ke liye", "For someone special");
+    const m = $('textarea[name="message"]', form).value.trim();
+    $("[data-gift-msg]").textContent = m ? "“" + m + "”" : "";
+  };
+  chips.forEach((c) => c.addEventListener("click", () => {
+    chips.forEach((x) => { x.classList.toggle("is-on", x === c); x.setAttribute("aria-checked", String(x === c)); });
+    amt = c.dataset.amt === "custom" ? "custom" : Number(c.dataset.amt);
+    custom.hidden = amt !== "custom"; if (amt === "custom") cin.focus();
+    paint();
+  }));
+  form.addEventListener("input", paint);
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const v = value();
+    if (!(v >= 300 && v <= 50000)) { setHint(hint, T("Amount ₹300 se ₹50,000 ke beech rakho.", "Pick an amount between ₹300 and ₹50,000."), true); return; }
+    const f = new FormData(form), qty = Math.max(1, Math.min(50, Math.round(Number(f.get("qty")) || 1)));
+    setHint(hint, "");
+    mmpCart.add({ id: "giftcard", title: `Gift card ₹${v.toLocaleString("en-IN")}`, category: "Gift card", price: v, amount: v,
+      to: String(f.get("to") || "").trim(), from: String(f.get("from") || "").trim(), message: String(f.get("message") || "").trim(), qty });
+    toast({ kind: "ok", icon: "🎁", title: T("Cart mein aa gaya", "Added to your cart"), text: `${qty} × ₹${v.toLocaleString("en-IN")}`, timeout: 4000,
+      actions: [{ label: T("🛒 Cart dekho", "🛒 View cart"), href: "cart.html" }] });
+  });
+  paint();
+});

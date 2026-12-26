@@ -90,6 +90,7 @@
         f.agree = true;
       }
       if (pay === "cod" && !q.cod) pay = "full";
+      if (q.giftCards) pay = "full";   // gift cards are paid in full
       const full = q.total, adv = q.advance || Math.ceil(q.total / 2), rest = full - adv, gift = api.gift();
       const nowAmt = () => pay === "advance" ? adv : pay === "cod" && q.cod ? q.cod.now : full;
       const lines = (quote.lines && quote.lines.length ? quote.lines : items);
@@ -136,7 +137,7 @@
               <h2 class="cocard__h"><span class="cocard__n hand" aria-hidden="true">3</span>How much to pay now?<span class="cocard__hint hand" aria-hidden="true">${T("aapki marzi 😉", "your call 😉")}</span></h2>
               <div class="copay" role="radiogroup">
                 <label class="copay__opt"><input type="radio" name="pay" value="full"${pay === "full" ? " checked" : ""}><span class="copay__box"><i class="copay__tick hand" aria-hidden="true">✓ picked</i><b>Pay in full · ${inr(full)}</b><small>One payment and you're done</small></span></label>
-                <label class="copay__opt"><input type="radio" name="pay" value="advance"${pay === "advance" ? " checked" : ""}><span class="copay__box"><i class="copay__tick hand" aria-hidden="true">✓ picked</i><b>${q.advancePct || 50}% advance · ${inr(adv)}</b><small>The other ${inr(rest)} before dispatch</small></span></label>
+                ${q.giftCards ? "" : `<label class="copay__opt"><input type="radio" name="pay" value="advance"${pay === "advance" ? " checked" : ""}><span class="copay__box"><i class="copay__tick hand" aria-hidden="true">✓ picked</i><b>${q.advancePct || 50}% advance · ${inr(adv)}</b><small>The other ${inr(rest)} before dispatch</small></span></label>`}
                 ${q.cod ? `<label class="copay__opt copay__opt--cod"><input type="radio" name="pay" value="cod"${pay === "cod" ? " checked" : ""}><span class="copay__box"><i class="copay__tick hand" aria-hidden="true">✓ picked</i><b>Cash on delivery · ${inr(q.cod.now)} now</b><small>Pay the other ${inr(q.cod.later)} in cash or UPI to the courier</small></span></label>` : ""}
               </div>
               <label class="consent coagree" data-kind="checkout"><input type="checkbox" name="consent" data-f="agree"${f.agree ? " checked" : ""}><span class="consent__box"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="consent__text">Every piece is made to order. I agree to the <a href="terms.html" target="_blank" rel="noopener">Terms</a>, <a href="refund.html" target="_blank" rel="noopener">Refund & cancellation policy</a> and <a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.</span></label>
@@ -397,6 +398,7 @@
             <li class="oknote" style="--n:#d7f3e6;--tilt:-1deg"><span aria-hidden="true">🚚</span><b class="hand">Shipped</b>The courier tracking number shows on Track order.</li>
             <li class="oknote" style="--n:#e3e9ff;--tilt:2deg"><span aria-hidden="true">🎉</span><b class="hand">Delivered</b>${T(`~${window.mmpDays()} din mein aapke ghar. Unboxing video bana lena!`, `At your door in about ${window.mmpDays()} days. Record a quick unboxing video!`)}</li>
           </ol>
+          ${paid ? mmpGiftCardsHtml(s.giftCards, first) + mmpReferHtml(s.referral) : ""}
         </div>
         </div>
         <aside class="csum">

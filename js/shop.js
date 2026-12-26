@@ -44,7 +44,7 @@
     request.then((d) => {
       if (!d || !d.ok || !Array.isArray(d.products)) { if (!products) { products = []; onData(true, true); } return; }
       const same = JSON.stringify(d.products) === JSON.stringify(products) && (d.promo && d.promo.cardButtons) === promo.cardButtons;
-      products = d.products; categories = d.categories || []; promo = d.promo || {};
+      products = d.products; categories = d.categories || []; promo = d.promo || {}; window.mmpLiveOffers = d.offers || [];
       if (window.mmpDeal) mmpDeal(d.promo && d.promo.deal);
       try { if (!SAMPLE) { localStorage.setItem(KEY, JSON.stringify({ t: Date.now(), d })); dispatchEvent(new Event("mmp:site")); } } catch (e) { /* no storage */ }
       if (!same || !cached) onData(true);
@@ -289,6 +289,14 @@
         <span class="btn btn--accent btn--sm">⚡ ${"Custom price"}</span>
       </span>
     </a>`;
+  const giftTile = () => `<a class="pcard pcard--custom pcard--gift" href="gift-cards.html">
+      <span class="pcard__customin">
+        <span class="pcard__emoji" aria-hidden="true">🎁</span>
+        <span class="pcard__title hand">${T("Kya dena hai, pata nahi?", "Not sure what to gift?")}</span>
+        <span class="pcard__ask">${T("Gift card do, ₹500 se. Wo khud chunenge.", "Give a gift card from ₹500. They pick the print.")}</span>
+        <span class="btn btn--ink btn--sm">🎁 ${T("Gift card", "Gift card")}</span>
+      </span>
+    </a>`;
   const skeletons = (n) => Array.from({ length: n }, () => `<span class="pcard pcard--skel" aria-hidden="true"><span class="pcard__top"><span class="pcard__media skel"></span></span><span class="pcard__body"><span class="skel skel--line" style="width:40%"></span><span class="skel skel--line"></span><span class="skel skel--line" style="width:55%"></span></span></span>`).join("");
 
   /* =========================================================
@@ -436,7 +444,7 @@
         return;
       }
       shown = list; upto = STEP; eager = 0;
-      grid.innerHTML = list.length ? list.slice(0, upto).map(card).join("") + (list.length <= upto ? customTile() : `<span class="pgrid__more" id="shopMore" aria-hidden="true"><span class="spinner"></span></span>`)
+      grid.innerHTML = list.length ? list.slice(0, upto).map(card).join("") + (list.length <= upto ? customTile() + giftTile() : `<span class="pgrid__more" id="shopMore" aria-hidden="true"><span class="spinner"></span></span>`)
         : `<div class="pgrid__empty"><p class="pgrid__emoji" aria-hidden="true">🔍</p><h3>${"Nothing matches"}</h3><p>${"Try fewer filters, or tell us what you're looking for."}</p><button type="button" class="btn btn--ghost" data-clear>${"Clear filters"}</button></div>`;
       $("[data-clear]", grid)?.addEventListener("click", clearAll);
       activeChips(); watchMore();
@@ -446,7 +454,7 @@
       const m = $("#shopMore", grid); if (!m || upto >= shown.length) return;
       const next = shown.slice(upto, upto + STEP); upto += next.length;
       m.insertAdjacentHTML("beforebegin", next.map(card).join(""));
-      if (upto >= shown.length) m.outerHTML = customTile();
+      if (upto >= shown.length) m.outerHTML = customTile() + giftTile();
     }
     // load the next cards when the end of the list is within about a screen (also after a fast fling past it)
     let moreBusy = false;
@@ -828,6 +836,7 @@
             ${imgs.length ? `<img id="pdpImg" src="${esc(lh(imgs[img] || imgs[0], 900))}"${srcset(imgs[img] || imgs[0], [600, 900, 1400])} sizes="(max-width: 760px) 100vw, 50vw" alt="${esc(p.title)}" fetchpriority="high" decoding="async">` : `<span class="pmedia pmedia--none pdp__none"><span class="pmedia__emoji" aria-hidden="true">${icon(p.category)}</span></span>`}
             ${p.featured ? `<span class="pcard__sticker pcard__sticker--big hand">${"Crowd favourite ⭐"}</span>` : ""}
             ${heart(p, "wish--photo")}
+            ${p.model ? `<button type="button" class="pdp__3d" data-view3d="${esc(p.id)}">🧊 ${T("3D mein dekho", "View in 3D")}</button>` : ""}
           </div>
           ${imgs.length > 1 ? `<span class="pdp__dots" role="group" aria-label="${"Photos"}">${imgs.map((_, i) => `<button type="button" class="pdp__dot${i === img ? " is-on" : ""}" data-dot="${i}" aria-label="${"Photo"} ${i + 1}"></button>`).join("")}</span>` : ""}
           ${imgs.length > 1 ? `<div class="pdp__thumbs" role="group" aria-label="${"Photos"}">${(p.thumbs || imgs).map((t, i) => `<button type="button" class="pdp__thumb${i === img ? " is-on" : ""}" data-img="${i}" aria-label="${"Photo"} ${i + 1}"><img src="${esc(t)}" alt="" loading="lazy"></button>`).join("")}</div>` : ""}
@@ -841,7 +850,9 @@
           ${(() => { const pr = window.mmpPromo ? window.mmpPromo() : {}, t = (pr.qtyTiers || []).slice().sort((a, b) => a.min - b.min);
             return t.length ? `<p class="pdp__tiers">📦 ${t.map((x) => `${x.min}+ ${pr.tierBy === "cart" ? "pieces in cart" : "pieces"}: ${x.pct}% off`).join(" · ")}</p>` : ""; })()}
           ${pct ? `<p class="pdp__deal hand">${"On sale right now! 🎉"}</p>` : ""}
+          <div data-offers></div>
           ${nudges()}
+          ${wearable(p) || /\b(spare|replacement|part|parts|gear|clip|knob|bracket)\b/i.test([p.title, p.category, ...(p.tags || [])].join(" ")) ? `<a class="fitg" href="refund.html" target="_blank" rel="noopener"><span class="fitg__ic" aria-hidden="true">✅</span><span class="fitg__t"><b>${T("Fit guarantee", "Fit guarantee")}</b><span>${T("Fit nahi hua? Free mein theek ya dobara print karenge.", "Doesn't fit? We refit or reprint it free.")}</span></span><span class="fitg__go" aria-hidden="true">→</span></a>` : ""}
 
           <form class="pdp__form" id="pdpForm" novalidate>
             <div class="hp" aria-hidden="true"><label>Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
@@ -897,6 +908,7 @@
             <section class="pdp__sec"><h2 class="pdp__h">${"Specifications"}</h2>
               <table class="pspec"><tbody>${specRows().map(([k, v]) => `<tr><th scope="row">${esc(k)}</th><td>${esc(v)}</td></tr>`).join("")}</tbody></table>
             </section>
+            <section class="pdp__sec pqa" data-qa="${esc(p.id)}"></section>
             <div class="pdp__actions">
               <a class="btn btn--ink pdp__askbtn" id="pdpAsk" href="#" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.3-.4.8-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.8 11.9 11.9 0 0 0 4.6 4c1.7.7 2.4.8 3.2.7.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3Z"/></svg><span>${"Ask a question"}</span></a>
               <button type="button" class="btn btn--ghost pdp__sharebtn" id="pdpShare"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 8 5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg><span>${"Share"}</span></button>
@@ -918,6 +930,7 @@
       }
       $("#pdpAsk").href = waLink(waFormat("Shop question", [["Product", `${p.title} (${p.id})`], ["Link", location.href.split("#")[0]], ["Question", ""]]));
       bind();
+      window.mmpPdpExtras?.(p, box);
     }
 
     // full-screen photo viewer: swipe between photos, tap (or pinch) to zoom in, drag to look around

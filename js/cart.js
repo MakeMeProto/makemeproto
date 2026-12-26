@@ -11,6 +11,7 @@
 (() => {
   const CART = "mmp-cart", WISH = "mmp-wish", SHOP = "mmp-shop", LATER = "mmp-later";
   // what the app sets for the whole site (Offers & charges): delivery days, head sizes, a break
+  window.mmpOffers = () => { if (window.mmpLiveOffers) return window.mmpLiveOffers; try { const c = JSON.parse(localStorage.getItem(SHOP) || "null"); return (c && c.d && c.d.offers) || []; } catch (e) { return []; } };
   window.mmpPromo = () => { try { const c = JSON.parse(localStorage.getItem(SHOP) || "null"); return (c && c.d && c.d.promo) || {}; } catch (e) { return {}; } };
   // days to the customer's door: the app's delivery time, plus any closed days (More → Website → Holidays) that fall inside it
   window.mmpDays = () => {
@@ -27,7 +28,7 @@
   const esc = (v) => escHtml(v);
   const read = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? d : v; } catch (e) { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private mode: lives for this page only */ } dispatchEvent(new Event("mmp:cart")); };
-  const keyOf = (x) => [x.id, x.option || "", x.material || "", x.colour || "", x.text || "", x.size || "", x.note || "", x.photo || ""].join("|").toLowerCase();
+  const keyOf = (x) => [x.id, x.option || "", x.material || "", x.colour || "", x.text || "", x.size || "", x.note || "", x.photo || "", x.amount || "", x.to || "", x.message || ""].join("|").toLowerCase();
   // pieces per item: the app sets it (Offers & charges → Checkout limits)
   const maxQty = () => { try { const c = JSON.parse(localStorage.getItem("mmp-shop") || "null"), n = c && c.d && c.d.promo && c.d.promo.maxQty; return n >= 1 && n <= 999 ? n : 99; } catch (e) { return 99; } };
 
@@ -165,6 +166,7 @@
       if (!list) return false;
       let changed = false;
       const items = api.items().map((x) => {
+        if (x.id === "giftcard") return x;   // gift cards aren't shop products; their price is the amount picked
         const p = list.find((y) => y.id === x.id);
         if (!p) { if (!x.gone) changed = true; return { ...x, gone: true }; }
         const opt = (p.options || []).find((o) => o.name === x.option);
@@ -179,9 +181,9 @@
   }
 
   /* ---------- shared bits ---------- */
-  const productUrl = (x) => (x.page || x.slug) && (!/\.github\.io$/.test(location.hostname) || /[?&]sample=1\b/.test(location.search)) ? `shop/${encodeURIComponent(x.page || x.slug)}.html` : `product.html?id=${encodeURIComponent(x.id)}`;
-  const details = (x) => [x.option, x.size ? `${"Head"} ${x.size}` : "", x.material, x.colour, x.text ? `${x.textLabel || "Name"}: “${x.text}”` : "", x.photo ? "📷 Your photo added" : ""].filter(Boolean).map(esc).join(" · ");
-  const thumb = (x, cls) => x.thumb ? `<img class="${cls}" src="${esc(x.thumb)}" alt="" loading="lazy" decoding="async">` : `<span class="${cls} ${cls}--none" aria-hidden="true">🛍️</span>`;
+  const productUrl = (x) => x.id === "giftcard" ? "gift-cards.html" : (x.page || x.slug) && (!/\.github\.io$/.test(location.hostname) || /[?&]sample=1\b/.test(location.search)) ? `shop/${encodeURIComponent(x.page || x.slug)}.html` : `product.html?id=${encodeURIComponent(x.id)}`;
+  const details = (x) => x.id === "giftcard" ? [x.to ? `For ${x.to}` : "", x.message ? `“${x.message}”` : "", "Code sent after payment"].filter(Boolean).map(esc).join(" · ") : [x.option, x.size ? `${"Head"} ${x.size}` : "", x.material, x.colour, x.text ? `${x.textLabel || "Name"}: “${x.text}”` : "", x.photo ? "📷 Your photo added" : ""].filter(Boolean).map(esc).join(" · ");
+  const thumb = (x, cls) => x.id === "giftcard" ? `<span class="${cls} ${cls}--none ${cls}--gift" aria-hidden="true">🎁</span>` : x.thumb ? `<img class="${cls}" src="${esc(x.thumb)}" alt="" loading="lazy" decoding="async">` : `<span class="${cls} ${cls}--none" aria-hidden="true">🛍️</span>`;
   const qtyBox = (x) => `<div class="qty qty--sm"><button type="button" data-q="-1" data-key="${esc(x.key)}" aria-label="${"Less"}"${x.qty <= 1 ? " disabled" : ""}>−</button><output>${x.qty}</output><button type="button" data-q="1" data-key="${esc(x.key)}" aria-label="${"More"}"${x.qty >= maxQty() ? " disabled" : ""}>+</button></div>`;
   const removeBtn = (x, label) => `<button type="button" class="cline__remove" data-remove="${esc(x.key)}">${label ? "Remove" : `<span aria-hidden="true">✕</span><span class="sr-only">${"Remove"} ${esc(x.title)}</span>`}</button>`;
   const shipNote = () => CONFIG.shipping != null ? (CONFIG.shipping ? inr(CONFIG.shipping) : "Free") : "At checkout";
@@ -307,7 +309,8 @@
   const COUPON = "mmp-coupon";
   api.coupon = () => String(read(COUPON, "") || "");
   api.setCoupon = (code) => save(COUPON, String(code || "").trim().toUpperCase());
-  const lineFor = (x) => ({ id: x.id, option: x.option || "", size: x.size || "", material: x.material || "", colour: x.colour || "", text: x.text || "", note: x.note || "", photo: x.photo || "", qty: x.qty });
+  const lineFor = (x) => ({ id: x.id, option: x.option || "", size: x.size || "", material: x.material || "", colour: x.colour || "", text: x.text || "", note: x.note || "", photo: x.photo || "", qty: x.qty,
+    ...(x.id === "giftcard" ? { amount: x.amount, to: x.to || "", from: x.from || "", message: x.message || "" } : {}) });
   api.lines = () => api.items().filter((x) => !x.gone).map(lineFor);
   api.base = () => location.href.split(/[?#]/)[0].replace(/[^/]*$/, "");
   // the state for shipping: the one passed in (checkout), else the one this browser saved last time
