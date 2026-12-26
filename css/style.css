@@ -5210,3 +5210,7 @@ body.v3d-on .wa-float, body.v3d-on .guide, body.v3d-on .totop { display: none; }
 /* order page referral: plain dashed coupon */
 .rcard { box-shadow: none; border: 2px dashed var(--ink); background: color-mix(in srgb, #fff1a8 40%, var(--white)); }
 .rcard__mini { box-shadow: none; border: 0; }
+.pqa__btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.pqa__wa svg { width: 16px; height: 16px; }
+.pdp__actions:not(:has(.pdp__askbtn)) .pdp__sharebtn { flex: 1; }
+.pdp__actions:not(:has(.pdp__askbtn)) { grid-template-columns: 1fr; } .pdp__actions:not(:has(.pdp__askbtn)) .pdp__sharebtn { width: 100%; }

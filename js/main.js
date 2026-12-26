@@ -3390,7 +3390,7 @@ function initQA(sec, p) {
   sec.innerHTML = `<div class="pqa__head"><h2 class="pdp__h">${T("Sawaal aur jawaab", "Questions & answers")}</h2><span class="pqa__count mono" data-qa-count hidden></span></div>
     <div class="pqa__list" data-qa-list>${mmpLoader(T("Sawaal dhoondh raha hoon…", "Finding questions…"), "think", true)}</div>
     <div class="pqa__ask"><span class="pqa__askt"><b class="hand">${T("Kuch aur jaanna hai?", "Still wondering something?")}</b><small>${T("Hum khud jawab dete hain, aksar usi din.", "We answer ourselves, usually the same day.")}</small></span>
-      <button type="button" class="btn btn--ink btn--sm" data-qa-open aria-expanded="false">✍️ ${T("Sawaal likho", "Write a question")}</button></div>
+      <span class="pqa__btns"><button type="button" class="btn btn--ink btn--sm" data-qa-open aria-expanded="false">✍️ ${T("Sawaal likho", "Write a question")}</button></span></div>
     <form class="pqa__form" data-qa-form hidden novalidate>
       <div class="hp" aria-hidden="true"><label>Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
       <label class="field"><span>${T("Aapka sawaal", "Your question")}</span><textarea name="question" rows="3" maxlength="400" required placeholder="${T("Jaise: kitna bhaari hai? Paani mein rakh sakte hain?", "e.g. How heavy is it? Can it hold water?")}"></textarea></label>
@@ -3402,6 +3402,9 @@ function initQA(sec, p) {
       <button type="submit" class="btn btn--accent">📤 ${T("Sawaal bhejo", "Send question")}</button>
     </form>`;
   const list = $("[data-qa-list]", sec), form = $("[data-qa-form]", sec), open = $("[data-qa-open]", sec), hint = $("[data-qa-hint]", sec);
+  // one place to ask: the WhatsApp button moves in here, next to "Write a question"
+  const wa = $("#pdpAsk");
+  if (wa) { wa.className = "btn btn--ghost btn--sm pqa__wa"; const l = $("span", wa); if (l) l.textContent = T("WhatsApp pe poocho", "Ask on WhatsApp"); open.after(wa); }
   const draw = (qs) => {
     const cnt = $("[data-qa-count]", sec); if (cnt) { cnt.hidden = !qs.length; cnt.textContent = qs.length; }
     list.innerHTML = qs.length ? qs.map((q, i) => `<article class="qa">
