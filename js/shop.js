@@ -44,7 +44,7 @@
     request.then((d) => {
       if (!d || !d.ok || !Array.isArray(d.products)) { if (!products) { products = []; onData(true, true); } return; }
       const same = JSON.stringify(d.products) === JSON.stringify(products) && (d.promo && d.promo.cardButtons) === promo.cardButtons;
-      products = d.products; categories = d.categories || []; promo = d.promo || {}; window.mmpLiveOffers = d.offers || [];
+      products = d.products; categories = d.categories || []; promo = d.promo || {}; window.mmpLiveOffers = d.offers || []; window.mmpLiveProducts = products; window.renderRecent?.();
       if (window.mmpDeal) mmpDeal(d.promo && d.promo.deal);
       try { if (!SAMPLE) { localStorage.setItem(KEY, JSON.stringify({ t: Date.now(), d })); dispatchEvent(new Event("mmp:site")); } } catch (e) { /* no storage */ }
       if (!same || !cached) onData(true);
@@ -836,7 +836,7 @@
             ${imgs.length ? `<img id="pdpImg" src="${esc(lh(imgs[img] || imgs[0], 900))}"${srcset(imgs[img] || imgs[0], [600, 900, 1400])} sizes="(max-width: 760px) 100vw, 50vw" alt="${esc(p.title)}" fetchpriority="high" decoding="async">` : `<span class="pmedia pmedia--none pdp__none"><span class="pmedia__emoji" aria-hidden="true">${icon(p.category)}</span></span>`}
             ${p.featured ? `<span class="pcard__sticker pcard__sticker--big hand">${"Crowd favourite ⭐"}</span>` : ""}
             ${heart(p, "wish--photo")}
-            ${p.model ? `<button type="button" class="pdp__3d" data-view3d="${esc(p.id)}">🧊 ${T("3D mein dekho", "View in 3D")}</button>` : ""}
+            ${p.model ? `<button type="button" class="pdp__3d" data-view3d="${esc(p.id)}"><span class="pdp__3dcube" aria-hidden="true">🧊</span> ${T("3D mein ghumao", "Spin in 3D")}</button>` : ""}
           </div>
           ${imgs.length > 1 ? `<span class="pdp__dots" role="group" aria-label="${"Photos"}">${imgs.map((_, i) => `<button type="button" class="pdp__dot${i === img ? " is-on" : ""}" data-dot="${i}" aria-label="${"Photo"} ${i + 1}"></button>`).join("")}</span>` : ""}
           ${imgs.length > 1 ? `<div class="pdp__thumbs" role="group" aria-label="${"Photos"}">${(p.thumbs || imgs).map((t, i) => `<button type="button" class="pdp__thumb${i === img ? " is-on" : ""}" data-img="${i}" aria-label="${"Photo"} ${i + 1}"><img src="${esc(t)}" alt="" loading="lazy"></button>`).join("")}</div>` : ""}
@@ -852,7 +852,7 @@
           ${pct ? `<p class="pdp__deal hand">${"On sale right now! 🎉"}</p>` : ""}
           <div data-offers></div>
           ${nudges()}
-          ${wearable(p) || /\b(spare|replacement|part|parts|gear|clip|knob|bracket)\b/i.test([p.title, p.category, ...(p.tags || [])].join(" ")) ? `<a class="fitg" href="refund.html" target="_blank" rel="noopener"><span class="fitg__ic" aria-hidden="true">✅</span><span class="fitg__t"><b>${T("Fit guarantee", "Fit guarantee")}</b><span>${T("Fit nahi hua? Free mein theek ya dobara print karenge.", "Doesn't fit? We refit or reprint it free.")}</span></span><span class="fitg__go" aria-hidden="true">→</span></a>` : ""}
+          ${wearable(p) || /\b(spare|replacement|part|parts|gear|clip|knob|bracket)\b/i.test([p.title, p.category, ...(p.tags || [])].join(" ")) ? `<a class="fitg" href="refund.html" target="_blank" rel="noopener"><span class="fitg__tape" aria-hidden="true"></span><span class="fitg__t"><b class="hand">${T("Fit ki guarantee ✌️", "Fit guaranteed ✌️")}</b><span>${T("Fit nahi hua? Hum free mein theek karenge ya dobara print karenge.", "Doesn't fit? We refit it or reprint it, free.")}</span><u>${T("Kaise kaam karta hai →", "How it works →")}</u></span><svg class="fitg__tapem" viewBox="0 0 90 60" aria-hidden="true"><rect x="4" y="22" width="56" height="34" rx="8"/><circle cx="32" cy="39" r="9"/><path d="M60 30h26v14H60"/><path d="M66 30v5M72 30v8M78 30v5M84 30v8"/></svg></a>` : ""}
 
           <form class="pdp__form" id="pdpForm" novalidate>
             <div class="hp" aria-hidden="true"><label>Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>

@@ -3341,13 +3341,17 @@ window.mmpRecent = {
   clear() { try { localStorage.removeItem(this.KEY); } catch (e) { /* private mode */ } renderRecent(); },
 };
 function renderRecent() {
-  const all = mmpFeed().products || [];
+  const all = window.mmpLiveProducts || mmpFeed().products || [];
   $$("[data-recent]").forEach((sec) => {
     const skip = sec.dataset.recentSkip || "";
     const items = mmpRecent.list().filter((id) => id !== skip).map((id) => all.find((p) => p.id === id)).filter(Boolean).slice(0, 8);
     sec.hidden = !items.length;
     const grid = $("[data-recent-grid]", sec);
-    if (grid) grid.innerHTML = items.map(miniCard).join("");
+    if (grid) grid.innerHTML = items.map((p, i) => `<a class="rpol" href="${mmpHref(p)}" style="--t:${[-3, 2, -1.5, 3, -2.5, 1.5][i % 6]}deg">
+        <span class="rpol__img">${p.thumbs && p.thumbs[0] ? `<img src="${escHtml(mmpLhw(p.thumbs[0], 360))}" alt="" loading="lazy" decoding="async">` : `<span aria-hidden="true">🎁</span>`}</span>
+        <span class="rpol__t hand">${escHtml(p.title)}</span>
+        <span class="rpol__p">${inr(p.price)}${p.was > p.price ? ` <s>${inr(p.was)}</s>` : ""}</span>
+      </a>`).join("");
   });
 }
 document.addEventListener("DOMContentLoaded", renderRecent);
@@ -3363,12 +3367,11 @@ window.mmpPdpExtras = (p, box) => {
   if (off) {
     const list = (window.mmpOffers ? mmpOffers() : []).filter((o) => !(o.products || []).length || o.products.indexOf(p.id) >= 0);
     const cur = window.mmpCart ? mmpCart.coupon() : "";
-    off.innerHTML = list.length ? `<div class="offers"><p class="offers__h hand">🏷️ ${T("Aapke liye offers", "Offers for you")}</p>
-      ${list.map((o, i) => `<div class="offer" style="--n:${["#fff1a8", "#d7f4e8", "#ffd9cf", "#e6dcfa"][i % 4]}">
-        <span class="offer__code mono">${escHtml(o.code)}</span>
-        <span class="offer__t"><b>${escHtml(o.text)}</b>${o.min ? `<small>${T(`₹${o.min} ya usse upar ke order pe`, `on orders of ₹${o.min}+`)}</small>` : ""}${o.once ? `<small>${T("har customer ek baar", "once per customer")}</small>` : ""}</span>
-        <button type="button" class="offer__use" data-offer="${escHtml(o.code)}">${cur === o.code ? T("Lag gaya ✓", "Applied ✓") : T("Use karo", "Use")}</button>
-      </div>`).join("")}</div>` : "";
+    off.innerHTML = list.length ? `<div class="offers"><p class="offers__h hand">${T("Aapke liye offers", "Offers for you")} <svg viewBox="0 0 40 20" aria-hidden="true"><path d="M2 6c10 10 22 12 34 4m0 0-7-1m7 1-3 7"/></svg></p>
+      <div class="offers__row">${list.map((o, i) => `<div class="ticket${cur === o.code ? " is-on" : ""}" style="--n:${["#fff1a8", "#d7f4e8", "#ffd9cf", "#e6dcfa"][i % 4]}">
+        <span class="ticket__main"><b class="ticket__off">${escHtml(o.text)}</b><small>${[o.min ? T(`₹${o.min}+ ke order pe`, `on orders of ₹${o.min}+`) : T("har order pe", "on any order"), o.once ? T("ek baar", "once each") : ""].filter(Boolean).join(" · ")}</small></span>
+        <button type="button" class="ticket__stub" data-offer="${escHtml(o.code)}" aria-label="${T("Code lagao", "Use code")} ${escHtml(o.code)}"><span class="ticket__code mono">${escHtml(o.code)}</span><span class="ticket__tap hand">${T("tap karo", "tap to use")}</span><span class="ticket__stamp hand" aria-hidden="true">${T("lag gaya!", "applied!")}</span></button>
+      </div>`).join("")}</div></div>` : "";
   }
   // 3D viewer
   $("[data-view3d]", box)?.addEventListener("click", () => mmpViewer.open({ product: p.id, title: p.title, hex: (p.colours || [])[0] && p.colours[0].hex }));
@@ -3378,15 +3381,16 @@ window.mmpPdpExtras = (p, box) => {
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-offer]"); if (!b || !window.mmpCart) return;
   mmpCart.setCoupon(b.dataset.offer);
-  $$("[data-offer]").forEach((x) => { x.textContent = x === b ? T("Lag gaya ✓", "Applied ✓") : T("Use karo", "Use"); });
+  $$("[data-offer]").forEach((x) => x.closest(".ticket")?.classList.toggle("is-on", x === b));
   toast({ icon: "🏷️", title: `${b.dataset.offer} ${T("lag jaayega", "will be applied")}`, text: T("Checkout pe discount dikhega.", "You'll see the discount at checkout."), timeout: 3500 });
 });
 
 /* ---------- Product questions: answered ones show here; new ones go to the Ops app (Inbox → Questions) ---------- */
 function initQA(sec, p) {
-  sec.innerHTML = `<h2 class="pdp__h">${T("Sawaal aur jawaab", "Questions & answers")}</h2>
+  sec.innerHTML = `<div class="pqa__head"><h2 class="pdp__h">${T("Sawaal aur jawaab", "Questions & answers")}</h2><span class="pqa__count mono" data-qa-count hidden></span></div>
     <div class="pqa__list" data-qa-list>${mmpLoader(T("Sawaal dhoondh raha hoon…", "Finding questions…"), "think", true)}</div>
-    <button type="button" class="btn btn--ghost btn--sm pqa__askbtn" data-qa-open aria-expanded="false">❓ ${T("Sawaal poocho", "Ask a question")}</button>
+    <div class="pqa__ask"><span class="pqa__askt"><b class="hand">${T("Kuch aur jaanna hai?", "Still wondering something?")}</b><small>${T("Hum khud jawab dete hain, aksar usi din.", "We answer ourselves, usually the same day.")}</small></span>
+      <button type="button" class="btn btn--ink btn--sm" data-qa-open aria-expanded="false">✍️ ${T("Sawaal likho", "Write a question")}</button></div>
     <form class="pqa__form" data-qa-form hidden novalidate>
       <div class="hp" aria-hidden="true"><label>Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
       <label class="field"><span>${T("Aapka sawaal", "Your question")}</span><textarea name="question" rows="3" maxlength="400" required placeholder="${T("Jaise: kitna bhaari hai? Paani mein rakh sakte hain?", "e.g. How heavy is it? Can it hold water?")}"></textarea></label>
@@ -3399,9 +3403,13 @@ function initQA(sec, p) {
     </form>`;
   const list = $("[data-qa-list]", sec), form = $("[data-qa-form]", sec), open = $("[data-qa-open]", sec), hint = $("[data-qa-hint]", sec);
   const draw = (qs) => {
-    list.innerHTML = qs.length ? qs.map((q) => `<article class="pqa__item"><p class="pqa__q"><span class="pqa__tag mono">Q</span>${escHtml(q.q)}</p>
-      <p class="pqa__a"><span class="pqa__tag pqa__tag--a mono">A</span>${escHtml(q.a)}</p><p class="pqa__by mono">${escHtml(q.name)}${q.date ? " · " + escHtml(q.date) : ""}</p></article>`).join("")
-      : `<p class="pqa__empty hand">${T("Abhi tak koi sawaal nahi. Pehla aap poocho! 🙋", "No questions yet. Be the first to ask! 🙋")}</p>`;
+    const cnt = $("[data-qa-count]", sec); if (cnt) { cnt.hidden = !qs.length; cnt.textContent = qs.length; }
+    list.innerHTML = qs.length ? qs.map((q, i) => `<article class="qa">
+        <div class="qa__row"><span class="qa__av" style="--n:${["#fff1a8", "#d7f4e8", "#ffd9cf", "#e6dcfa"][i % 4]}" aria-hidden="true">${escHtml((q.name || "?").trim().charAt(0).toUpperCase())}</span>
+          <div class="qa__bub"><p>${escHtml(q.q)}</p><small class="mono">${escHtml(q.name)}${q.date ? " · " + escHtml(q.date) : ""}</small></div></div>
+        <div class="qa__row qa__row--us"><div class="qa__bub qa__bub--us"><p>${escHtml(q.a)}</p><small class="hand">${T("— MakeMeProto team", "— the MakeMeProto team")}</small></div><span class="qa__me" aria-hidden="true"><i></i><i></i></span></div>
+      </article>`).join("")
+      : `<div class="pqa__empty"><span class="qa__me qa__me--big" aria-hidden="true"><i></i><i></i></span><p class="hand">${T("Abhi tak koi sawaal nahi. Pehla aap poocho! 🙋", "No questions yet. Be the first to ask! 🙋")}</p></div>`;
   };
   if (CONFIG.forms && CONFIG.forms.endpoint) postEntry({ form: "questions", product: p.id }).then((r) => draw((r && r.ok && r.questions) || [])).catch(() => draw([]));
   else draw([]);
@@ -3510,7 +3518,7 @@ function mmpGiftCardsHtml(list, buyer) {
   return `<section class="gcodes"><h2 class="gcodes__h">🎁 ${T("Aapke gift card", "Your gift cards")}</h2>
     <p class="gcodes__sub">${T("Har card ka code neeche hai. WhatsApp pe bhejo ya copy karo.", "Each card's code is below. Send it on WhatsApp or copy it.")}</p>
     ${list.map((g) => { const msg = `🎁 ${g.to ? `Hi ${g.to}! ` : ""}${g.from || buyer ? `${g.from || buyer} sent you` : "Here's"} a MakeMeProto gift card worth ₹${Number(g.amount).toLocaleString("en-IN")}!${g.message ? `\n\n“${g.message}”` : ""}\n\nYour code: ${g.code}\nUse it at checkout on makemeproto.com (valid till ${g.till}).`;
-      return `<div class="gcard"><div class="gcard__face"><span class="gcard__logo">make<b>me</b>proto</span><b class="gcard__amt">₹${Number(g.amount).toLocaleString("en-IN")}</b><span class="gcard__code mono">${escHtml(g.code)}</span>${g.to ? `<span class="gcard__to hand">${T("For", "For")} ${escHtml(g.to)}</span>` : ""}</div>
+      return `<div class="gcard"><div class="gcard__face"><span class="gcard__ribbon" aria-hidden="true"></span><span class="gcard__logo">make<b>me</b>proto</span><b class="gcard__amt">₹${Number(g.amount).toLocaleString("en-IN")}</b><span class="gcard__code mono">${escHtml(g.code)}</span>${g.to ? `<span class="gcard__to hand">${T("For", "For")} ${escHtml(g.to)}</span>` : ""}</div>
         <div class="gcard__btns"><a class="btn btn--sm btn--wa" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">${T("WhatsApp pe bhejo", "Send on WhatsApp")}</a><button type="button" class="btn btn--sm btn--ghost" data-copy="${escHtml(g.code)}">📋 ${T("Code copy", "Copy code")}</button></div></div>`; }).join("")}
   </section>`;
 }
@@ -3518,6 +3526,7 @@ function mmpReferHtml(code) {
   if (!code) return "";
   const msg = `I order my 3D prints from MakeMeProto 🧡 Use my code ${code} and get ₹100 off your first order: ${location.origin.replace(/\/$/, "")}/shop.html`;
   return `<section class="rcard"><span class="rcard__tape" aria-hidden="true"></span><p class="rcard__kick hand">${T("Dost ko batao, dono ko ₹100 🎉", "Tell a friend, you both get ₹100 🎉")}</p>
+    <div class="rcard__duo" aria-hidden="true"><span class="rcard__mini" style="--t:-4deg"><small class="mono">${T("aap", "you")}</small><b>₹100</b></span><svg viewBox="0 0 70 34"><path d="M4 22C18 2 48 2 64 18m0 0-8-2m8 2-2-8M66 14C52 32 22 32 6 16"/></svg><span class="rcard__mini" style="--t:4deg;--n:#d7f4e8"><small class="mono">${T("dost", "friend")}</small><b>₹100</b></span></div>
     <p class="rcard__t">${T("Aapka referral code", "Your referral code")}</p><p class="rcard__code mono">${escHtml(code)}</p>
     <p class="rcard__how">${T("Dost ko pehle order pe ₹100 off. Unka order hote hi aapko ₹100 ka code WhatsApp pe.", "Your friend gets ₹100 off their first order. When they order, you get a ₹100 code on WhatsApp.")}</p>
     <div class="rcard__btns"><a class="btn btn--sm btn--wa" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">${T("Dost ko bhejo", "Share with a friend")}</a><button type="button" class="btn btn--sm btn--ghost" data-copy="${escHtml(code)}">📋 ${T("Code copy", "Copy code")}</button></div></section>`;
@@ -3762,13 +3771,30 @@ document.addEventListener("DOMContentLoaded", () => {
   let amt = 1000;
   const chips = $$("[data-amt]", form), custom = $("[data-gift-custom]", form), cin = $('input[name="amount"]', form), hint = $("[data-gift-hint]", form);
   const value = () => amt === "custom" ? Math.round(Number(cin.value) || 0) : amt;
+  const OCC = {
+    birthday: ["🎂", T("Happy birthday!", "Happy birthday!"), "Happy birthday! Print something fun 🎉"],
+    festive: ["🪔", T("Happy Diwali!", "Happy festivities!"), "Wishing you light, sweets and a cool 3D print 🪔"],
+    thanks: ["🙏", T("Shukriya!", "Thank you!"), "A small thank you for being awesome 🙏"],
+    team: ["💼", T("Team ke liye!", "For the team!"), "Thanks for a great year, team! Pick something for your desk 💼"],
+    love: ["💝", T("Bas yun hi", "Just because"), "Saw this and thought of you 💝"],
+  };
+  let occ = "birthday";
+  const stage = $("[data-gift-theme]"), msgBox = $('textarea[name="message"]', form);
+  $$("[data-occ]", form).forEach((c) => c.addEventListener("click", () => {
+    $$("[data-occ]", form).forEach((x) => { x.classList.toggle("is-on", x === c); x.setAttribute("aria-checked", String(x === c)); });
+    occ = c.dataset.occ; stage.dataset.giftTheme = occ;
+    msgBox.placeholder = OCC[occ][2];
+    stage.classList.remove("is-pop"); void stage.offsetWidth; stage.classList.add("is-pop");
+    paint();
+  }));
   const paint = () => {
     const v = value();
     $("[data-gift-amt]").textContent = v ? "₹" + v.toLocaleString("en-IN") : "₹—";
     const to = $('input[name="to"]', form).value.trim();
     $("[data-gift-to]").textContent = to ? T("Ke liye: ", "For ") + to : T("Aapke khaas ke liye", "For someone special");
-    const m = $('textarea[name="message"]', form).value.trim();
-    $("[data-gift-msg]").textContent = m ? "“" + m + "”" : "";
+    const m = $('textarea[name="message"]', form).value.trim(), mb = $("[data-gift-msg]");
+    mb.textContent = m ? "“" + m + "”" : ""; mb.hidden = !m;
+    $("[data-gift-emoji]").textContent = OCC[occ][0]; $("[data-gift-occ]").textContent = OCC[occ][1];
   };
   chips.forEach((c) => c.addEventListener("click", () => {
     chips.forEach((x) => { x.classList.toggle("is-on", x === c); x.setAttribute("aria-checked", String(x === c)); });
@@ -3784,7 +3810,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const f = new FormData(form), qty = Math.max(1, Math.min(50, Math.round(Number(f.get("qty")) || 1)));
     setHint(hint, "");
     mmpCart.add({ id: "giftcard", title: `Gift card ₹${v.toLocaleString("en-IN")}`, category: "Gift card", price: v, amount: v,
-      to: String(f.get("to") || "").trim(), from: String(f.get("from") || "").trim(), message: String(f.get("message") || "").trim(), qty });
+      to: String(f.get("to") || "").trim(), from: String(f.get("from") || "").trim(), message: String(f.get("message") || "").trim() || OCC[occ][2], qty });
     toast({ kind: "ok", icon: "🎁", title: T("Cart mein aa gaya", "Added to your cart"), text: `${qty} × ₹${v.toLocaleString("en-IN")}`, timeout: 4000,
       actions: [{ label: T("🛒 Cart dekho", "🛒 View cart"), href: "cart.html" }] });
   });
