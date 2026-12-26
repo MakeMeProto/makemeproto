@@ -2434,7 +2434,7 @@ function seasonOrderBy(s) {
   if (today > day) return null;
   const left = Math.round((new Date(byIso + "T12:00:00+05:30") - new Date(today + "T12:00:00+05:30")) / 86400000);
   return byIso >= today
-    ? { ok: true, hi: `${niceDay(byIso)} tak order karo, ${nm[0]} se pehle pahunch jaayega${left <= 5 ? ` · sirf ${left || "aaj"}${left ? " din" : ""} baaki!` : ""}`, en: `Order by ${niceDay(byIso)} to get it before ${nm[1]}${left <= 5 ? ` · ${left ? left + " day" + (left > 1 ? "s" : "") + " left!" : "last day!"}` : ""}` }
+    ? { ok: true, hi: `${nm[0]} se pehle chahiye? ${niceDay(byIso)} tak order karo${left <= 5 ? ` (${left ? left + " din baaki" : "aaj last din"})` : ""}`, en: `Want it before ${nm[1]}? Order by ${niceDay(byIso)}${left <= 5 ? ` (${left ? left + " day" + (left > 1 ? "s" : "") + " left" : "last day"})` : ""}` }
     : { ok: false, hi: `${nm[0]} ke baad pahunchega, phir bhi pyaara gift 🎁`, en: `It'll arrive after ${nm[1]}, still a lovely gift 🎁` };
 }
 // the festival offer the app picked (a coupon code); its words come from the shop's offers when it's shown there
@@ -2460,7 +2460,7 @@ function renderFestive() {
   const m = SEASON_META[s], ob = seasonOrderBy(s), offer = seasonOffer();
   // home: under the greeting, the date and the offer
   const hi = $(".season-hi");
-  if (hi && (ob || offer)) hi.insertAdjacentHTML("afterend", `<div class="sfest-bar">${orderByLine(ob)}${offerChip(offer)}</div>`);
+  if (hi && ob) hi.insertAdjacentHTML("afterend", `<div class="sfest-bar">${orderByLine(ob)}</div>`);
   // a gift row on the home page and the shop
   const list = seasonProducts(s);
   const host = $("#picks") || $("#shopGrid")?.closest("section") || null;
@@ -2468,14 +2468,13 @@ function renderFestive() {
   const sec = document.createElement("section");
   sec.className = "section sfest"; sec.setAttribute("aria-label", T(m.gifts[0], m.gifts[1]));
   sec.innerHTML = `<div class="wrap">
-    <div class="sfest__head"><h2><span class="sfest__emoji" aria-hidden="true">${m.emoji}</span> ${escHtml(T(m.gifts[0], m.gifts[1]))}</h2>
-      <button type="button" class="sfest__game" data-season-game>🎮 ${T(`${m.catchE} pakdo, inaam jeeto`, `Catch the ${m.catchE}, win a treat`)}</button></div>
-    ${$(".sfest-bar") ? "" : orderByLine(ob) + offerChip(offer)}
+    <div class="sfest__head"><h2><span class="sfest__emoji" aria-hidden="true">${m.emoji}</span> ${escHtml(T(m.gifts[0], m.gifts[1]))}</h2>${orderByLine(ob)}</div>
     <div class="recent__strip sfest__strip">${list.map((p, i) => `<a class="rpol" href="${mmpHref(p)}" style="--t:${[-2.5, 2, -1.5, 3, -2, 1.5][i % 6]}deg">
       <span class="rpol__img">${p.thumbs && p.thumbs[0] ? `<img src="${escHtml(mmpLhw(p.thumbs[0], 360))}" alt="" loading="lazy" decoding="async">` : `<span aria-hidden="true">${m.emoji}</span>`}</span>
       <span class="rpol__t hand">${escHtml(p.title)}</span><span class="rpol__p">${inr(p.price)}${p.was > p.price ? ` <s>${inr(p.was)}</s>` : ""}</span></a>`).join("")}
       <a class="rpol rpol--gift" href="gift-cards.html" style="--t:2deg"><span class="rpol__img"><span aria-hidden="true">🎁</span></span><span class="rpol__t hand">${T("Gift card do", "Give a gift card")}</span><span class="rpol__p">${T("₹500 se", "from ₹500")}</span></a>
-    </div></div>`;
+    </div>
+    <div class="sfest__foot">${offerChip(offer)}<button type="button" class="sfest__game" data-season-game>🎮 ${T(`${m.catchE} pakdo, inaam jeeto`, `Catch the ${m.catchE}, win a treat`)}</button></div></div>`;
   host.parentNode.insertBefore(sec, host.id === "picks" ? host : host);
 }
 window.renderFestive = renderFestive;
