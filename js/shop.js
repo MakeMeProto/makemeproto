@@ -602,7 +602,7 @@
     labelSort();
     const closeSort = () => { sortMenu.hidden = true; sortMenu.classList.remove("is-open"); sortBtn.setAttribute("aria-expanded", "false"); document.body.classList.remove("ssort-on"); };
     const openSort = () => {
-      sortMenu.innerHTML = `<p class="ssort__h hand">${"Sort by"}</p>` + [...sort.options].map((o) => `<button type="button" role="option" class="ssort__opt${o.value === sort.value ? " is-on" : ""}" aria-selected="${o.value === sort.value}" data-sort="${o.value}"><span class="ssort__ic" aria-hidden="true">${SORT_ICONS[o.value] || "•"}</span><span>${esc(o.text)}</span><i class="ssort__tick" aria-hidden="true"></i></button>`).join("");
+      sortMenu.innerHTML = `<p class="ssort__h hand">${"Sort by"}</p>` + [...sort.options].map((o) => `<button type="button" role="option" class="ssort__opt${o.value === sort.value ? " is-on" : ""}" aria-selected="${o.value === sort.value}" data-sort="${o.value}"><i class="ssort__tick" aria-hidden="true"></i><span class="ssort__ic" aria-hidden="true">${SORT_ICONS[o.value] || "•"}</span><span class="ssort__txt">${esc(o.text)}</span></button>`).join("");
       const r = sortWrap.getBoundingClientRect(), phone = innerWidth <= 560;
       sortMenu.classList.toggle("is-sheet", phone);
       if (!phone) { sortMenu.style.top = (r.bottom + scrollY + 8) + "px"; sortMenu.style.left = Math.max(12, Math.min(r.right - 260, innerWidth - 272)) + scrollX + "px"; }

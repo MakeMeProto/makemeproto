@@ -5026,3 +5026,11 @@ body.v3d-on .wa-float, body.v3d-on .guide, body.v3d-on .totop { display: none; }
 .gpage { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 @media (max-width: 820px) { .gpage { grid-template-columns: minmax(0, 1fr); } .gpage__preview { position: static; } }
 .cline__img--gift { background: #fff1a8; }
+/* all option menus (dropdown picker, shop sort): tick on the left, rows full width, phone sheet full width */
+.ssort__opt span:nth-child(2) { flex: none; }
+.ssort__txt { flex: 1 1 auto; min-width: 0; }
+.ssort__opt { width: 100%; box-sizing: border-box; }
+.pickmenu__list { display: grid; gap: 2px; }
+.pickmenu { max-width: none; box-sizing: border-box; }
+.ssort.is-sheet, .pickmenu.is-sheet { left: 0; right: 0; width: 100% !important; max-width: none; box-sizing: border-box; }
+.ssort.is-sheet .pickmenu__list { max-height: min(62vh, 520px); }

@@ -3565,11 +3565,11 @@ document.addEventListener("click", (e) => {
     menu.setAttribute("aria-label", label);
     menu.innerHTML = `<p class="ssort__h hand">${escHtml(label)}</p><div class="pickmenu__list">` + opts.map(({ o, i }) => {
       const m = o.text.match(EMO), ic = m ? m[1] : "", txt = m ? o.text.slice(m[0].length) : o.text, on = i === sel.selectedIndex && o.value !== "";
-      return `<button type="button" role="option" class="ssort__opt${on ? " is-on" : ""}" aria-selected="${on}" data-i="${i}"${o.disabled ? " disabled" : ""}>${ic ? `<span class="ssort__ic" aria-hidden="true">${ic}</span>` : ""}<span>${escHtml(txt)}</span><i class="ssort__tick" aria-hidden="true"></i></button>`;
+      return `<button type="button" role="option" class="ssort__opt${on ? " is-on" : ""}" aria-selected="${on}" data-i="${i}"${o.disabled ? " disabled" : ""}><i class="ssort__tick" aria-hidden="true"></i>${ic ? `<span class="ssort__ic" aria-hidden="true">${ic}</span>` : ""}<span class="ssort__txt">${escHtml(txt)}</span></button>`;
     }).join("") + `</div>`;
     const r = sel.getBoundingClientRect(), phone = innerWidth <= 560;
     menu.classList.toggle("is-sheet", phone);
-    if (!phone) { menu.style.top = (r.bottom + scrollY + 6) + "px"; menu.style.left = (r.left + scrollX) + "px"; menu.style.width = Math.max(240, r.width) + "px"; }
+    if (!phone) { menu.style.top = (r.bottom + scrollY + 6) + "px"; menu.style.left = (r.left + scrollX) + "px"; menu.style.width = r.width + "px"; }
     else { menu.style.top = menu.style.left = menu.style.width = ""; document.body.classList.add("ssort-on"); }
     menu.hidden = false; requestAnimationFrame(() => menu.classList.add("is-open"));
     btn.setAttribute("aria-expanded", "true");
