@@ -3758,6 +3758,8 @@ document.addEventListener("click", (e) => { if (e.target.closest("[data-recent-c
 /* ---------- Product page extras (called by the shop after it draws the page) ---------- */
 window.mmpPdpExtras = (p, box) => {
   mmpRecent.add(p.id);
+  const trust = $(".pdp__trust", box);
+  if (trust && !$("[data-pinbox]", box)) { trust.insertAdjacentHTML("afterend", pinboxHtml("pdp")); initPinbox($("[data-pinbox]", box), [p.id]); }
   const sec = $("[data-recent]"); if (sec) { sec.dataset.recentSkip = p.id; renderRecent(); }
   // offers: coupons the owner chose to show (Ops app → Coupons → "Show on product pages")
   const off = $("[data-offers]", box);
@@ -3937,6 +3939,66 @@ document.addEventListener("click", (e) => {
   (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast({ icon: "📋", title: T("Copy ho gaya", "Copied"), text: t, timeout: 2500 }))
     .catch(() => { prompt(T("Copy karo:", "Copy this:"), t); });
 });
+
+
+/* ---------- Pincode: delivery date and charge before checkout (product page, cart; checkout picks it up) ---------- */
+const FAR_STATES = ["Andaman and Nicobar Islands", "Lakshadweep", "Ladakh", "Jammu and Kashmir", "Arunachal Pradesh", "Assam", "Manipur", "Meghalaya", "Mizoram", "Nagaland", "Sikkim", "Tripura"];
+window.mmpPin = {
+  KEY: "mmp-pin",
+  get() { try { const p = JSON.parse(localStorage.getItem(this.KEY) || "null"); return p && /^[1-9]\d{5}$/.test(p.pin) ? p : null; } catch (e) { return null; } },
+  save(p) { try { localStorage.setItem(this.KEY, JSON.stringify(p)); } catch (e) { /* private mode */ } window.dispatchEvent(new CustomEvent("mmp:pin", { detail: p })); },
+  // India Post's public lookup (the same one checkout uses): pincode → district and state
+  lookup(pin) {
+    return fetch("https://api.postalpincode.in/pincode/" + pin).then((r) => r.json()).then((d) => {
+      const po = d && d[0] && d[0].Status === "Success" && d[0].PostOffice && d[0].PostOffice[0];
+      if (!po) throw new Error("pin");
+      return { pin, district: po.District, state: po.State === "Delhi" || /delhi/i.test(po.State) ? "Delhi" : po.State };
+    });
+  },
+  // "arrives by": the delivery days the app sets, plus a little for far-off states
+  arrive(state) {
+    const base = (window.mmpDays && window.mmpDays()) || 10, extra = FAR_STATES.includes(state) ? 3 : 0;
+    const d = new Date(Date.now() + (base + extra) * 86400000);
+    return { days: base + extra, date: d.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" }) };
+  },
+};
+const pinboxHtml = (ctx) => { const p = mmpPin.get();
+  return `<div class="pinbox" data-pinbox="${ctx}" role="group">
+    <label class="pinbox__l" for="pin-${ctx}"><span aria-hidden="true">📍</span> ${T("Kahan bhejna hai?", "Delivering where?")}</label>
+    <div class="pinbox__row"><input id="pin-${ctx}" class="pinbox__in" type="text" inputmode="numeric" maxlength="6" autocomplete="postal-code" placeholder="${T("Pincode daalo", "Enter pincode")}" value="${p ? p.pin : ""}">
+      <button type="button" class="pinbox__go">${T("Check", "Check")}</button></div>
+    <p class="pinbox__out" data-pin-out role="status" aria-live="polite"></p></div>`; };
+// what the pincode means for this product: charge + date (asks the shop for the real charge for that state)
+async function pinResult(form, ids) {
+  const out = $("[data-pin-out]", form), p = mmpPin.get(); if (!p) { out.innerHTML = ""; return; }
+  const a = mmpPin.arrive(p.state);
+  out.innerHTML = `<span class="pinbox__place">${escHtml(p.district)}, ${escHtml(p.state)}</span>`;
+  let ship = "";
+  if (ids && CONFIG.forms && CONFIG.forms.endpoint) {
+    try {
+      const q = await postEntry({ form: "cart", items: ids.map((id) => ({ id, qty: 1 })), state: p.state });
+      if (q && q.ok) ship = (q.shipping + (q.packaging || 0)) > 0 ? T(`Delivery ₹${(q.shipping + (q.packaging || 0)).toLocaleString("en-IN")}`, `Delivery ₹${(q.shipping + (q.packaging || 0)).toLocaleString("en-IN")}`) + (q.freeShipAbove > 0 ? T(` · ₹${q.freeShipAbove.toLocaleString("en-IN")}+ pe shipping free`, ` · free shipping over ₹${q.freeShipAbove.toLocaleString("en-IN")}`) : "") : T("Free delivery 🎉", "Free delivery 🎉");
+    } catch (e) { /* offline: date only */ }
+  }
+  out.innerHTML = `<span class="pinbox__place">${escHtml(p.district)}, ${escHtml(p.state)}</span>
+    <span class="pinbox__when"><span aria-hidden="true">🚚</span> ${T(`${a.date} tak pahunchega`, `Arrives by ${a.date}`)} <small>(${T(`lagbhag ${a.days} din`, `about ${a.days} days`)})</small></span>${ship ? `<span class="pinbox__ship">${ship}</span>` : ""}`;
+}
+function initPinbox(form, ids, onChange) {
+  if (!form) return;
+  const inp = $(".pinbox__in", form), out = $("[data-pin-out]", form);
+  const go = async () => {
+    const pin = inp.value.trim();
+    if (!/^[1-9]\d{5}$/.test(pin)) { out.innerHTML = `<span class="pinbox__bad">${T("6 number ka pincode daalo", "Enter a 6-digit pincode")}</span>`; return; }
+    if ((mmpPin.get() || {}).pin === pin && out.textContent) return;
+    out.innerHTML = `<span class="pinbox__wait">${T("Dhoondh raha hoon…", "Checking…")}</span>`;
+    try { mmpPin.save(await mmpPin.lookup(pin)); await pinResult(form, ids); onChange && onChange(); }
+    catch (err) { out.innerHTML = `<span class="pinbox__bad">${T("Ye pincode nahi mila, ek baar check karo", "Couldn't find that pincode, please check it")}</span>`; }
+  };
+  inp.addEventListener("input", () => { inp.value = inp.value.replace(/\D/g, "").slice(0, 6); if (inp.value.length === 6) go(); });
+  inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); go(); } });   // never submits the order form around it
+  $(".pinbox__go", form).addEventListener("click", go);
+  if (mmpPin.get()) pinResult(form, ids);
+}
 
 /* ---------- Dropdowns: our own picker instead of the phone's built-in popup ----------
    The real <select> stays (it holds the value and keeps forms working); a see-through button on top opens a menu in

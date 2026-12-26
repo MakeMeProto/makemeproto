@@ -33,6 +33,8 @@
     const me = read("mmp-me", {}) || {}, saved = read(ADDR, {}) || {};
     const f = { name: saved.name || me.name || "", phone: saved.phone || me.phone || "", email: saved.email || "", line1: saved.line1 || "", line2: saved.line2 || "", landmark: saved.landmark || "",
       city: saved.city || "", state: saved.state || "", pincode: saved.pincode || "", agree: false };
+    const pinGuess = (window.mmpPin && mmpPin.get()) || null;   // the pincode they checked on a product or the cart
+    if (pinGuess && !f.pincode) { f.pincode = pinGuess.pin; f.state = f.state || pinGuess.state; f.city = f.city || pinGuess.district; }
 
     // saved addresses (people who ordered before this list existed have their last one)
     const allAddrs = () => { const l = (read(ADDRS, []) || []).filter((a) => a && a.line1 && a.pincode); return l.length ? l : saved.line1 && saved.pincode ? [saved] : []; };
