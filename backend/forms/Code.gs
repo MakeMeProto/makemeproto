@@ -680,7 +680,7 @@ function adminSaveTeam_(d) {
 // Everything the app shows, in one request. The app used to send 14 at once; Google slows those down
 // (20+ seconds each) and some failed, leaving screens blank. One failed part doesn't stop the rest.
 const ALL_PARTS = ["settings", "summary", "orders", "inbox", "expenses", "stock", "payments", "documents", "tasks", "jobs", "media", "supplies", "printerLog", "products", "appVersion",
-  "payLinks", "reviews"];
+  "payLinks", "reviews", "questions"];
 function adminAll_(ss, who) {
   const parts = {}, failed = [];
   ALL_PARTS.filter((p) => canDo(who.role, p)).forEach((p) => {
