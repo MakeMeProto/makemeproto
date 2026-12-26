@@ -209,6 +209,7 @@ function mmpLoader(text, mood = "think", small = false) {
         <g class="mload__eyes"><g transform="translate(46 60)"><circle r="10" fill="#fff"/><circle class="proto__pupil mload__pupil" r="4.5"/></g><g transform="translate(74 60)"><circle r="10" fill="#fff"/><circle class="proto__pupil mload__pupil" r="4.5"/></g></g>
         <g class="mload__shut"><path d="M38 61h16M66 61h16"/></g>
         <path class="mload__mouth" d="M52 82q8 5 16 0"/>
+        ${window.mmpOutfitSvg ? window.mmpOutfitSvg() : ""}
       </g>
       <path class="mload__fil" d="M14 114c18-6 30 6 48 0s30-6 46 0"/>
       <g class="mload__z"><text x="98" y="22">z</text><text x="108" y="10">z</text></g>
@@ -2378,7 +2379,7 @@ function initSeasons() {
     cur = s; stopFx();
     $$(".season-garland, .season-hi").forEach((e) => e.remove());
     $$("#guide .sx-outfit").forEach((e) => e.remove());
-    if (!s) { root.removeAttribute("data-season"); window.mmpSeasonTip = () => null; return; }
+    if (!s) { root.removeAttribute("data-season"); window.mmpSeasonTip = () => null; seasonTouches(""); renderFestive(); return; }
     const S = SEASONS[s];
     root.setAttribute("data-season", s);
     ["--accent", "--accent-ink", "--paper", "--paper-2", "--line", "--white"].forEach((v) => root.style.removeProperty(v));   // the season's colours win over a custom colour
@@ -2392,6 +2393,7 @@ function initSeasons() {
     const h1 = $(".intro__copy h1, .hero__copy h1");
     if (h1) h1.insertAdjacentHTML("afterend", `<p class="season-hi hand" data-hi="${escHtml(S.hi[0])}">${escHtml(S.hi[1])}</p>`);
     window.mmpSeasonTip = () => [S.hi[0], S.hi[1]];
+    seasonTouches(s); renderFestive();
     const hiEl = $(".season-hi"); if (hiEl) { original.set(hiEl, hiEl.innerHTML); if (LANG !== "en") hiEl.innerHTML = hiEl.getAttribute("data-hi"); }
     if ((siteCfg() || {}).seasonFx === false) stopFx = () => {};
     else { const a = seasonFx(S.fx, s, !!S.fireworks), b = seasonFlyer(S.flyer); stopFx = () => { a(); b(); }; }
@@ -2399,6 +2401,177 @@ function initSeasons() {
   apply();
   addEventListener("mmp:site", apply);
 }
+
+
+/* ---------- Festive extras: gift row, "order by" date, festival offer, catch game, tab icon, share card ---------- */
+const SEASON_META = {
+  winter:    { emoji: "❄️", name: ["Sardi", "Winter"], gifts: ["Sardi ke gifts", "Winter picks"], catchE: "❄️", tags: ["winter", "gift", "lamp"] },
+  christmas: { emoji: "🎄", name: ["Christmas", "Christmas"], gifts: ["Christmas gifts", "Christmas gifts"], catchE: "🎁", tags: ["christmas", "xmas", "santa", "gift"], day: ["12-25"] },
+  newyear:   { emoji: "🎉", name: ["New Year", "New Year"], gifts: ["Naye saal ke gifts", "New Year gifts"], catchE: "🎉", tags: ["new year", "newyear", "party", "desk"], day: ["01-01"] },
+  valentine: { emoji: "💝", name: ["Valentine's", "Valentine's"], gifts: ["Pyaar wale gifts", "Gifts for your person"], catchE: "💖", tags: ["valentine", "love", "couple", "lithophane", "name"], day: ["02-14"] },
+  holi:      { emoji: "🎨", name: ["Holi", "Holi"], gifts: ["Holi ke rang", "Colourful picks"], catchE: "🎨", tags: ["holi", "colour", "color"], day: ["2027-03-22", "2028-03-11"] },
+  tiranga:   { emoji: "🇮🇳", name: ["Tiranga", "Republic / Independence Day"], gifts: ["Desh ke liye", "Made in India picks"], catchE: "🪁", tags: ["india", "tiranga", "republic", "independence"], day: ["01-26", "08-15"] },
+  rakhi:     { emoji: "🪢", name: ["Rakhi", "Raksha Bandhan"], gifts: ["Bhai-behen ke gifts", "Gifts for siblings"], catchE: "🪢", tags: ["rakhi", "raksha", "sibling", "brother", "sister", "name"], day: ["2027-08-17", "2028-08-05"] },
+  ganesh:    { emoji: "🌼", name: ["Ganesh Chaturthi", "Ganesh Chaturthi"], gifts: ["Bappa ke liye", "For Bappa"], catchE: "🌼", tags: ["ganesh", "ganpati", "ganesha", "idol", "pooja"], day: ["2027-09-04", "2028-08-23"] },
+  navratri:  { emoji: "💃", name: ["Navratri", "Navratri"], gifts: ["Navratri ke gifts", "Navratri picks"], catchE: "🌺", tags: ["navratri", "garba", "dandiya", "durga"], day: ["2027-09-30", "2028-09-19"] },
+  diwali:    { emoji: "🪔", name: ["Diwali", "Diwali"], gifts: ["Diwali gifts", "Diwali gifts"], catchE: "🪔", tags: ["diwali", "deepawali", "lamp", "diya", "idol", "festive"], day: ["2026-11-08", "2027-10-29", "2028-10-17"] },
+  eid:       { emoji: "🌙", name: ["Eid", "Eid"], gifts: ["Eid ke gifts", "Eid gifts"], catchE: "🌙", tags: ["eid", "ramadan", "lantern", "lamp"], day: ["2027-03-10", "2028-02-27"] },
+};
+const isoIN = (d) => new Date(d.getTime() + 330 * 60000).toISOString().slice(0, 10);
+// the next festival day (yyyy-mm-dd) on or after today, or ""
+function seasonDay(s) {
+  const m = SEASON_META[s]; if (!m || !m.day) return "";
+  const today = isoIN(new Date()), y = +today.slice(0, 4);
+  const all = m.day.flatMap((d) => d.length === 10 ? [d] : [`${y}-${d}`, `${y + 1}-${d}`]).filter((d) => d >= today).sort();
+  return all[0] || "";
+}
+const niceDay = (iso) => new Date(iso + "T12:00:00+05:30").toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
+// "Order by Fri, 29 Oct to get it before Diwali", worked out from the delivery days the app sets
+function seasonOrderBy(s) {
+  const day = seasonDay(s); if (!day) return null;
+  const days = (window.mmpDays && window.mmpDays()) || 10, by = new Date(new Date(day + "T12:00:00+05:30").getTime() - (days + 1) * 86400000);
+  const today = isoIN(new Date()), byIso = isoIN(by), nm = SEASON_META[s].name;
+  if (today > day) return null;
+  const left = Math.round((new Date(byIso + "T12:00:00+05:30") - new Date(today + "T12:00:00+05:30")) / 86400000);
+  return byIso >= today
+    ? { ok: true, hi: `${niceDay(byIso)} tak order karo, ${nm[0]} se pehle pahunch jaayega${left <= 5 ? ` · sirf ${left || "aaj"}${left ? " din" : ""} baaki!` : ""}`, en: `Order by ${niceDay(byIso)} to get it before ${nm[1]}${left <= 5 ? ` · ${left ? left + " day" + (left > 1 ? "s" : "") + " left!" : "last day!"}` : ""}` }
+    : { ok: false, hi: `${nm[0]} ke baad pahunchega, phir bhi pyaara gift 🎁`, en: `It'll arrive after ${nm[1]}, still a lovely gift 🎁` };
+}
+// the festival offer the app picked (a coupon code); its words come from the shop's offers when it's shown there
+function seasonOffer() {
+  const code = String((siteCfg() || {}).seasonOffer || "").trim().toUpperCase(); if (!code) return null;
+  const o = (window.mmpOffers ? mmpOffers() : []).find((x) => String(x.code).toUpperCase() === code);
+  return { code, text: o ? o.text : "", min: o ? o.min : 0 };
+}
+function seasonProducts(s) {
+  const m = SEASON_META[s]; if (!m) return [];
+  const all = window.mmpLiveProducts || mmpFeed().products || [];
+  const hit = (p) => { const hay = [p.title, p.category, ...(p.tags || [])].join(" ").toLowerCase(); return m.tags.some((t) => hay.includes(t)); };
+  const strong = all.filter((p) => (p.tags || []).some((t) => m.tags.slice(0, 2).includes(String(t).toLowerCase())));
+  return (strong.length >= 2 ? strong : all.filter(hit)).slice(0, 10);
+}
+const offerChip = (o) => o ? `<div class="sfest__offer"><span class="sfest__code mono">${escHtml(o.code)}</span><span>${escHtml(o.text || T("Festival offer", "Festival offer"))}${o.min ? ` · ₹${o.min}+` : ""}</span><button type="button" class="sfest__use" data-offer="${escHtml(o.code)}">${T("Use karo", "Use")}</button></div>` : "";
+const orderByLine = (ob) => ob ? `<p class="sfest__by${ob.ok ? "" : " sfest__by--late"}"><span aria-hidden="true">${ob.ok ? "⏳" : "💌"}</span>${escHtml(T(ob.hi, ob.en))}</p>` : "";
+
+function renderFestive() {
+  const s = document.documentElement.dataset.season || "";
+  $$(".sfest, .sfest-bar").forEach((e) => e.remove());
+  if (!s) return;
+  const m = SEASON_META[s], ob = seasonOrderBy(s), offer = seasonOffer();
+  // home: under the greeting, the date and the offer
+  const hi = $(".season-hi");
+  if (hi && (ob || offer)) hi.insertAdjacentHTML("afterend", `<div class="sfest-bar">${orderByLine(ob)}${offerChip(offer)}</div>`);
+  // a gift row on the home page and the shop
+  const list = seasonProducts(s);
+  const host = $("#picks") || $("#shopGrid")?.closest("section") || null;
+  if (!host || !list.length) return;
+  const sec = document.createElement("section");
+  sec.className = "section sfest"; sec.setAttribute("aria-label", T(m.gifts[0], m.gifts[1]));
+  sec.innerHTML = `<div class="wrap">
+    <div class="sfest__head"><h2><span class="sfest__emoji" aria-hidden="true">${m.emoji}</span> ${escHtml(T(m.gifts[0], m.gifts[1]))}</h2>
+      <button type="button" class="sfest__game" data-season-game>🎮 ${T(`${m.catchE} pakdo, inaam jeeto`, `Catch the ${m.catchE}, win a treat`)}</button></div>
+    ${$(".sfest-bar") ? "" : orderByLine(ob) + offerChip(offer)}
+    <div class="recent__strip sfest__strip">${list.map((p, i) => `<a class="rpol" href="${mmpHref(p)}" style="--t:${[-2.5, 2, -1.5, 3, -2, 1.5][i % 6]}deg">
+      <span class="rpol__img">${p.thumbs && p.thumbs[0] ? `<img src="${escHtml(mmpLhw(p.thumbs[0], 360))}" alt="" loading="lazy" decoding="async">` : `<span aria-hidden="true">${m.emoji}</span>`}</span>
+      <span class="rpol__t hand">${escHtml(p.title)}</span><span class="rpol__p">${inr(p.price)}${p.was > p.price ? ` <s>${inr(p.was)}</s>` : ""}</span></a>`).join("")}
+      <a class="rpol rpol--gift" href="gift-cards.html" style="--t:2deg"><span class="rpol__img"><span aria-hidden="true">🎁</span></span><span class="rpol__t hand">${T("Gift card do", "Give a gift card")}</span><span class="rpol__p">${T("₹500 se", "from ₹500")}</span></a>
+    </div></div>`;
+  host.parentNode.insertBefore(sec, host.id === "picks" ? host : host);
+}
+window.renderFestive = renderFestive;
+addEventListener("mmp:site", renderFestive);
+
+/* the catch game: Proto at the bottom, festive things falling; catch 10 in 30 seconds */
+function seasonGame() {
+  const s = document.documentElement.dataset.season || ""; if (!s) return;
+  const m = SEASON_META[s], offer = seasonOffer(), GOAL = 10, TIME = 30;
+  const d = document.createElement("div");
+  d.className = "v3d sgame"; d.setAttribute("role", "dialog"); d.setAttribute("aria-modal", "true"); d.setAttribute("aria-label", T("Game", "Game"));
+  d.innerHTML = `<div class="v3d__box sgame__box"><div class="v3d__top"><p class="v3d__title hand">🎮 ${T(`${GOAL} ${m.catchE} pakdo`, `Catch ${GOAL} ${m.catchE}`)}</p><button type="button" class="v3d__x" aria-label="${T("Band karo", "Close")}">✕</button></div>
+    <div class="sgame__hud"><span>${m.catchE} <b data-score>0</b>/${GOAL}</span><span>⏱️ <b data-time>${TIME}</b>s</span></div>
+    <div class="sgame__stage"><canvas></canvas><div class="sgame__msg" data-msg><p class="hand">${T("Ungli ya mouse se Proto ko left-right chalao", "Move Proto left and right with your finger or mouse")}</p><button type="button" class="btn btn--accent" data-go>▶ ${T("Shuru karo", "Start")}</button></div></div></div>`;
+  document.body.appendChild(d); document.body.classList.add("v3d-on");
+  const cv = $("canvas", d), ctx = cv.getContext("2d"), stage = $(".sgame__stage", d);
+  let W = 0, H = 0, px = 0, items = [], score = 0, left = TIME, raf = 0, run = false, lastSpawn = 0, t0 = 0, last = 0;
+  const fit = () => { W = stage.clientWidth; H = stage.clientHeight; cv.width = W; cv.height = H; px = px || W / 2; };
+  fit();
+  const close = () => { run = false; cancelAnimationFrame(raf); d.remove(); document.body.classList.remove("v3d-on"); removeEventListener("resize", fit); };
+  $(".v3d__x", d).addEventListener("click", close);
+  d.addEventListener("click", (e) => { if (e.target === d) close(); });
+  const move = (e) => { const r = cv.getBoundingClientRect(); px = Math.max(30, Math.min(W - 30, e.clientX - r.left)); };
+  cv.addEventListener("pointermove", move); cv.addEventListener("pointerdown", move); cv.style.touchAction = "none";
+  const accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#FF5A1F";
+  const drawProto = () => { const y = H - 46; ctx.save(); ctx.translate(px, y);
+    ctx.fillStyle = accent; ctx.strokeStyle = "#141414"; ctx.lineWidth = 3; ctx.beginPath(); ctx.roundRect(-28, -10, 56, 42, 8); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#fff"; [-12, 12].forEach((x) => { ctx.beginPath(); ctx.arc(x, 6, 7, 0, 6.28); ctx.fill(); ctx.stroke(); });
+    ctx.fillStyle = "#141414"; [-12, 12].forEach((x) => { ctx.beginPath(); ctx.arc(x + 2, 4, 3, 0, 6.28); ctx.fill(); });
+    ctx.beginPath(); ctx.arc(0, 18, 6, 0.2, Math.PI - 0.2); ctx.stroke(); ctx.restore(); };
+  const end = (won) => {
+    run = false; cancelAnimationFrame(raf);
+    const msg = $("[data-msg]", d); msg.hidden = false;
+    msg.innerHTML = won
+      ? `<p class="sgame__win hand">🎉 ${T("Jeet gaye!", "You did it!")}</p>${offer ? `<p>${T("Aapka inaam:", "Your treat:")}</p><div class="sfest__offer sfest__offer--big"><span class="sfest__code mono">${escHtml(offer.code)}</span><span>${escHtml(offer.text || T("Festival offer", "Festival offer"))}</span><button type="button" class="sfest__use" data-offer="${escHtml(offer.code)}">${T("Use karo", "Use")}</button></div>` : `<p>${T("Proto bahut khush hai 😄", "Proto is very proud 😄")}</p>`}
+         <a class="btn btn--ghost btn--sm" href="shop.html">🛍️ ${T("Shop dekho", "See the shop")}</a>`
+      : `<p class="hand sgame__win">${T(`${score} pakde! Phir try karo?`, `${score} caught! Try again?`)}</p><button type="button" class="btn btn--accent" data-go>🔁 ${T("Phir se", "Play again")}</button>`;
+    const go = $("[data-go]", msg); if (go) go.addEventListener("click", start);
+  };
+  const tick = (now) => {
+    if (!run) return;
+    raf = requestAnimationFrame(tick);
+    const k = Math.min(2.5, (now - last) / 16.7); last = now;
+    left = Math.max(0, TIME - Math.floor((now - t0) / 1000)); $("[data-time]", d).textContent = left;
+    if (now - lastSpawn > Math.max(420, 900 - score * 40)) { lastSpawn = now; items.push({ x: 20 + Math.random() * (W - 40), y: -20, v: 2.2 + Math.random() * 1.6 + score * .12, bad: Math.random() < .18 }); }
+    ctx.clearRect(0, 0, W, H);
+    ctx.font = "30px system-ui, 'Apple Color Emoji', 'Segoe UI Emoji'"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    for (let i = items.length - 1; i >= 0; i--) { const it = items[i]; it.y += it.v * k;
+      if (it.y > H - 66 && it.y < H - 26 && Math.abs(it.x - px) < 38) { items.splice(i, 1); if (it.bad) { score = Math.max(0, score - 1); } else score++; $("[data-score]", d).textContent = score; if (score >= GOAL) return end(true); continue; }
+      if (it.y > H + 30) { items.splice(i, 1); continue; }
+      ctx.fillText(it.bad ? "🧱" : m.catchE, it.x, it.y); }
+    drawProto();
+    if (left <= 0) end(false);
+  };
+  function start() { const msg = $("[data-msg]", d); msg.hidden = true; score = 0; items = []; $("[data-score]", d).textContent = 0; t0 = last = performance.now(); lastSpawn = 0; run = true; raf = requestAnimationFrame(tick); }
+  $("[data-go]", d).addEventListener("click", start);
+  addEventListener("resize", fit);
+}
+document.addEventListener("click", (e) => { if (e.target.closest("[data-season-game]")) seasonGame(); });
+
+/* small touches: the tab icon and title, Proto's outfit on loaders */
+let seasonTitleWas = null;
+function seasonTouches(s) {
+  const link = document.querySelector("link[rel='icon']");
+  if (link && !link.dataset.was) link.dataset.was = link.href;
+  if (seasonTitleWas == null) seasonTitleWas = document.title;
+  const m = SEASON_META[s];
+  if (!m) { if (link) link.href = link.dataset.was; document.title = seasonTitleWas; return; }
+  if (link) link.href = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><text x='16' y='26' font-size='26' text-anchor='middle'>${m.emoji}</text></svg>`)}`;
+  document.title = m.emoji + " " + seasonTitleWas;
+}
+window.mmpOutfitSvg = () => { const s = document.documentElement.dataset.season, S = SEASONS[s]; return S && OUTFITS[S.outfit] ? `<g class="sx-outfit" transform="translate(0 10)">${OUTFITS[S.outfit]}</g>` : ""; };
+
+/* after an order: the greeting, and a festive card to share */
+window.mmpSeasonThanks = () => {
+  const s = document.documentElement.dataset.season || "", S = SEASONS[s], m = SEASON_META[s]; if (!S || !m) return "";
+  return `<div class="sthanks"><p class="hand">${escHtml(T(S.hi[0], S.hi[1]))}</p><button type="button" class="btn btn--ghost btn--sm" data-season-card>📸 ${T("Festive card share karo", "Share a festive card")}</button></div>`;
+};
+async function seasonCard() {
+  const s = document.documentElement.dataset.season || "", S = SEASONS[s], m = SEASON_META[s]; if (!S) return;
+  const css = getComputedStyle(document.documentElement), acc = css.getPropertyValue("--accent").trim(), paper = css.getPropertyValue("--paper").trim(), ink = css.getPropertyValue("--ink").trim() || "#141414";
+  const c = document.createElement("canvas"); c.width = c.height = 1080; const g = c.getContext("2d");
+  g.fillStyle = paper; g.fillRect(0, 0, 1080, 1080);
+  const gr = g.createRadialGradient(540, 420, 60, 540, 420, 620); gr.addColorStop(0, acc + "33"); gr.addColorStop(1, acc + "00"); g.fillStyle = gr; g.fillRect(0, 0, 1080, 1080);
+  g.font = "120px system-ui, 'Apple Color Emoji', 'Segoe UI Emoji'"; g.textAlign = "center"; g.textBaseline = "middle";
+  [[140, 160], [940, 200], [180, 900], [920, 880]].forEach(([x, y], i) => { g.globalAlpha = .35; g.font = (70 + i * 10) + "px system-ui, 'Apple Color Emoji', 'Segoe UI Emoji'"; g.fillText(m.emoji, x, y); });
+  g.globalAlpha = 1; g.font = "230px system-ui, 'Apple Color Emoji', 'Segoe UI Emoji'"; g.fillText(m.emoji, 540, 360);
+  g.fillStyle = ink; g.font = "800 78px Inter, system-ui, sans-serif"; g.fillText("I just ordered from", 540, 600);
+  g.fillStyle = acc; g.font = "800 96px Inter, system-ui, sans-serif"; g.fillText("MakeMeProto", 540, 700);
+  g.fillStyle = ink; g.font = "500 44px Inter, system-ui, sans-serif"; g.fillText(S.hi[1].replace(/\s*[\u{1F300}-\u{1FAFF}\u2600-\u27BF]\uFE0F?/gu, "").slice(0, 46), 540, 800);
+  g.font = "600 40px Inter, system-ui, sans-serif"; g.fillStyle = acc; g.fillText("makemeproto.com", 540, 960);
+  const blob = await new Promise((r) => c.toBlob(r, "image/png")), file = new File([blob], "makemeproto-festive.png", { type: "image/png" });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], text: "I just ordered from MakeMeProto " + m.emoji + " makemeproto.com" }); return; } catch (e) { if (e && e.name === "AbortError") return; } }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "makemeproto-festive.png"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+document.addEventListener("click", (e) => { if (e.target.closest("[data-season-card]")) seasonCard(); });
 
 /* ---------- Colour theme switcher ---------- */
 function initThemer() {

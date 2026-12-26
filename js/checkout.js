@@ -399,6 +399,7 @@
             <li class="oknote" style="--n:#e3e9ff;--tilt:2deg"><span aria-hidden="true">🎉</span><b class="hand">Delivered</b>${T(`~${window.mmpDays()} din mein aapke ghar. Unboxing video bana lena!`, `At your door in about ${window.mmpDays()} days. Record a quick unboxing video!`)}</li>
           </ol>
           ${paid ? mmpGiftCardsHtml(s.giftCards, first) + mmpReferHtml(s.referral) : ""}
+          ${window.mmpSeasonThanks ? window.mmpSeasonThanks() : ""}
         </div>
         </div>
         <aside class="csum">

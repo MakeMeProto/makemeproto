@@ -5301,3 +5301,33 @@ html[data-season] body::before { transform: translateZ(0); }
 .season-flyer--lantern .fl-glow { animation: twinkle 1.4s ease-in-out infinite; }
 @keyframes flyLantern { from { transform: translate(-60px, 60vh); } to { transform: translate(calc(100vw + 60px), -10vh); } }
 body.ssort-on .season-flyer, body.v3d-on .season-flyer { display: none; }
+
+/* festive extras: order-by line, offer chip, gift row, game, thanks */
+.sfest-bar { display: grid; gap: 8px; margin: 2px 0 12px; max-width: 560px; }
+.sfest__by { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 700; font-size: .92rem; color: var(--accent-ink); }
+.sfest__by--late { color: var(--ink-2); font-weight: 600; }
+.sfest__offer { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 8px 8px 10px; background: var(--white); border: 2px dashed var(--accent); border-radius: 14px; font-size: .9rem; }
+.sfest__code { background: color-mix(in srgb, var(--accent) 14%, var(--white)); color: var(--accent-ink); padding: 3px 8px; border-radius: 6px; font-weight: 700; letter-spacing: .05em; }
+.sfest__offer > span:nth-child(2) { flex: 1; min-width: 120px; font-weight: 600; }
+.sfest__use { font: inherit; font-weight: 700; font-size: .85rem; border: 0; border-radius: 999px; padding: 7px 14px; background: var(--accent); color: #fff; cursor: pointer; }
+.sfest__offer--big { justify-content: center; margin: 8px 0 14px; }
+.sfest { padding-top: 28px; padding-bottom: 28px; background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 6%, transparent), transparent); }
+.sfest__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-bottom: 10px; }
+.sfest__head h2 { margin: 0; }
+.sfest__emoji { display: inline-block; animation: sfestWig 2.6s ease-in-out infinite; }
+@keyframes sfestWig { 0%, 80%, 100% { transform: rotate(0); } 88% { transform: rotate(-14deg) scale(1.1); } 94% { transform: rotate(10deg); } }
+.sfest__game { font: inherit; font-weight: 700; font-size: .9rem; padding: 8px 16px; border-radius: 999px; border: 1.5px solid var(--ink); background: #fff1a8; color: var(--ink); cursor: pointer; box-shadow: 2px 2px 0 var(--ink); }
+.sfest__game:hover { transform: translateY(-1px); }
+.sfest .sfest__by, .sfest .sfest__offer { margin-bottom: 8px; max-width: 560px; }
+.rpol--gift .rpol__img { background: #fff1a8; font-size: 2.4rem; }
+.sgame__box { max-width: 460px; }
+.sgame__hud { display: flex; justify-content: space-between; padding: 8px 16px; font-weight: 700; border-bottom: 1.5px dashed var(--line); }
+.sgame__stage { position: relative; height: min(62vh, 480px); background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 8%, var(--white)), var(--paper)); }
+.sgame__stage canvas { display: block; width: 100%; height: 100%; cursor: none; }
+.sgame__msg { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; padding: 20px; text-align: center; background: color-mix(in srgb, var(--paper) 82%, transparent); }
+.sgame__msg[hidden] { display: none; }
+.sgame__msg p { margin: 0; font-size: 1.1rem; }
+.sgame__win { font-size: 2rem !important; color: var(--accent-ink); }
+.sthanks { margin: 16px 0; padding: 14px 16px; border-radius: 16px; background: color-mix(in srgb, var(--accent) 9%, var(--white)); display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.sthanks p { margin: 0; font-size: 1.3rem; color: var(--accent-ink); }
+@media (prefers-reduced-motion: reduce) { .sfest__emoji { animation: none; } }
