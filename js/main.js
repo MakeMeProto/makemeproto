@@ -3784,6 +3784,7 @@ document.addEventListener("click", (e) => {
   toast({ icon: "🏷️", title: `${b.dataset.offer} ${T("lag jaayega", "will be applied")}`, text: T("Checkout pe discount dikhega.", "You'll see the discount at checkout."), timeout: 3500 });
 });
 
+const protoMini = (big) => `<svg class="qa__proto${big ? " qa__proto--big" : ""}" viewBox="0 0 120 110" aria-hidden="true"><g><path class="proto__side" d="M98 26 112 14v62l-14 14Z"/><path class="proto__top" d="M22 26 36 14h76L98 26Z"/><rect class="proto__front" x="22" y="26" width="76" height="64" rx="6"/><path class="proto__lines" d="M22 46h76M22 66h76"/><g transform="translate(46 50)"><circle r="10" fill="#fff"/><circle class="proto__pupil" r="4.5"/></g><g transform="translate(74 50)"><circle r="10" fill="#fff"/><circle class="proto__pupil" r="4.5"/></g><path d="M50 70q10 8 20 0" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linecap="round"/>${window.mmpOutfitSvg ? window.mmpOutfitSvg().replace('transform="translate(0 10)"', "") : ""}</g></svg>`;
 /* ---------- Product questions: answered ones show here; new ones go to the Ops app (Inbox → Questions) ---------- */
 function initQA(sec, p) {
   sec.innerHTML = `<div class="pqa__head"><h2 class="pdp__h">${T("Sawaal aur jawaab", "Questions & answers")}</h2><span class="pqa__count mono" data-qa-count hidden></span></div>
@@ -3809,9 +3810,9 @@ function initQA(sec, p) {
     list.innerHTML = qs.length ? qs.map((q, i) => `<article class="qa">
         <div class="qa__row"><span class="qa__av" style="--n:${["#fff1a8", "#d7f4e8", "#ffd9cf", "#e6dcfa"][i % 4]}" aria-hidden="true">${escHtml((q.name || "?").trim().charAt(0).toUpperCase())}</span>
           <div class="qa__bub"><p>${escHtml(q.q)}</p><small class="mono">${escHtml(q.name)}${q.date ? " · " + escHtml(q.date) : ""}</small></div></div>
-        <div class="qa__row qa__row--us"><div class="qa__bub qa__bub--us"><p>${escHtml(q.a)}</p><small class="hand">${T("— MakeMeProto team", "— the MakeMeProto team")}</small></div><span class="qa__me" aria-hidden="true"><i></i><i></i></span></div>
+        <div class="qa__row qa__row--us"><div class="qa__bub qa__bub--us"><p>${escHtml(q.a)}</p><small class="hand">${T("— MakeMeProto team", "— the MakeMeProto team")}</small></div>${protoMini()}</div>
       </article>`).join("")
-      : `<div class="pqa__empty"><span class="qa__me qa__me--big" aria-hidden="true"><i></i><i></i></span><p class="hand">${T("Abhi tak koi sawaal nahi. Pehla aap poocho! 🙋", "No questions yet. Be the first to ask! 🙋")}</p></div>`;
+      : `<div class="pqa__empty">${protoMini(true)}<p class="hand">${T("Abhi tak koi sawaal nahi. Pehla aap poocho! 🙋", "No questions yet. Be the first to ask! 🙋")}</p></div>`;
   };
   if (CONFIG.forms && CONFIG.forms.endpoint) postEntry({ form: "questions", product: p.id }).then((r) => draw((r && r.ok && r.questions) || [])).catch(() => draw([]));
   else draw([]);

@@ -5378,3 +5378,7 @@ body.ssort-on .season-flyer, body.v3d-on .season-flyer { display: none; }
 .receipt .pinbox__l { display: none; }
 .receipt .pinbox__row::before { content: "Delivering where? 📍"; }
 html[lang="hi"] .receipt .pinbox__row::before { content: "Kahan bhejna hai? 📍"; }
+/* Q&A: our own Proto answers, and no "0" bubble */
+.qa__proto { flex: none; width: 40px; height: 37px; overflow: visible; transform: rotate(4deg); }
+.qa__proto--big { width: 64px; height: 59px; }
+.pqa__count[hidden] { display: none; }
