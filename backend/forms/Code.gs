@@ -44,15 +44,17 @@ const TABS = {
             "Customer update", "Courier", "Tracking number", "Expected by", "Photos",   // update…expected and photos are shown to the customer on the Track order page
             "Team note", "Changed by", "Changed at", "Last change",   // for the two of us only: never shown to the customer
             "Order items", "Order amounts", "Delivery address", "Email", "Online payment",   // shop checkout orders (JSON), filled by checkout_
-            "Order name", "Their order ID", "Status times", "WhatsApp updates"],   // Status times: "Printing · 21 Dec 2026, 14:05" per line, for the tracking timeline; team only: what the order is ("Name lamp – RIYA") and the customer's or marketplace's own order number
+            "Order name", "Their order ID", "Status times", "WhatsApp updates", "Deal"],   // Status times: "Printing · 21 Dec 2026, 14:05" per line, for the tracking timeline; team only: what the order is ("Name lamp – RIYA") and the customer's or marketplace's own order number
   contact: ["Received", "Reference", "Status", "Customer name", "Phone number", "Service required", "Message", "Submitted from"],
   careers: ["Received", "Reference", "Status", "Position", "Applicant name", "Phone number", "Email address", "City", "Portfolio link", "Cover note", "Attachments", "Submitted from"],
   newsletter: ["Subscribed", "Reference", "Status", "Email address", "First name", "Interests", "Language", "Submitted from", "Unsubscribe key"],
 };
-const HEADER_VERSION = "20-q1";
+const HEADER_VERSION = "20-q2";
+/* Team only: where a deal stands before (or instead of) an order going ahead. Never shown to the customer. */
+const DEALS = ["", "Waiting on customer", "Price not agreed", "Can't make it", "No reply", "Lost"];
 
 /* Order stages the customer sees on the Track order page. Pick one from the Status dropdown in the Quotes tab. */
-const ORDER_STATUSES = ["New", "Quote sent", "Waiting on customer", "Confirmed", "3D modeling", "Printing", "Ready", "Shipped", "Delivered", "On hold", "Not going ahead", "Cancelled", "Refunded"];   // bump when the headers above change; the sheet is updated on the next entry
+const ORDER_STATUSES = ["New", "Quote sent", "Confirmed", "3D modeling", "Printing", "Ready", "Shipped", "Delivered", "On hold", "Cancelled", "Refunded"];   // bump when the headers above change; the sheet is updated on the next entry
 const TAB_TITLES = { quote: "Quotes", contact: "Contact", careers: "Careers", newsletter: "Subscribers" };
 const PREFIX = { quote: "Q", contact: "C", careers: "J", newsletter: "N" };
 
@@ -377,6 +379,7 @@ function ensureHeaders_(ss) {
         SpreadsheetApp.newDataValidation().requireValueInList(ORDER_STATUSES, true).setAllowInvalid(true).build());
       sh.getRange(1, 16, 1, 4).setBackground("#DFF5EC").setNote("Shown to the customer on the Track order page");
       sh.getRange(1, 21, 1, 4).setBackground("#E8E6FF").setNote("Team only: never shown to the customer");
+      sh.getRange(1, 34).setBackground("#E8E6FF").setNote("Team only: where the deal stands. Never shown to the customer");
     }
   });
   try { protectTabs_(ss); } catch (e) { console.error("protect", e); }
@@ -873,7 +876,7 @@ function orderOut_(r) {
     estimate: txt_(v[11]), notes: txt_(v[12]), files: links_(v[13]), filesNote: /⚠️/.test(String(v[13])) ? String(v[13]).split("\n").filter((x) => /⚠️/.test(x)).join(" ") : "",
     source: txt_(v[14]), update: txt_(v[15]), courier: txt_(v[16]), tracking: txt_(v[17]), expected: txt_(v[18]), photos: photoIds(v[19]),
     teamNote: txt_(v[20]), changedBy: whoName(v[21]), changedByEmail: whoEmail(v[21]), changedAt: txt_(v[22]), lastChange: txt_(v[23]),
-    email: txt_(v[27]), shop: shopOrderOut(v), title: txt_(v[29]), theirRef: txt_(v[30]), waUpdates: String(v[32] || "") === "Yes" };
+    email: txt_(v[27]), shop: shopOrderOut(v), title: txt_(v[29]), theirRef: txt_(v[30]), waUpdates: String(v[32] || "") === "Yes", deal: txt_(v[33]) };
 }
 // pure: a website shop order (cart + checkout) for the app: every item with its size and note, the money and the address
 function shopOrderOut(v) {
@@ -992,9 +995,11 @@ function buildReminders(x) {
   const out = [], first = (n) => String(n || "the customer").trim().split(/\s+/)[0];
   x.orders.forEach((o) => {
     const age = x.ages[o.ref] || 0;
-    if (o.status === "New" && age >= 1) out.push({ key: "new:" + o.ref, kind: "order", ref: o.ref, title: "Reply to " + first(o.name), text: o.ref + " has been waiting " + Math.floor(age) + " day" + (age >= 2 ? "s" : "") + "." });
-    if (o.status === "Waiting on customer" && age >= 5) out.push({ key: "wait:" + o.ref, kind: "order", ref: o.ref, title: "Check in with " + first(o.name), text: o.ref + " is still waiting on them. Go ahead, or close it as Not going ahead?" });
-    if (o.status === "Quote sent" && age >= 3) out.push({ key: "quote:" + o.ref, kind: "order", ref: o.ref, title: "Follow up with " + first(o.name), text: "No answer yet on the quote for " + o.ref + "." });
+    const dealShut = !!o.deal && o.deal !== "Waiting on customer";   // tagged as not happening: no nudges
+    if (dealShut) return;
+    if (o.status === "New" && age >= 1 && !o.deal) out.push({ key: "new:" + o.ref, kind: "order", ref: o.ref, title: "Reply to " + first(o.name), text: o.ref + " has been waiting " + Math.floor(age) + " day" + (age >= 2 ? "s" : "") + "." });
+    if (o.deal === "Waiting on customer" && age >= 5 && ["New", "Quote sent"].indexOf(o.status) >= 0) out.push({ key: "deal:" + o.ref, kind: "order", ref: o.ref, title: "Check in with " + first(o.name), text: o.ref + " is still waiting on them. Going ahead, or mark the deal Lost?" });
+    if (o.status === "Quote sent" && age >= 3 && !o.deal) out.push({ key: "quote:" + o.ref, kind: "order", ref: o.ref, title: "Follow up with " + first(o.name), text: "No answer yet on the quote for " + o.ref + "." });
     const m = x.money[o.ref];
     if (m && m.owed && /Delivered|Ready|Shipped/.test(o.status)) out.push({ key: "pay:" + o.ref + ":" + m.balance, kind: "money", ref: o.ref, title: "Collect ₹" + Math.round(m.balance) + " from " + first(o.name), text: o.ref + " is " + o.status.toLowerCase() + " but not fully paid." });
   });
@@ -1080,7 +1085,13 @@ function adminUpdateOrder_(ss, d, who) {
     noteChanged = String(sh.getRange(row, 21).getValue()).trim() !== note;
     if (noteChanged) sh.getRange(row, 21).setValue(cell(note));
   }
-  if (changed || noteChanged) markChanged_(sh, row, who, changed ? "Status → " + d.status : clean(d.teamNote, 500) ? "Note: " + clean(d.teamNote, 160) : "Note cleared");
+  let dealChanged = false;
+  if (d.deal != null) {
+    if (DEALS.indexOf(String(d.deal)) < 0) return { ok: false, error: "deal", message: "Unknown deal tag." };
+    dealChanged = String(sh.getRange(row, 34).getValue()).trim() !== String(d.deal);
+    if (dealChanged) sh.getRange(row, 34).setValue(String(d.deal));
+  }
+  if (changed || noteChanged || dealChanged) markChanged_(sh, row, who, changed ? "Status → " + d.status : dealChanged ? (d.deal ? "Deal: " + d.deal : "Deal tag cleared") : clean(d.teamNote, 500) ? "Note: " + clean(d.teamNote, 160) : "Note cleared");
   // once an order is confirmed, the customer sees a delivery date on Track order: about 10 days, unless one was set by hand
   if (changed && /^(Confirmed|Printing)$/.test(String(d.status)) && !String(sh.getRange(row, 19).getValue()).trim()) {
     sh.getRange(row, 19).setValue(expectedBy(new Date(), DELIVERY_DAYS));
@@ -1524,7 +1535,7 @@ function adminJobStatus_(ss, d, who) {
     sh.getRange(row, 10).setValue(new Date()).setNumberFormat("dd MMM yyyy, HH:mm");
     if (job.ref) {   // move the order along so the customer sees it on the Track order page
       const qs = ss.getSheetByName(TAB_TITLES.quote), orow = findRow_(qs, 2, job.ref);
-      if (orow && ["New", "Quote sent", "Waiting on customer", "Confirmed"].indexOf(String(qs.getRange(orow, 3).getValue())) >= 0) {
+      if (orow && ["New", "Quote sent", "Confirmed"].indexOf(String(qs.getRange(orow, 3).getValue())) >= 0) {
         qs.getRange(orow, 3).setValue("Printing");
         markChanged_(qs, orow, who, "Status → Printing");
       }
@@ -1900,8 +1911,6 @@ function courierLink(courier, number) {
 }
 function orderStage(status) {
   const t = String(status || "").toLowerCase();
-  if (/not going ahead/.test(t)) return { stage: -1, state: "cancelled" };   // closed before it started: the page shows our note
-  if (/waiting on customer/.test(t)) return { stage: 0, state: "quoted" };   // still talking it over: not "on hold"
   if (/cancel|refund/.test(t)) return { stage: -1, state: "cancelled" };   // Refunded: stopped, the page still shows "Status: Refunded"
   if (/hold|paused|waiting/.test(t)) return { stage: -1, state: "hold" };
   if (/deliver|picked up|collected|complete|done/.test(t)) return { stage: 6, state: "delivered" };
@@ -3303,7 +3312,7 @@ function recordLinkPaid_(ss, row, pid) {
     ls.getRange(row, 9, 1, 2).setValues([[stamp_(), pid]]);
     let confirmed = false;
     if (orow) {
-      if (/^(New|Quote sent|Waiting on customer)$/.test(String(o[2]))) {
+      if (/^(New|Quote sent)$/.test(String(o[2]))) {
         sh.getRange(orow, 3).setValue("Confirmed"); statusTime_(sh, orow, "Confirmed");
         sh.getRange(orow, 16).setValue("Payment of ₹" + paid + " received. Thank you! We'll start on your order soon.");
         if (!String(o[18]).trim()) sh.getRange(orow, 19).setValue(expectedBy(new Date(), DELIVERY_DAYS));
