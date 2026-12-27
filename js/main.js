@@ -1643,6 +1643,7 @@ function trackHeadline(r) {
 }
 function trackNext(r) {
   if (r.shop && r.shop.payment !== "paid" && r.stage === 0 && r.state !== "cancelled") return "The online payment wasn't completed. WhatsApp us and we'll send you a payment link.";
+  if (r.state === "cancelled" && /not going ahead/i.test(r.status || "")) return "Changed your mind? Message us on WhatsApp any time and we'll pick it up again.";
   if (r.state === "cancelled") return "If you have any questions, message us on WhatsApp.";
   if (r.state === "hold") return "We'll message you on WhatsApp to sort out the next step.";
   if (r.state === "quoted") return "Confirm the price on WhatsApp and pay the advance, and we'll start printing.";
@@ -1783,7 +1784,7 @@ function initTrack() {
         <span class="ts__here" aria-hidden="true"><svg viewBox="0 0 60 30"><path d="M56 22C40 28 20 24 6 10m0 0 2 9m-2-9 9 1"/></svg>${stage === 6 ? "yay!" : "you are here"}</span></div></li>`;
       return `<li class="ts__step ${cls}"><span class="ts__num">${i + 1}</span><div class="ts__txt"><b>${T(j.hi, j.en)}</b><small class="${done ? "mono" : "hand"}">${done ? (when ? escHtml(shortTime(when)) : "done") : "coming up"}</small></div></li>`;
     }).join("");
-    const word = stopped ? (r.state === "hold" ? T("Hold pe hai", "On hold") : T("Cancel ho gaya", "Cancelled"))
+    const word = stopped ? (r.state === "hold" ? T("Hold pe hai", "On hold") : /not going ahead/i.test(r.status || "") ? T("Abhi ke liye band", "Closed for now") : T("Cancel ho gaya", "Cancelled"))
       : r.shop && r.shop.payment !== "paid" && stage === 0 ? T("Payment baaki", "Payment pending")
       : [T("Mil gaya!", "Got it!"), T("Confirm!", "Confirmed!"), T("Model ban raha…", "Modelling…"), T("Print ho raha…", "Printing…"), T("Check ho raha", "Quality check"), T("Raste mein!", "On its way!"), T("Pahunch gaya!", "Delivered!")][stage];
     const exp = String(r.expected || "").match(/(\d{1,2})\s+([A-Za-z]{3})/);
