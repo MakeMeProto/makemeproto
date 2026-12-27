@@ -1898,10 +1898,15 @@ function courierLink(courier, number) {
   if (/professional/.test(c)) return "https://www.tpcindia.com/Tracking2014.aspx?id=" + n;
   return "https://www.google.com/search?q=" + encodeURIComponent(courier + " tracking " + number);
 }
+// Waiting on customer and Not going ahead are only for us: customers see "Quote sent"
+const INTERNAL_STATUSES = ["Waiting on customer", "Not going ahead"];
+function publicStatus(status) {
+  const s = String(status || "New");
+  return INTERNAL_STATUSES.indexOf(s) >= 0 ? "Quote sent" : s;
+}
 function orderStage(status) {
   const t = String(status || "").toLowerCase();
-  if (/not going ahead/.test(t)) return { stage: -1, state: "cancelled" };   // closed before it started: the page shows our note
-  if (/waiting on customer/.test(t)) return { stage: 0, state: "quoted" };   // still talking it over: not "on hold"
+  if (/not going ahead|waiting on customer/.test(t)) return { stage: 0, state: "quoted" };   // our own statuses: the customer still sees the quote
   if (/cancel|refund/.test(t)) return { stage: -1, state: "cancelled" };   // Refunded: stopped, the page still shows "Status: Refunded"
   if (/hold|paused|waiting/.test(t)) return { stage: -1, state: "hold" };
   if (/deliver|picked up|collected|complete|done/.test(t)) return { stage: 6, state: "delivered" };
@@ -1947,7 +1952,7 @@ function track_(b) {
   const st = orderStage(row[2]);
   return {
     ok: true, ref: c.ref, firstName: String(row[3]).trim().split(/\s+/)[0] || "",
-    status: String(row[2] || "New"), stage: st.stage, state: st.state,
+    status: publicStatus(row[2]), stage: st.stage, state: st.state,
     received: fmt(row[0]),
     // Sheets turns "30%" into 0.3, so show it as a percentage again
     item: { material: fmt(row[5]), infill: typeof row[6] === "number" ? Math.round(row[6] * (row[6] <= 1 ? 100 : 1)) + "%" : fmt(row[6]), colour: fmt(row[7]), quantity: fmt(row[8]), weight: fmt(row[9]), size: fmt(row[10]) },
