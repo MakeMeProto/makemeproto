@@ -3840,7 +3840,7 @@ body[data-page="track"] .navicon--track { color: var(--accent-ink); }
 
 /* your orders = cart rows */
 .myorders .clines { margin: 0; }
-.myorders .cline.is-on { outline: 2.5px solid var(--accent); outline-offset: 2px; }
+.myorders .cline.is-on { outline: none; background: color-mix(in srgb, var(--accent) 8%, var(--white)); border-radius: 18px; padding-left: 12px; padding-right: 12px; border-bottom-color: transparent; }
 .myorders .cline__media { padding: 0; border: 0; background: none; cursor: pointer; }
 .myord__title { padding: 0; border: 0; background: none; text-align: left; cursor: pointer; font: inherit; }
 .myord__open { padding: 7px 12px; border-radius: 999px; border: 2px solid var(--ink); background: var(--white); font: 800 .82rem/1 var(--f-body); cursor: pointer; white-space: nowrap; }

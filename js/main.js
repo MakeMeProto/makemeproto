@@ -1643,6 +1643,7 @@ function trackHeadline(r) {
 }
 function trackNext(r) {
   if (r.shop && r.shop.payment !== "paid" && r.stage === 0 && r.state !== "cancelled") return "The online payment wasn't completed. WhatsApp us and we'll send you a payment link.";
+  if (r.state === "cancelled" && /not going ahead/i.test(r.status || "")) return "Changed your mind? Message us on WhatsApp any time and we'll pick it up again.";
   if (r.state === "cancelled") return "If you have any questions, message us on WhatsApp.";
   if (r.state === "hold") return "We'll message you on WhatsApp to sort out the next step.";
   if (r.state === "quoted") return "Confirm the price on WhatsApp and pay the advance, and we'll start printing.";
@@ -1783,7 +1784,7 @@ function initTrack() {
         <span class="ts__here" aria-hidden="true"><svg viewBox="0 0 60 30"><path d="M56 22C40 28 20 24 6 10m0 0 2 9m-2-9 9 1"/></svg>${stage === 6 ? "yay!" : "you are here"}</span></div></li>`;
       return `<li class="ts__step ${cls}"><span class="ts__num">${i + 1}</span><div class="ts__txt"><b>${T(j.hi, j.en)}</b><small class="${done ? "mono" : "hand"}">${done ? (when ? escHtml(shortTime(when)) : "done") : "coming up"}</small></div></li>`;
     }).join("");
-    const word = stopped ? (r.state === "hold" ? T("Hold pe hai", "On hold") : T("Cancel ho gaya", "Cancelled"))
+    const word = stopped ? (r.state === "hold" ? T("Hold pe hai", "On hold") : /not going ahead/i.test(r.status || "") ? T("Abhi ke liye band", "Closed for now") : T("Cancel ho gaya", "Cancelled"))
       : r.shop && r.shop.payment !== "paid" && stage === 0 ? T("Payment baaki", "Payment pending")
       : [T("Mil gaya!", "Got it!"), T("Confirm!", "Confirmed!"), T("Model ban raha…", "Modelling…"), T("Print ho raha…", "Printing…"), T("Check ho raha", "Quality check"), T("Raste mein!", "On its way!"), T("Pahunch gaya!", "Delivered!")][stage];
     const exp = String(r.expected || "").match(/(\d{1,2})\s+([A-Za-z]{3})/);
@@ -1795,7 +1796,7 @@ function initTrack() {
           <h2 class="tx__word">${escHtml(word)}</h2>
           <p class="tx__line">${escHtml((r.firstName ? r.firstName + ", " : "") + trackNext(r).replace(/^./, (c) => (r.firstName ? c.toLowerCase() : c)))}</p>
         </div>
-        ${hero ? `<figure class="tx__polaroid${live ? " is-live" : ""}">${live ? `<span class="tx__livetag mono">${"live"}</span>` : ""}<img src="${escHtml(hero)}" alt="" crossorigin="anonymous"><figcaption>${escHtml(live ? "Fresh from our printer!" : firstItem ? firstItem.title : "Your print")}</figcaption></figure>` : ""}
+        ${hero ? `<figure class="tx__polaroid${live ? " is-live" : ""}">${live ? `<span class="tx__livetag mono">${"live"}</span>` : ""}<img src="${escHtml(hero)}" alt="${live ? "Latest photo of your print" : ""}" referrerpolicy="no-referrer"${live && live.full ? ` data-alt="${escHtml(live.full)}" onerror="if(this.dataset.alt){this.src=this.dataset.alt;this.dataset.alt=''}"` : ""}><figcaption>${escHtml(live ? "Fresh from our printer!" : firstItem ? firstItem.title : "Your print")}</figcaption></figure>` : ""}
         ${exp && stage < 6 && !stopped ? `<div class="tx__cal" aria-label="${"Arrives by"} ${escHtml(r.expected)}"><small>${stage >= 5 ? "arrives" : "arrives by"}</small><span class="tx__mon mono">${escHtml(exp[2].toUpperCase())}</span><b>${escHtml(exp[1])}</b></div>` : ""}
         <svg class="tx__squig" viewBox="0 0 200 20" aria-hidden="true"><path d="M2 10c12-12 24 12 36 0s24 12 36 0 24 12 36 0 24 12 36 0 24 12 36 0"/></svg>
       </div>
