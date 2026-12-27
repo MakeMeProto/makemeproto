@@ -1795,7 +1795,7 @@ function initTrack() {
           <h2 class="tx__word">${escHtml(word)}</h2>
           <p class="tx__line">${escHtml((r.firstName ? r.firstName + ", " : "") + trackNext(r).replace(/^./, (c) => (r.firstName ? c.toLowerCase() : c)))}</p>
         </div>
-        ${hero ? `<figure class="tx__polaroid${live ? " is-live" : ""}">${live ? `<span class="tx__livetag mono">${"live"}</span>` : ""}<img src="${escHtml(hero)}" alt="" crossorigin="anonymous"><figcaption>${escHtml(live ? "Fresh from our printer!" : firstItem ? firstItem.title : "Your print")}</figcaption></figure>` : ""}
+        ${hero ? `<figure class="tx__polaroid${live ? " is-live" : ""}">${live ? `<span class="tx__livetag mono">${"live"}</span>` : ""}<img src="${escHtml(hero)}" alt="${live ? "Latest photo of your print" : ""}" referrerpolicy="no-referrer"${live && live.full ? ` data-alt="${escHtml(live.full)}" onerror="if(this.dataset.alt){this.src=this.dataset.alt;this.dataset.alt=''}"` : ""}><figcaption>${escHtml(live ? "Fresh from our printer!" : firstItem ? firstItem.title : "Your print")}</figcaption></figure>` : ""}
         ${exp && stage < 6 && !stopped ? `<div class="tx__cal" aria-label="${"Arrives by"} ${escHtml(r.expected)}"><small>${stage >= 5 ? "arrives" : "arrives by"}</small><span class="tx__mon mono">${escHtml(exp[2].toUpperCase())}</span><b>${escHtml(exp[1])}</b></div>` : ""}
         <svg class="tx__squig" viewBox="0 0 200 20" aria-hidden="true"><path d="M2 10c12-12 24 12 36 0s24 12 36 0 24 12 36 0 24 12 36 0 24 12 36 0"/></svg>
       </div>
