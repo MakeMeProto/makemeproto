@@ -52,7 +52,7 @@ const TABS = {
 const HEADER_VERSION = "20-q1";
 
 /* Order stages the customer sees on the Track order page. Pick one from the Status dropdown in the Quotes tab. */
-const ORDER_STATUSES = ["New", "Quote sent", "Confirmed", "3D modeling", "Printing", "Ready", "Shipped", "Delivered", "On hold", "Cancelled", "Refunded"];   // bump when the headers above change; the sheet is updated on the next entry
+const ORDER_STATUSES = ["New", "Quote sent", "Waiting on customer", "Confirmed", "3D modeling", "Printing", "Ready", "Shipped", "Delivered", "On hold", "Not going ahead", "Cancelled", "Refunded"];   // bump when the headers above change; the sheet is updated on the next entry
 const TAB_TITLES = { quote: "Quotes", contact: "Contact", careers: "Careers", newsletter: "Subscribers" };
 const PREFIX = { quote: "Q", contact: "C", careers: "J", newsletter: "N" };
 
@@ -993,6 +993,7 @@ function buildReminders(x) {
   x.orders.forEach((o) => {
     const age = x.ages[o.ref] || 0;
     if (o.status === "New" && age >= 1) out.push({ key: "new:" + o.ref, kind: "order", ref: o.ref, title: "Reply to " + first(o.name), text: o.ref + " has been waiting " + Math.floor(age) + " day" + (age >= 2 ? "s" : "") + "." });
+    if (o.status === "Waiting on customer" && age >= 5) out.push({ key: "wait:" + o.ref, kind: "order", ref: o.ref, title: "Check in with " + first(o.name), text: o.ref + " is still waiting on them. Go ahead, or close it as Not going ahead?" });
     if (o.status === "Quote sent" && age >= 3) out.push({ key: "quote:" + o.ref, kind: "order", ref: o.ref, title: "Follow up with " + first(o.name), text: "No answer yet on the quote for " + o.ref + "." });
     const m = x.money[o.ref];
     if (m && m.owed && /Delivered|Ready|Shipped/.test(o.status)) out.push({ key: "pay:" + o.ref + ":" + m.balance, kind: "money", ref: o.ref, title: "Collect ₹" + Math.round(m.balance) + " from " + first(o.name), text: o.ref + " is " + o.status.toLowerCase() + " but not fully paid." });
@@ -1523,7 +1524,7 @@ function adminJobStatus_(ss, d, who) {
     sh.getRange(row, 10).setValue(new Date()).setNumberFormat("dd MMM yyyy, HH:mm");
     if (job.ref) {   // move the order along so the customer sees it on the Track order page
       const qs = ss.getSheetByName(TAB_TITLES.quote), orow = findRow_(qs, 2, job.ref);
-      if (orow && ["New", "Quote sent", "Confirmed"].indexOf(String(qs.getRange(orow, 3).getValue())) >= 0) {
+      if (orow && ["New", "Quote sent", "Waiting on customer", "Confirmed"].indexOf(String(qs.getRange(orow, 3).getValue())) >= 0) {
         qs.getRange(orow, 3).setValue("Printing");
         markChanged_(qs, orow, who, "Status → Printing");
       }
@@ -1899,6 +1900,8 @@ function courierLink(courier, number) {
 }
 function orderStage(status) {
   const t = String(status || "").toLowerCase();
+  if (/not going ahead/.test(t)) return { stage: -1, state: "cancelled" };   // closed before it started: the page shows our note
+  if (/waiting on customer/.test(t)) return { stage: 0, state: "quoted" };   // still talking it over: not "on hold"
   if (/cancel|refund/.test(t)) return { stage: -1, state: "cancelled" };   // Refunded: stopped, the page still shows "Status: Refunded"
   if (/hold|paused|waiting/.test(t)) return { stage: -1, state: "hold" };
   if (/deliver|picked up|collected|complete|done/.test(t)) return { stage: 6, state: "delivered" };
@@ -3300,7 +3303,7 @@ function recordLinkPaid_(ss, row, pid) {
     ls.getRange(row, 9, 1, 2).setValues([[stamp_(), pid]]);
     let confirmed = false;
     if (orow) {
-      if (/^(New|Quote sent)$/.test(String(o[2]))) {
+      if (/^(New|Quote sent|Waiting on customer)$/.test(String(o[2]))) {
         sh.getRange(orow, 3).setValue("Confirmed"); statusTime_(sh, orow, "Confirmed");
         sh.getRange(orow, 16).setValue("Payment of ₹" + paid + " received. Thank you! We'll start on your order soon.");
         if (!String(o[18]).trim()) sh.getRange(orow, 19).setValue(expectedBy(new Date(), DELIVERY_DAYS));
