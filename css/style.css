@@ -5419,3 +5419,48 @@ button.fitg { width: calc(100% - 8px); font: inherit; text-align: left; cursor: 
 @media (prefers-reduced-motion: reduce) { .fitpop__proto, .fitpop__stamp { animation: none; } }
 .fitpop__stamp { width: 100px; height: 100px; }
 .fitpop__stamp b { font-size: 1.35rem; }
+
+/* product page: feature list in the description, one tidy panel */
+.pdp__feat { margin: 12px 0 0; padding: 4px 16px; list-style: none; border-radius: 18px; background: var(--white); }
+.pdp__feat li { position: relative; padding: 12px 0 12px 28px; line-height: 1.5; color: var(--ink-2); font-size: .95rem; }
+.pdp__feat li + li { border-top: 1px solid var(--line); }
+.pdp__feat li::before { content: "✦"; position: absolute; left: 2px; top: 12px; color: var(--accent); font-weight: 900; }
+.pdp__feat li b { display: block; color: var(--ink); font-weight: 800; }
+.pdp__lead:not(.is-open) .pdp__feat li:nth-child(n+4) { display: none; }
+/* product page: every section heading the same size */
+h2.pdp__h, .pdp__about h2.pdp__h { font: 800 1.35rem/1.2 var(--f-display); letter-spacing: -.01em; margin: 0 0 12px; }
+/* specifications: first seven rows, then "show all" */
+.pspec.is-folded tr:nth-child(n+8) { display: none; }
+.pspec.is-folded tr:nth-child(7) th, .pspec.is-folded tr:nth-child(7) td { border-bottom: 0; }
+.pdp__sec > .pdp__more-btn { margin-top: 10px; }
+
+/* product page: dimensions drawing */
+.pdim__fig { margin: 0; display: grid; grid-template-columns: 64px 1fr 64px; grid-template-rows: auto minmax(220px, 340px) auto;
+  grid-template-areas: ". w ." "h img parts" ". b ."; gap: 10px; padding: 18px 14px; border-radius: 22px;
+  background: radial-gradient(circle at 50% 45%, #fffdf8 0 55%, var(--paper) 100%); }
+.pdim__fig img, .pdim__ph { grid-area: img; width: 100%; height: 100%; object-fit: cover; border-radius: 18px; }
+.pdim__ph { display: grid; place-items: center; font-size: 3rem; background: var(--white); }
+.pdim__fig em { font-style: normal; font-weight: 800; font-size: .85rem; color: var(--ink); background: var(--white); border-radius: 99px; padding: 3px 9px; white-space: nowrap; box-shadow: 0 2px 8px rgba(20,20,20,.06); }
+.pdim__w, .pdim__b { position: relative; display: flex; justify-content: center; align-items: center; height: 26px; }
+.pdim__w { grid-area: w; } .pdim__b { grid-area: b; }
+.pdim__w i, .pdim__b i { position: absolute; left: 6%; right: 6%; top: 50%; height: 2px; background: var(--accent); border-radius: 2px; }
+.pdim__w i::before, .pdim__w i::after, .pdim__b i::before, .pdim__b i::after { content: ""; position: absolute; top: -6px; width: 2px; height: 14px; background: var(--accent); border-radius: 2px; }
+.pdim__w i::before, .pdim__b i::before { left: 0; } .pdim__w i::after, .pdim__b i::after { right: 0; }
+.pdim__w em, .pdim__b em { position: relative; }
+.pdim__h { grid-area: h; position: relative; display: flex; align-items: center; justify-content: center; }
+.pdim__h i, .pdim__parts i { position: absolute; top: 2%; bottom: 2%; left: 50%; width: 2px; background: var(--accent); border-radius: 2px; }
+.pdim__h i::before, .pdim__h i::after, .pdim__parts i::before, .pdim__parts i::after { content: ""; position: absolute; left: -6px; width: 14px; height: 2px; background: var(--accent); border-radius: 2px; }
+.pdim__h i::before, .pdim__parts i::before { top: 0; } .pdim__h i::after, .pdim__parts i::after { bottom: 0; }
+.pdim__h em, .pdim__parts em { position: relative; }
+.pdim__parts { grid-area: parts; display: flex; flex-direction: column; }
+.pdim__parts > span { position: relative; display: flex; align-items: center; justify-content: center; min-height: 40px; }
+.pdim__parts > span + span i { background: var(--ink-2); } .pdim__parts > span + span i::before, .pdim__parts > span + span i::after { background: var(--ink-2); }
+.pdim__note { margin: 8px 0 0; font-size: .82rem; color: var(--muted); }
+@media (max-width: 560px) { .pdim__fig { grid-template-columns: 52px 1fr 52px; padding: 14px 8px; } .pdim__fig em { font-size: .78rem; padding: 3px 7px; } }
+/* product page: reviews follow the questions closely, not a whole section's gap apart */
+section#product.section { padding-bottom: 24px; }
+section#product + section#reviews.section { padding-top: 8px; }
+section#reviews .rv__aside { font-size: 1.15rem; }
+/* soft filled boxes, no ink outlines */
+section#reviews .rv__panel { border: 0; box-shadow: none; }
+.pdp__more .pqa__ask { border: 0; background: var(--white); border-radius: 18px; }
