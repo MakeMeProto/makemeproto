@@ -16,7 +16,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 SITE = "https://makemeproto.com/"
 START, END = "<!-- @seo -->", "<!-- @end-seo -->"
 SKIP = {"404.html"}
-NO_INDEX = {"404.html", "product.html", "cart.html", "wishlist.html", "checkout.html", "order-success.html"}   # product.html only works with a product in the address
+NO_INDEX = {"404.html", "product.html", "cart.html", "wishlist.html", "checkout.html", "order-success.html", "review.html"}   # product.html only works with a product in the address
 
 # Google Maps listing of MakeMeProto (the Business Profile's map link; g.page is its short link).
 MAPS = "https://maps.google.com/?cid=7007942026395775734"

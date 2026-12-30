@@ -111,6 +111,8 @@ function doPost(e) {
     if (body && body.form === "linkPaid") return json_(linkPaid_(body));     // a payment link from the app was paid (the customer lands on Track order)
     if (body && body.form === "review") return json_(reviewSubmit_(body));   // a customer review from the website, waits for approval in the app
     if (body && body.form === "reviews") return json_(reviewsPublic_(body)); // approved reviews for a product page or the feedback section
+    if (body && body.form === "orderReview") return json_(orderReview_(body));     // the one-link review page: what this order had, to rate it all at once
+    if (body && body.form === "orderReviewSend") return json_(orderReviewSend_(body)); // ...and the ratings from it: one review per product, all verified
     if (body && body.form === "ask") return json_(questionSubmit_(body));      // a question on a product page, answered in the app
     if (body && body.form === "questions") return json_(questionsPublic_(body)); // answered questions for a product page
     if (body && body.form === "model") return json_(productModel_(body));      // a product's 3D model (STL) for the website's 3D viewer
@@ -596,7 +598,7 @@ const DEFAULT_OPS_SETTINGS = {
   business: { name: "MakeMeProto", phone: "", email: "contact@makemeproto.com", address: "Ahmedabad, Gujarat", gstin: "", udyam: "", upi: "", reviewLink: "" },
   emailCustomers: true,   // email the customer when their order is confirmed, shipped or delivered, and when a payment link is paid
   serviceEveryHours: 150,   // remind to service a printer after this many print hours
-  // WhatsApp messages the app fills in. {name} {ref} {link} {courier} {tracking} {balance} {upi} {review} are replaced.
+  // WhatsApp messages the app fills in. {name} {ref} {link} {courier} {tracking} {balance} {upi} {review} {rate} are replaced ({rate}: the order's one-tap review page).
   templates: {
     "New": "Hi {name}! MakeMeProto here, about your request {ref}.",
     "Quote sent": "Hi {name}! Your quote for order {ref} is ready. Delivery takes about 10 days from your advance. Shall we go ahead?",
@@ -605,7 +607,7 @@ const DEFAULT_OPS_SETTINGS = {
     "Printing": "Hi {name}! Your order {ref} is on the printer now.\n\nTrack it any time: {link}",
     "Ready": "Hi {name}! Your order {ref} is ready. Pickup or delivery?\n\nTrack it any time: {link}",
     "Shipped": "Hi {name}! Your order {ref} is on its way with {courier} (tracking no. {tracking}).\n\nTrack it any time: {link}",
-    "Delivered": "Hi {name}! Hope you love your print! 😊 Could you leave us a quick Google review? It helps a small studio like ours a lot. {review}\n\nAnd if you send us a photo of it in use, we'd love to share it.",
+    "Delivered": "Hi {name}! Hope you love your print! 😊 How did it turn out? Rate it in one tap, it takes 30 seconds: {rate}\n\nA photo makes our day 📷 Thank you! – Krishna & Deepak",
     "Payment reminder": "Hi {name}! A gentle reminder from MakeMeProto: ₹{balance} is still due for your order {ref}.\n\nYou can pay by UPI to {upi}.\n\nTrack your order: {link}\n\nThank you! 🙏",
   },
 };
@@ -703,7 +705,7 @@ function adminAction_(ss, action, d, who) {
     case "summary": return adminSummary_(ss);
     case "visits": return adminVisits_(ss);
     case "cfStats": return adminCfStats_(d);
-    case "orders": { const orders = rows_(ss, TAB_TITLES.quote, TABS.quote.length, 400).map(orderOut_); return { ok: true, orders: orders, money: orderMoney_(ss, orders) }; }
+    case "orders": { const orders = withReviews_(ss, rows_(ss, TAB_TITLES.quote, TABS.quote.length, 400).map(orderOut_)); return { ok: true, orders: orders, money: orderMoney_(ss, orders) }; }
     case "updateOrder": return adminUpdateOrder_(ss, d, who);
     case "deleteOrder": return adminDeleteOrder_(ss, d);
     case "inbox": return { ok: true, messages: rows_(ss, TAB_TITLES.contact, TABS.contact.length, 300).map(messageOut_),
@@ -756,6 +758,7 @@ function adminAction_(ss, action, d, who) {
     case "cancelPayLink": return adminCancelPayLink_(ss, d);
     case "reviews": return { ok: true, reviews: rows_(ss, ADMIN_TAB_TITLES.reviews, ADMIN_TABS.reviews.length, 1000).map(reviewOut_) };
     case "setReviewStatus": return adminReviewStatus_(ss, d, who);
+    case "setOrderReviewStatus": return adminReviewOrderStatus_(ss, d, who);
     case "deleteReview": return adminDeleteById_(ss, ADMIN_TAB_TITLES.reviews, d.id);
     case "questions": return { ok: true, questions: rows_(ss, ADMIN_TAB_TITLES.questions, ADMIN_TABS.questions.length, 1000).map(questionOut_) };
     case "answerQuestion": return adminAnswerQuestion_(ss, d, who);
@@ -869,6 +872,16 @@ function markChanged_(sh, row, who, what) {
   sh.getRange(row, 23).setNumberFormat("dd MMM yyyy, HH:mm");
 }
 
+// each order's review link (for the WhatsApp ask) and how many stars it got, if the customer has reviewed it
+function withReviews_(ss, orders) {
+  const secret = reviewSecret_(), by = {};
+  rows_(ss, ADMIN_TAB_TITLES.reviews, ADMIN_TABS.reviews.length, 3000).forEach((r) => { const ref = txt_(r.v[9]); if (ref) (by[ref] = by[ref] || []).push(Number(r.v[7]) || 0); });
+  orders.forEach((o) => {
+    o.reviewUrl = reviewUrl_(o.ref, reviewKey_(o.ref, o.phone, secret));
+    const st = by[o.ref] || []; o.reviewed = st.length; o.reviewStars = st.length ? Math.round(st.reduce((a, b) => a + b, 0) / st.length * 10) / 10 : 0;
+  });
+  return orders;
+}
 function orderOut_(r) {
   const v = r.v;
   return { row: r.row, received: txt_(v[0]), ref: txt_(v[1]), status: txt_(v[2]) || "New", name: txt_(v[3]), phone: txt_(v[4]),
@@ -939,6 +952,7 @@ function adminSummary_(ss) {
   // days since each order was marked Delivered (from who-changed-what), to ask for a review 2 days later
   const delivered = {};
   orderRows.forEach((r) => { if (String(r.v[2]) === "Delivered" && /^Status → Delivered/.test(String(r.v[23])) && r.v[22] instanceof Date) delivered[txt_(r.v[1])] = (Date.now() - r.v[22].getTime()) / 86400000; });
+  try { rows_(ss, ADMIN_TAB_TITLES.reviews, ADMIN_TABS.reviews.length, 3000).forEach((r) => { delete delivered[txt_(r.v[9])]; }); } catch (e) { /* no reviews tab yet */ }   // already reviewed: don't ask again
   const reminders = buildReminders({ orders: orders, ages: ages, money: money, tasks: tasks, spools: spools, today: today, soon: soon, supplies: supplies, service: service, jobs: jobs, delivered: delivered });
   // ready-made stock ran out: the website now says "Made to order"; nudge us to print a few more (once per sell-out)
   try { (products_().products || []).filter((p) => p.stock === 0).slice(0, 5).forEach((p) => reminders.push({ key: "soldout:" + p.id + ":" + (p.orders || 0), kind: "shop", ref: p.id,
@@ -1011,7 +1025,7 @@ function buildReminders(x) {
   });
   x.orders.forEach((o) => {   // 5 days after delivery (they've used it by then): one tap opens WhatsApp asking for a photo review, plus Google (once, within 3 weeks)
     const d = (x.delivered || {})[o.ref];
-    if (o.status === "Delivered" && d >= 5 && d < 21) out.push({ key: "review:" + o.ref, kind: "review", ref: o.ref, title: "Ask " + first(o.name) + " for a photo review", text: o.ref + " was delivered " + Math.floor(d) + " days ago. Tap to ask on WhatsApp for a review with a photo (and Google)." });
+    if (o.status === "Delivered" && d >= 5 && d < 21) out.push({ key: "review:" + o.ref, kind: "review", ref: o.ref, title: "Ask " + first(o.name) + " for a review", text: o.ref + " was delivered " + Math.floor(d) + " days ago. Tap to send the one-tap review link on WhatsApp." });
   });
   filamentShort(x.spools, x.jobs || []).forEach((n) => out.push({ key: "short:" + n.spool.id + ":" + n.needed, kind: "stock", ref: n.spool.id,
     title: "Not enough " + n.spool.material + " " + n.spool.colour + " for the queue", text: "Queued prints need " + n.needed + " g, only " + n.spool.remaining + " g left. Buy more before it runs out mid-print." }));
@@ -1307,12 +1321,14 @@ function pricing_() {
 const OLD_TEMPLATES = {
   "Quote sent": "Hi {name}! Your quote for order {ref} is ready. Shall we go ahead?",
   "Confirmed": "Hi {name}! Your order {ref} is confirmed. We'll start printing soon.\n\nTrack it any time: {link}",
-  "Delivered": "Hi {name}! Hope you love your print! Could you share a photo or a quick Google review? It helps us a lot.",
+  "Delivered": ["Hi {name}! Hope you love your print! Could you share a photo or a quick Google review? It helps us a lot.",
+    "Hi {name}! Hope you love your print! 😊 Could you leave us a quick Google review? It helps a small studio like ours a lot. {review}\n\nAnd if you send us a photo of it in use, we'd love to share it.",
+    "Hi {name}! Hope you love it! 😊 Could you leave us a quick Google review? It helps a small studio like ours a lot. {review}\n\nSend us a photo or video of it in use and we'll feature you on @makemeproto 🙌"],
 };
 function mergeSettings(def, saved) {
   if (saved && saved.templates) {
     saved = Object.assign({}, saved, { templates: Object.assign({}, saved.templates) });
-    Object.keys(OLD_TEMPLATES).forEach((k) => { if (saved.templates[k] === OLD_TEMPLATES[k]) delete saved.templates[k]; });
+    Object.keys(OLD_TEMPLATES).forEach((k) => { if ([].concat(OLD_TEMPLATES[k]).indexOf(saved.templates[k]) >= 0) delete saved.templates[k]; });
   }
   const out = JSON.parse(JSON.stringify(def));
   Object.keys(saved || {}).forEach((k) => {
@@ -1966,6 +1982,7 @@ function track_(b) {
     times: statusTimes(row[31]), courierUrl: courierLink(fmt(row[16]), fmt(row[17])), waUpdates: String(row[32] || "") === "Yes",
     invoice: hasInvoice_(ss, c.ref, row),
     shop: shopTrack(row),
+    reviewUrl: st.stage === 6 ? reviewUrl_(c.ref, reviewKey_(c.ref, row[4])) : "",
   };
 }
 
@@ -3372,19 +3389,19 @@ function customerEmail_(o, kind, x) {
   if (!t) return false;
   const esc = (v) => String(v).replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
   const track = SETTINGS.siteUrl.replace(/\/?$/, "/") + "track.html?ref=" + encodeURIComponent(o.ref);
-  const review = kind === "Delivered" && st.business && st.business.reviewLink ? st.business.reviewLink : "";
+  const review = kind === "Delivered" ? reviewUrl_(o.ref, reviewKey_(o.ref, o.phone)) : "";
   const note = kind !== "paid" && o.update ? o.update : "";
   const html = `<div style="background:#F4F1EA;padding:24px 12px;font:15px/1.5 Arial,sans-serif;color:#141414"><div style="max-width:560px;margin:0 auto;background:#fffdf8;border:1px solid #d9d3c6;border-radius:18px;padding:28px 24px">
       <p style="margin:0 0 4px;font:700 13px monospace;color:#c73f0c;letter-spacing:.1em">ORDER ${esc(o.ref)}</p>
       <h1 style="margin:0 0 8px;font-size:24px">${esc(t.head)}</h1>
       <p style="margin:0 0 14px;color:#3a3a38">${esc(t.text)}</p>
       ${note ? `<p style="margin:0 0 14px;padding:12px 14px;background:#F4F1EA;border-radius:12px;color:#3a3a38;white-space:pre-line">${esc(note)}</p>` : ""}
-      ${review ? `<p style="margin:0 0 14px;color:#3a3a38">If you have a minute, a quick review helps a small studio like ours a lot: <a href="${esc(review)}" style="color:#c73f0c;font-weight:700">leave a Google review</a>.</p>` : ""}
+      ${review ? `<p style="margin:0 0 14px;color:#3a3a38">If you have a minute, a quick review helps a small studio like ours a lot: <a href="${esc(review)}" style="color:#c73f0c;font-weight:700">rate your order in one tap</a>.</p>` : ""}
       <p style="margin:18px 0 0"><a href="${track}" style="display:inline-block;background:#FF5A1F;color:#fffdf8;text-decoration:none;font-weight:700;padding:14px 22px;border-radius:999px">Track your order</a></p>
       <p style="margin:20px 0 0;font-size:13px;color:#6d6a63">Questions? WhatsApp us on +91 84870 72210 or reply to this email.</p>
     </div></div>`;
   MailApp.sendEmail({ to: to, subject: t.subject, name: "MakeMeProto", replyTo: SETTINGS.notifyEmail || undefined,
-    body: t.head + "\n\n" + t.text + (note ? "\n\n" + note : "") + (review ? "\n\nLeave a Google review: " + review : "") + "\n\nTrack your order: " + track, htmlBody: html });
+    body: t.head + "\n\n" + t.text + (note ? "\n\n" + note : "") + (review ? "\n\nRate your order in one tap: " + review : "") + "\n\nTrack your order: " + track, htmlBody: html });
   return true;
 }
 
@@ -3451,6 +3468,113 @@ function reviewsPublic_(b) {
     photo: r.photo ? "https://lh3.googleusercontent.com/d/" + r.photo + "=w900" : "" })) };
   try { cache.put(key, JSON.stringify(out), 120); } catch (e) { /* too big to cache */ }
   return out;
+}
+/* ---- one review link per order: review.html?o=REF&k=KEY. The customer rates everything they bought on one page,
+   each product gets its own verified review, and nothing needs typing twice. The key is made from the order and phone,
+   so only the person we sent the link to can use it. ---- */
+function reviewSecret_() {
+  const p = PropertiesService.getScriptProperties(); let s = p.getProperty("REVIEW_SECRET");
+  if (!s) { s = Utilities.getUuid() + Utilities.getUuid(); p.setProperty("REVIEW_SECRET", s); }
+  return s;
+}
+function reviewKey_(ref, phone, secret) {
+  const p = digits(phone).slice(-10); ref = String(ref || "").trim().toUpperCase();
+  if (!ref || p.length < 10) return "";
+  return Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(ref + "|" + p, secret || reviewSecret_())).replace(/[^A-Za-z0-9]/g, "").slice(0, 12);
+}
+function reviewUrl_(ref, key) { return key ? SETTINGS.siteUrl.replace(/\/?$/, "/") + "review.html?o=" + encodeURIComponent(ref) + "&k=" + key : ""; }
+// pure: what an order is made of, as things to rate (a website order: each product once; anything else: the print itself)
+function reviewItems(row) {
+  const t = shopTrack(row), seen = {}, out = [];
+  (t ? t.items : []).forEach((l) => {
+    const title = String(l.title || "").trim().slice(0, 80), key = String(l.id || title);
+    if (!title || seen[key]) return; seen[key] = 1;
+    out.push({ key: key, id: String(l.id || ""), title: title, thumb: String(l.thumb || ""), option: [l.option, l.colour].filter(Boolean).join(" · ") });
+  });
+  if (!out.length) {
+    const ph = photoIds(row[19])[0];
+    out.push({ key: "print", id: "", title: String(row[29] || "").trim().slice(0, 80) || "Your custom 3D print", thumb: ph ? "https://drive.google.com/thumbnail?id=" + ph + "&sz=w300" : "",
+      option: [row[5], row[7]].map((x) => String(x || "").trim()).filter(Boolean).join(" · ") });
+  }
+  return out.slice(0, 12);
+}
+// pure: which of the order's things already have a review
+function reviewedKeys(items, reviews, ref) {
+  const mine = reviews.filter((r) => r.ref === ref);
+  return items.filter((it) => mine.some((r) => (it.id ? r.productId === it.id : !r.productId && r.product === it.title))).map((it) => it.key);
+}
+// pure: the ratings sent from the review page, checked
+function checkOrderReview(b, items) {
+  if (String(b.website || "").trim()) return { ok: false, silent: true };
+  const byKey = {}; items.forEach((it) => { byKey[it.key] = it; });
+  const rated = (Array.isArray(b.items) ? b.items : []).map((x) => ({ it: byKey[String(x && x.key)], rating: Math.round(Number(x && x.rating)) }))
+    .filter((x) => x.it && x.rating >= 1 && x.rating <= 5);
+  if (!rated.length) return { ok: false, error: "rating", message: "Tap a face for at least one thing." };
+  const tags = (Array.isArray(b.tags) ? b.tags : []).map((t) => clean(t, 30)).filter(Boolean).slice(0, 6);
+  let text = clean(b.text, 600);
+  if (/https?:\/\/|www\./i.test(text)) return { ok: false, error: "text", message: "Please leave out links." };
+  if (tags.length) text = (text ? text + "\n" : "") + tags.join(" · ");
+  return { ok: true, rated: rated, text: text, photo: /^[\w-]{20,80}$/.test(String(b.photo || "")) ? String(b.photo) : "", name: clean(b.name, 40) };
+}
+function orderForReview_(b) {
+  const ref = String(b.o || "").trim().toUpperCase(), key = String(b.k || "").trim();
+  if (!/^Q-\d{4}-[A-Z0-9]{3}$/.test(ref) || !/^[A-Za-z0-9]{12}$/.test(key)) return { err: { ok: false, error: "link", message: "This review link isn't complete. Please open it again from our WhatsApp message." } };
+  const cache = CacheService.getScriptCache(), mk = "orv" + Math.floor(Date.now() / 60000), n = Number(cache.get(mk) || 0);
+  if (n >= 60) return { err: { ok: false, error: "busy", message: "Lots of people here right now. Please try again in a minute." } };
+  cache.put(mk, String(n + 1), 120);
+  const ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty("SHEET_ID"));
+  ensureHeaders_(ss);
+  const sh = ss.getSheetByName(TAB_TITLES.quote), row = findRow_(sh, 2, ref);
+  const v = row ? sh.getRange(row, 1, 1, TABS.quote.length).getValues()[0] : null;
+  if (!v || reviewKey_(ref, v[4]) !== key) return { err: { ok: false, error: "link", message: "We couldn't open this review link. Please WhatsApp us and we'll send a new one." } };
+  if (/^(Cancelled|Refunded)$/.test(String(v[2]))) return { err: { ok: false, error: "closed", message: "This order was cancelled, so there's nothing to review." } };
+  return { ss: ss, ref: ref, v: v, items: reviewItems(v) };
+}
+function orderReview_(b) {
+  const o = orderForReview_(b);
+  if (o.err) return o.err;
+  const reviews = rows_(o.ss, ADMIN_TAB_TITLES.reviews, ADMIN_TABS.reviews.length, 3000).map(reviewOut_);
+  const st = opsSettings_();
+  return { ok: true, ref: o.ref, firstName: String(o.v[3]).trim().split(/\s+/)[0] || "", name: publicName(o.v[3]),
+    items: o.items, done: reviewedKeys(o.items, reviews, o.ref), google: (st.business && st.business.reviewLink) || "" };
+}
+function orderReviewSend_(b) {
+  const o = orderForReview_(b);
+  if (o.err) return o.err;
+  const c = checkOrderReview(b, o.items);
+  if (c.silent) return { ok: true, count: 0 };
+  if (!c.ok) return c;
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const rs = o.ss.getSheetByName(ADMIN_TAB_TITLES.reviews);
+    const reviews = rows_(o.ss, ADMIN_TAB_TITLES.reviews, ADMIN_TABS.reviews.length, 3000).map(reviewOut_);
+    if (reviews.filter((r) => r.status === "Pending").length >= 80) return { ok: false, error: "busy", message: "We have a lot of reviews to read right now. Please try again tomorrow." };
+    const done = reviewedKeys(o.items, reviews, o.ref), name = c.name.length >= 2 ? c.name : String(o.v[3]).trim().slice(0, 40), phone = digits(o.v[4]).slice(-10);
+    const fresh = c.rated.filter((x) => done.indexOf(x.it.key) < 0);
+    if (!fresh.length) return { ok: true, count: 0, already: true, google: (opsSettings_().business || {}).reviewLink || "" };
+    // the photo goes with the first product; the text with each (it's about the whole order)
+    fresh.forEach((x, i) => rs.appendRow([shortId_("R"), stamp_(), "Pending", x.it.id, cell(x.it.title), cell(name), phone, x.rating, cell(c.text), o.ref, "Yes", "", i === 0 ? c.photo : ""]));
+    const avg = Math.round(fresh.reduce((n, x) => n + x.rating, 0) / fresh.length * 10) / 10;
+    try { if (SETTINGS.notifyEmail) MailApp.sendEmail(SETTINGS.notifyEmail, "⭐ " + name.split(" ")[0] + " reviewed order " + o.ref + " (" + avg + " avg), waiting for approval",
+      fresh.map((x) => x.rating + "★ " + x.it.title).join("\n") + (c.text ? "\n\n" + c.text : "") + "\n\nApprove them all at once in the MakeMeProto Ops app → Inbox → Reviews."); } catch (e) { /* email quota */ }
+    return { ok: true, count: fresh.length, average: avg, google: (opsSettings_().business || {}).reviewLink || "" };
+  } finally { lock.releaseLock(); }
+}
+// the app: approve or hide every review from one order at once
+function adminReviewOrderStatus_(ss, d, who) {
+  if (REVIEW_STATUSES.indexOf(String(d.status)) < 0) return { ok: false, error: "status", message: "Unknown status." };
+  const ref = String(d.ref || "").trim().toUpperCase(), rs = ss.getSheetByName(ADMIN_TAB_TITLES.reviews);
+  if (!ref || !rs) return { ok: false, error: "notfound", message: "No reviews for that order." };
+  const rows = rows_(ss, ADMIN_TAB_TITLES.reviews, ADMIN_TABS.reviews.length, 3000).filter((r) => String(r.v[9]).toUpperCase() === ref && String(r.v[2]) === "Pending");
+  const keys = ["reviews:all"];
+  rows.forEach((r) => {
+    rs.getRange(r.row, 3).setValue(String(d.status)); rs.getRange(r.row, 12).setValue(whoLabel(who));
+    const ph = String(r.v[12] || "");
+    if (ph) try { DriveApp.getFileById(ph).setSharing(String(d.status) === "Approved" ? DriveApp.Access.ANYONE_WITH_LINK : DriveApp.Access.PRIVATE, DriveApp.Permission.VIEW); } catch (e) { /* gone */ }
+    keys.push("reviews:" + String(r.v[3] || ""));
+  });
+  CacheService.getScriptCache().removeAll(keys);
+  return { ok: true, count: rows.length, reviews: rows_(ss, ADMIN_TAB_TITLES.reviews, ADMIN_TABS.reviews.length, 1000).map(reviewOut_) };
 }
 function adminReviewStatus_(ss, d, who) {
   if (REVIEW_STATUSES.indexOf(String(d.status)) < 0) return { ok: false, error: "status", message: "Unknown status." };

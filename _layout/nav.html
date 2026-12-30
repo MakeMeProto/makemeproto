@@ -12,7 +12,7 @@
       <button type="button" class="topbar__x" aria-label="Hide this offer">✕</button>
     </div>
   </aside>
-  <script>/* hide before first paint if switched off in the app, already closed, or at checkout */try{(function(){var e=document.getElementById("topbar"),c=JSON.parse(localStorage.getItem("mmp-shop")||"null"),b=c&&c.d&&c.d.site&&c.d.site.bar,x=JSON.parse(localStorage.getItem("mmp-bar-x")||"null"),k=b?[b.tag,b.title,b.mark].join("|"):"";if((b&&b.on===false)||/(checkout|order-success)/.test(location.pathname)||(x&&x.k===k&&Date.now()-x.t<2592e5))e.hidden=true})()}catch(e){}</script>
+  <script>/* hide before first paint if switched off in the app, already closed, or at checkout */try{(function(){var e=document.getElementById("topbar"),c=JSON.parse(localStorage.getItem("mmp-shop")||"null"),b=c&&c.d&&c.d.site&&c.d.site.bar,x=JSON.parse(localStorage.getItem("mmp-bar-x")||"null"),k=b?[b.tag,b.title,b.mark].join("|"):"";if((b&&b.on===false)||/(checkout|order-success|review)/.test(location.pathname)||(x&&x.k===k&&Date.now()-x.t<2592e5))e.hidden=true})()}catch(e){}</script>
   <!-- ===== NAV ===== -->
   <header class="nav" id="top">
     <div class="wrap nav__inner">
