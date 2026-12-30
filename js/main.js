@@ -2428,10 +2428,10 @@ function initSeasons() {
     if (head && OUTFITS[S.outfit]) head.insertAdjacentHTML("beforeend", `<g class="sx-outfit sx-${S.outfit}">${OUTFITS[S.outfit]}</g>`);
     // a hand-written greeting on the home page
     const h1 = $(".intro__copy h1, .hero__copy h1");
-    if (h1) h1.insertAdjacentHTML("afterend", `<p class="season-hi hand" data-hi="${escHtml(S.hi[0])}">${escHtml(S.hi[1])}</p>`);
+    if (h1) h1.insertAdjacentHTML("afterend", `<div class="season-hi"><p class="season-hi__t hand" data-hi="${escHtml(S.hi[0])}">${escHtml(S.hi[1])}</p></div>`);
     window.mmpSeasonTip = () => [S.hi[0], S.hi[1]];
     seasonTouches(s); renderFestive();
-    const hiEl = $(".season-hi"); if (hiEl) { original.set(hiEl, hiEl.innerHTML); if (LANG !== "en") hiEl.innerHTML = hiEl.getAttribute("data-hi"); }
+    const hiEl = $(".season-hi__t"); if (hiEl) { original.set(hiEl, hiEl.innerHTML); if (LANG !== "en") hiEl.innerHTML = hiEl.getAttribute("data-hi"); }
     if ((siteCfg() || {}).seasonFx === false) stopFx = () => {};
     else { const a = seasonFx(S.fx, s, !!S.fireworks), b = seasonFlyer(S.flyer); stopFx = () => { a(); b(); }; }
   };
@@ -2502,7 +2502,7 @@ function renderFestive() {
   const m = SEASON_META[s], ob = ob0, offer = of0;
   // home: under the greeting, the date and the offer
   const hi = $(".season-hi");
-  if (hi && ob) hi.insertAdjacentHTML("afterend", `<div class="sfest-bar">${orderByLine(ob)}</div>`);
+  if (hi && ob) hi.insertAdjacentHTML("beforeend", `<div class="sfest-bar">${orderByLine(ob)}</div>`);   // on the sticky note, under the greeting
   // a gift row on the home page and the shop
   const list = seasonProducts(s);
   const host = $("#picks") || $("#shopGrid")?.closest("section") || null;
