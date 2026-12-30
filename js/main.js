@@ -1722,6 +1722,7 @@ function initTrack() {
 
   // where "How did it turn out?" goes: the product's reviews (with the face picked), else the home page reviews
   function reviewUrl(r, n) {
+    if (r.reviewUrl) return r.reviewUrl.replace(/^https:\/\/[^/]+\//, "") + "&rate=" + n;   // the one-link review page: everything in the order at once
     const it = r.shop && (r.shop.items || []).find((x) => x.id);
     return it ? `product.html?id=${encodeURIComponent(it.id)}&n=${encodeURIComponent(it.slug || "")}&rate=${n}&ref=${encodeURIComponent(r.ref)}#reviews`
       : `index.html?rate=${n}&ref=${encodeURIComponent(r.ref)}#feedback`;
@@ -2096,7 +2097,7 @@ function initReviews() {
         ? items.map((x, i) => `<article class="rv__card" style="--n:${NOTES[i % NOTES.length]};--tilt:${TILTS[i % TILTS.length]}deg">
             <p class="rv__head"><span class="rv__face rv__face--card" role="img" aria-label="${x.rating} out of 5">${face(x.rating)}</span>${x.verified ? `<span class="rv__badge">✓ Verified buyer</span>` : ""}</p>
             ${x.photo ? `<a class="rv__pic" href="${escHtml(x.photo.replace(/=w\d+$/, "=w1600"))}" target="_blank" rel="noopener"><img src="${escHtml(x.photo)}" alt="Photo from ${escHtml(x.name)}" loading="lazy"></a>` : ""}
-            <p class="rv__text"><span class="rv__q rv__q--open" aria-hidden="true">“</span>${escHtml(x.text)}<span class="rv__q rv__q--close" aria-hidden="true">”</span></p>
+            ${x.text ? `<p class="rv__text"><span class="rv__q rv__q--open" aria-hidden="true">“</span>${escHtml(x.text)}<span class="rv__q rv__q--close" aria-hidden="true">”</span></p>` : ""}
             <p class="rv__by"><span class="hand">— ${escHtml(x.name)}</span><span class="mono">${escHtml(x.date)}</span></p>
             ${!product && x.product ? `<a class="rv__product" href="product.html?id=${encodeURIComponent(x.productId)}">${escHtml(x.product)} →</a>` : ""}
           </article>`).join("")
