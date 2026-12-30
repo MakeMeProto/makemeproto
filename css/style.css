@@ -5465,18 +5465,35 @@ section#reviews .rv__aside { font-size: 1.15rem; }
 section#reviews .rv__panel { border: 0; box-shadow: none; }
 .pdp__more .pqa__ask { border: 0; background: var(--white); border-radius: 18px; }
 
-/* top bar: the bulk offer, above the menu (scrolls away; the menu stays) */
-.topbar { background: var(--ink); color: var(--paper); font-size: .9rem; position: relative; z-index: 51; }
+/* top banner: the bulk offer, above the menu (scrolls away; the menu stays) */
+.topbar { position: relative; z-index: 51; overflow: hidden; color: #141414;
+  background: radial-gradient(circle at 8% 120%, #ffd9cf 0 90px, transparent 91px), radial-gradient(circle at 92% -30%, #d7f4e8 0 110px, transparent 111px), linear-gradient(100deg, #fff1a8, #ffe6b8 55%, #ffd9cf); }
 .topbar[hidden] { display: none; }
-.topbar__in { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 42px; padding-block: 6px; }
-.topbar__txt { margin: 0; display: flex; align-items: center; gap: 10px; min-width: 0; }
-.topbar__hot { flex: none; background: #fff1a8; color: #141414; border-radius: 99px; padding: 3px 11px; font-weight: 800; }
-.topbar__more { opacity: .9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.topbar__cta { flex: none; background: var(--accent); color: #fff; border-radius: 99px; padding: 5px 14px; font-weight: 800; text-decoration: none; white-space: nowrap; }
-.topbar__cta:hover { filter: brightness(1.06); }
-.topbar__x { flex: none; width: 32px; height: 32px; border: 0; border-radius: 50%; background: rgba(255,255,255,.1); color: inherit; cursor: pointer; font-size: .85rem; }
-.topbar__x:hover { background: rgba(255,255,255,.2); }
-.topbar a:focus-visible, .topbar button:focus-visible { outline: 2px solid #fff1a8; outline-offset: 2px; }
-@media (max-width: 720px) { .topbar__more { display: none; } .topbar__in { justify-content: space-between; gap: 8px; } .topbar { font-size: .84rem; } }
+.topbar::before { content: ""; position: absolute; inset: 0; background-image: radial-gradient(rgba(255,90,31,.18) 1.4px, transparent 1.6px); background-size: 14px 14px; pointer-events: none; }
+.topbar__in { position: relative; display: flex; align-items: center; gap: 16px; min-height: 92px; padding-block: 10px; }
+.topbar__proto { flex: none; width: 70px; height: 64px; margin-bottom: -16px; align-self: flex-end; animation: topbarBob 3s ease-in-out infinite; }
+@keyframes topbarBob { 50% { transform: translateY(-4px) rotate(-3deg); } }
+.topbar__txt { flex: 1; min-width: 0; }
+.topbar__txt p { margin: 0; }
+.topbar__hot { font: 900 clamp(1.25rem, 2.4vw, 1.75rem)/1.1 var(--f-display); letter-spacing: -.02em; }
+.topbar__hot mark { background: #FF5A1F; color: #fff; border-radius: 12px; padding: 0 .3em; margin-left: .1em; display: inline-block; transform: rotate(-2deg); }
+.topbar__more { margin-top: 4px !important; font-size: .98rem; color: #3a3a38; }
+.topbar__sticker { flex: none; width: 62px; height: 62px; border-radius: 50%; background: #fffdf8; display: grid; place-items: center; text-align: center;
+  font: 800 .78rem/1.05 var(--f-display); color: #c73f0c; transform: rotate(10deg); box-shadow: 0 6px 16px rgba(199,63,12,.15); }
+.topbar__cta { flex: none; background: #141414; color: #fff; border-radius: 99px; padding: 12px 20px; font-weight: 800; text-decoration: none; white-space: nowrap; transition: transform .15s; }
+.topbar__cta:hover { transform: translateY(-2px); }
+.topbar__x { position: absolute; top: 8px; right: 0; width: 30px; height: 30px; border: 0; border-radius: 50%; background: rgba(255,253,248,.75); color: #141414; cursor: pointer; font-size: .8rem; }
+.topbar__x:hover { background: #fffdf8; }
+.topbar a:focus-visible, .topbar button:focus-visible { outline: 3px solid #141414; outline-offset: 2px; }
+.topbar__in { padding-right: 40px; }
+@media (max-width: 720px) {
+  .topbar__in { gap: 10px; min-height: 0; padding: 10px 36px 10px 16px; flex-wrap: wrap; }
+  .topbar__proto { width: 52px; height: 48px; margin-bottom: 0; align-self: center; }
+  .topbar__txt { flex-basis: calc(100% - 70px); }
+  .topbar__more { font-size: .82rem; }
+  .topbar__sticker { display: none; }
+  .topbar__cta { margin-left: 62px; padding: 8px 16px; font-size: .88rem; }
+}
+@media (prefers-reduced-motion: reduce) { .topbar__proto { animation: none; } }
 .bulk__rate { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 14px; }
 .bulk__rate b { background: var(--accent); color: #fff; border-radius: 99px; padding: 6px 14px; font: 800 1.15rem var(--f-display); }

@@ -292,7 +292,9 @@ function initTopBar() {
     const b = (siteCfg() || {}).bar;
     if (!b) return;                                  // the app never changed it: keep the words in the page
     if (b.on === false) { bar.hidden = true; return; }
-    put($(".topbar__hot", bar), b.hot); put($(".topbar__more", bar), b.text);
+    const hot = $(".topbar__hot", bar);
+    if (hot && b.hot != null) { hot.removeAttribute("data-hi"); hot.innerHTML = escHtml(b.hot).replace(/(₹\s?[\d.,]+(?:\s?\/\s?(?:g|gm|gram|piece|pc))?)/i, "<mark>$1</mark>"); hot.hidden = !b.hot; }
+    put($(".topbar__more", bar), b.text);
     const cta = $(".topbar__cta", bar);
     if (b.cta) { cta.innerHTML = ""; cta.textContent = b.cta; }
     const link = LINKS[b.link] || (/^(https:\/\/|[a-z-]+\.html)/.test(b.link || "") ? b.link : "");

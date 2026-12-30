@@ -2621,7 +2621,7 @@ const SITE = {
   faqs: [],                                    // [{ topic, q, a }] added to the Guide page FAQs
   holidays: [],                                // [{ from: "2026-11-01", to: "2026-11-05", label: "Diwali" }]: closed, delivery dates skip them
   // the thin bar at the very top of every page. link: bulk | shop | pricing | contact, a page like "gift-cards.html", or an https:// address
-  bar: { on: true, hot: "Bulk from ₹3/g", text: "Most affordable custom 3D printing, premium quality", cta: "🏭 Get a bulk quote", link: "bulk" },
+  bar: { on: true, hot: "Bulk orders from ₹3/g", text: "Most affordable custom 3D printing, with premium quality", cta: "🏭 Get a bulk quote", link: "bulk" },
   contact: { whatsapp: "918487072210", phone: "+91 84870 72210", phone2: "916376364161", email: "contact@makemeproto.com",
     hours: "Mon–Sat, 10 am – 7 pm", address: "", instagram: "makemeproto" },
 };
