@@ -30,10 +30,25 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700;800;900&family=Red+Hat+Text:wght@400;500;600;700&family=Google+Sans:wght@400;500;700&family=Caveat:wght@500;700&family=Kalam:wght@700&display=swap" rel="stylesheet">
   <script>/* theme before first paint: no flash of the default colours (main.js keeps this in sync) */try{var h=document.documentElement,t=JSON.parse(localStorage.getItem("mmp-look")||"null"),q=/[?&]season=([a-z]+)/.exec(location.search),s=q?(q[1]=="off"?"":q[1]):(sessionStorage.getItem("mmp-season")||(t&&t.season)||"");if(t&&t.theme&&t.theme!="filament"&&t.theme!="custom")h.setAttribute("data-theme",t.theme);if(t&&t.vars&&!s)for(var k in t.vars)h.style.setProperty(k,t.vars[k]);if(s)h.setAttribute("data-season",s)}catch(e){}</script>
-  <link rel="stylesheet" href="css/style.css?v=20261230b">
+  <link rel="stylesheet" href="css/style.css?v=20261230l">
 </head>
 <body data-page="shipping">
   <!-- @layout:nav -->
+  <!-- ===== TOP BANNER: the bulk offer, changed from the app (More → Website → Look & pages → Top banner) ===== -->
+  <aside class="topbar" id="topbar" aria-label="Bulk order offer">
+    <div class="wrap topbar__in">
+      <svg class="topbar__proto" viewBox="0 0 124 112" aria-hidden="true"><ellipse class="topbar__shadow" cx="60" cy="106" rx="30" ry="4" fill="#141414" opacity=".1"/><g class="topbar__body"><path d="M98 28 112 16v62l-14 14Z" fill="#c73f0c"/><path d="M22 28 36 16h76L98 28Z" fill="#FF9C79"/><rect x="22" y="28" width="76" height="64" rx="7" fill="#FF5A1F"/><path d="M22 48h76M22 68h76" stroke="#c73f0c" stroke-width="2" opacity=".45"/><g class="topbar__eyes"><circle cx="46" cy="52" r="10" fill="#fff"/><circle cx="48" cy="53" r="4.5" fill="#141414"/><circle cx="74" cy="52" r="10" fill="#fff"/><circle cx="76" cy="53" r="4.5" fill="#141414"/></g><circle cx="36" cy="70" r="5" fill="#ffb3a0"/><circle cx="84" cy="70" r="5" fill="#ffb3a0"/><path d="M50 72q10 9 20 0" stroke="#141414" stroke-width="3.5" fill="none" stroke-linecap="round"/><path d="M22 62c-10-4-15-16-12-28" stroke="#c73f0c" stroke-width="5" fill="none" stroke-linecap="round"/><path class="topbar__wave" d="M98 62c10-4 15-16 12-28" stroke="#c73f0c" stroke-width="5" fill="none" stroke-linecap="round"/></g></svg>
+      <p class="topbar__tag">₹3/g</p>
+      <div class="topbar__txt">
+        <p class="topbar__title" data-hi="Bulk prints, shehar mein &lt;mark&gt;sabse kam price&lt;/mark&gt; par">Bulk prints at <mark>the lowest price</mark> in town</p>
+        <ul class="topbar__pts"><li data-hi="Sabse affordable, premium quality">Most affordable, premium quality</li><li data-hi="10+ pieces">10+ pieces</li><li data-hi="Aapka logo ya naam">Your logo or name</li><li data-hi="Poore India mein delivery">Pan-India delivery</li></ul>
+      </div>
+      <span class="topbar__ask hand" aria-hidden="true" data-hi="poochho →">ask us →</span>
+      <a class="topbar__cta" href="pricing.html#bulk"><span data-hi="Bulk quote lo">Get a bulk quote</span></a>
+      <button type="button" class="topbar__x" aria-label="Hide this offer">✕</button>
+    </div>
+  </aside>
+  <script>/* hide before first paint if switched off in the app, already closed, or at checkout */try{(function(){var e=document.getElementById("topbar"),c=JSON.parse(localStorage.getItem("mmp-shop")||"null"),b=c&&c.d&&c.d.site&&c.d.site.bar,x=JSON.parse(localStorage.getItem("mmp-bar-x")||"null"),k=b?[b.tag,b.title,b.mark].join("|"):"";if((b&&b.on===false)||/(checkout|order-success)/.test(location.pathname)||(x&&x.k===k&&Date.now()-x.t<2592e5))e.hidden=true})()}catch(e){}</script>
   <!-- ===== NAV ===== -->
   <header class="nav" id="top">
     <div class="wrap nav__inner">
@@ -182,7 +197,7 @@
             <span class="logo__text">make<b>me</b>proto</span>
             <svg class="logo__fil" viewBox="0 0 200 24" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M3 2c0 10 6 15 22 15 30 0 60-5 100-5 30 0 50 2 60 6 6 2 10-4 4-6s-8 6 8 8"/></svg>
           </a>
-          <p class="footer__tag">MakeMeProto: 3D Design &amp; Printing Services<br><b data-hi="Socho. Design Karo. Print Karo.">Think it. Design it. Print it.</b></p>
+          <p class="footer__tag">MakeMeProto: <span data-hi="sabse affordable custom 3D printing, premium quality">the most affordable custom 3D printing, with premium quality</span><br><b data-hi="Socho. Design Karo. Print Karo.">Think it. Design it. Print it.</b></p>
         <p class="footer__made hand">Made with ☕ + PLA by two friends in <span data-city>Ahmedabad</span>.</p>
         <div class="footer__social" aria-label="Follow MakeMeProto">
           <a href="https://www.linkedin.com/company/makemeproto" target="_blank" rel="noopener" aria-label="MakeMeProto on LinkedIn"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4.98 3.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5ZM3 9.5h4V21H3V9.5Zm7 0h3.8v1.6h.06c.53-1 1.84-2.06 3.79-2.06 4.05 0 4.8 2.67 4.8 6.13V21h-4v-5.1c0-1.22-.02-2.79-1.7-2.79-1.7 0-1.96 1.33-1.96 2.7V21h-4V9.5Z"/></svg></a>
@@ -280,9 +295,9 @@
   <a href="#" class="wa-float" data-wa="General question|I have a 3D printing question." aria-label="Chat on WhatsApp">
     <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-2-1.2 7.5 7.5 0 0 1-1.4-1.7c-.1-.2 0-.4.1-.5l.4-.4.2-.4v-.4l-.8-1.9c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.1 5.1 0 0 0 1.1 2.7 11.6 11.6 0 0 0 4.4 3.9c1.6.7 2.3.8 3.1.6a2.7 2.7 0 0 0 1.8-1.2 2.2 2.2 0 0 0 .1-1.3c0-.1-.2-.2-.5-.3Z"/></svg>
   </a>
-  <script src="js/cart.js?v=20261230b" defer></script>
+  <script src="js/cart.js?v=20261230l" defer></script>
   <!-- @end -->
 
-  <script src="js/main.js?v=20261230b"></script>
+  <script src="js/main.js?v=20261230l"></script>
 </body>
 </html>

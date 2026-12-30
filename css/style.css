@@ -5464,3 +5464,67 @@ section#reviews .rv__aside { font-size: 1.15rem; }
 /* soft filled boxes, no ink outlines */
 section#reviews .rv__panel { border: 0; box-shadow: none; }
 .pdp__more .pqa__ask { border: 0; background: var(--white); border-radius: 18px; }
+
+/* top banner: the bulk offer on white, with a price tag and Proto, above the menu (scrolls away; the menu stays) */
+.topbar { position: relative; z-index: 51; background: #fffdf8; color: #141414; box-shadow: 0 1px 0 var(--line); }
+.topbar[hidden] { display: none; }
+.topbar__in { position: relative; display: flex; align-items: center; gap: 20px; padding-block: 12px; padding-right: 44px; }
+.topbar p { margin: 0; }
+.topbar__proto { flex: none; width: 70px; height: 64px; overflow: visible; }
+.topbar__body { animation: topbarBob 2.6s ease-in-out infinite; transform-origin: 60px 92px; }
+.topbar__shadow { animation: topbarShadow 2.6s ease-in-out infinite; transform-origin: 60px 106px; }
+.topbar__eyes { animation: topbarBlink 4.5s infinite; transform-origin: 60px 52px; }
+.topbar__wave { animation: topbarWave 1.3s ease-in-out infinite; transform-origin: 98px 62px; }
+@keyframes topbarBob { 50% { transform: translateY(-5px) rotate(-3deg); } }
+@keyframes topbarShadow { 50% { transform: scaleX(.8); opacity: .06; } }
+@keyframes topbarBlink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
+@keyframes topbarWave { 50% { transform: rotate(-22deg); } }
+.topbar__tag { flex: none; position: relative; background: var(--accent); color: #fff; font: 900 clamp(1.5rem, 2.6vw, 2.1rem)/1 var(--f-display); letter-spacing: -.02em;
+  padding: 10px 20px 10px 30px; border-radius: 10px 16px 16px 10px; transform: rotate(-6deg); clip-path: polygon(14px 0, 100% 0, 100% 100%, 14px 100%, 0 50%);
+  animation: topbarSwing 3.2s ease-in-out infinite; transform-origin: 8px 50%; }
+@keyframes topbarSwing { 50% { transform: rotate(-2deg); } }
+.topbar__tag::after { content: ""; position: absolute; left: 14px; top: 50%; width: 9px; height: 9px; margin-top: -4.5px; border-radius: 50%; background: #fffdf8; }
+.topbar__txt { flex: 1; min-width: 0; }
+.topbar__title { font: 900 clamp(1.1rem, 2.1vw, 1.55rem)/1.15 var(--f-display); letter-spacing: -.01em; }
+.topbar__title mark { background: none; color: var(--accent); }
+.topbar__pts { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; }
+.topbar__pts li { background: var(--paper); border-radius: 99px; padding: 4px 11px; font-size: .8rem; font-weight: 700; color: #3a3a38; }
+.topbar__pts li::before { content: "✓ "; color: #1F9D6B; }
+.topbar__pts:empty { display: none; }
+.topbar__ask { flex: none; font-size: 1.35rem; color: var(--accent-ink, #c73f0c); transform: rotate(-4deg); }
+.topbar__cta { flex: none; background: var(--accent); color: #fff; border-radius: 99px; padding: 12px 22px; font-weight: 800; text-decoration: none; white-space: nowrap; transition: transform .15s; }
+.topbar__cta:hover { transform: translateY(-2px); }
+.topbar__x { position: absolute; top: 50%; right: 0; margin-top: -15px; width: 30px; height: 30px; border: 0; border-radius: 50%; background: var(--paper); color: #141414; cursor: pointer; font-size: .8rem; }
+.topbar__x:hover { background: var(--line); }
+.topbar a:focus-visible, .topbar button:focus-visible { outline: 3px solid #141414; outline-offset: 2px; }
+@media (max-width: 1360px) { .topbar__pts li:nth-child(4) { display: none; } }
+@media (max-width: 1000px) { .topbar__ask { display: none; } }
+@media (max-width: 640px) {
+  /* phones: Proto · price tag · close on top, the big line, then the button with the chips beside it */
+  .topbar__in { display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: "proto tag x" "txt txt txt" "cta cta cta";
+    align-items: center; gap: 6px 10px; padding-top: 10px; padding-bottom: 12px; padding-right: 0; }
+  .topbar__proto { grid-area: proto; width: 44px; height: 40px; }
+  .topbar__tag { grid-area: tag; justify-self: start; font-size: 1.2rem; padding: 6px 12px 6px 22px; }
+  .topbar__tag::after { left: 11px; width: 7px; height: 7px; margin-top: -3.5px; }
+  .topbar__x { grid-area: x; position: static; margin: 0; width: 32px; height: 32px; background: none; color: #8a867e; font-size: .95rem; }
+  .topbar__txt { grid-area: txt; }
+  .topbar__title { font-size: 1.05rem; text-wrap: balance; }
+  .topbar__pts { flex-wrap: nowrap; overflow: hidden; margin-top: 6px; gap: 5px; }
+  .topbar__pts li { flex: none; font-size: .72rem; padding: 3px 9px; }
+  .topbar__pts li:nth-child(n+3) { display: none; }
+  .topbar__cta { grid-area: cta; justify-self: stretch; text-align: center; margin-top: 4px; padding: 9px 16px; font-size: .9rem; }
+}
+@media (max-width: 380px) { .topbar__pts li:nth-child(n+2) { display: none; } }
+@media (prefers-reduced-motion: reduce) { .topbar__body, .topbar__shadow, .topbar__eyes, .topbar__wave, .topbar__tag { animation: none; } }
+.bulk__rate { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 14px; }
+.bulk__rate b { background: var(--accent); color: #fff; border-radius: 99px; padding: 6px 14px; font: 800 1.15rem var(--f-display); }
+/* the festive greeting under the big title: a straight sticky note with a strip of tape */
+.season-hi { position: relative; display: inline-block; margin: 22px 0 16px; padding: 12px 20px 10px; border-radius: 4px 4px 14px 4px; transform: none;
+  background: #fff1a8; color: #141414; font-size: 1.4rem; line-height: 1.2; box-shadow: 0 10px 20px rgba(20,20,20,.08), 0 2px 0 rgba(20,20,20,.04);
+  animation: seasonNote .5s cubic-bezier(.2,1.4,.4,1) both .3s; }
+.season-hi::before { content: ""; position: absolute; top: -9px; left: 50%; width: 56px; height: 18px; margin-left: -28px; border-radius: 2px; background: rgba(255,156,121,.55); }
+@keyframes seasonNote { from { transform: translateY(8px); opacity: 0; } }
+[data-theme="dark"] .season-hi, html.dark .season-hi { color: #141414; }
+.season-hi__t { margin: 0; }
+.season-hi .sfest-bar { margin: 6px 0 0; padding-top: 6px; border-top: 1px solid rgba(20,20,20,.1); }
+.season-hi .sfest__by { font-family: var(--f-body, "Red Hat Text", sans-serif); font-size: .85rem; font-weight: 600; color: #3a3a38; opacity: 1; display: flex; gap: 6px; align-items: center; margin: 0; }
