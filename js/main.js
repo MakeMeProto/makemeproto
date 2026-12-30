@@ -287,7 +287,7 @@ function initTopBar() {
   if (!bar) return;
   const key = (b) => b ? [b.hot, b.text].join("|") : "";
   const LINKS = { bulk: "pricing.html#bulk", shop: "shop.html", pricing: "pricing.html#quote", contact: "contact.html" };
-  const put = (el, v) => { if (!el || !v) return; el.removeAttribute("data-hi"); el.textContent = v; };
+  const put = (el, v) => { if (!el || v == null) return; el.removeAttribute("data-hi"); el.textContent = v; el.hidden = !v; };
   const apply = () => {
     const b = (siteCfg() || {}).bar;
     if (!b) return;                                  // the app never changed it: keep the words in the page

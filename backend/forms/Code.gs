@@ -2620,13 +2620,16 @@ const SITE = {
   work: [],                                    // Media post IDs shown in "What we can make" on the Services page
   faqs: [],                                    // [{ topic, q, a }] added to the Guide page FAQs
   holidays: [],                                // [{ from: "2026-11-01", to: "2026-11-05", label: "Diwali" }]: closed, delivery dates skip them
+  // the thin bar at the very top of every page. link: bulk | shop | pricing | contact, a page like "gift-cards.html", or an https:// address
+  bar: { on: true, hot: "Bulk from ₹3/g", text: "Most affordable custom 3D printing, premium quality", cta: "🏭 Get a bulk quote", link: "bulk" },
   contact: { whatsapp: "918487072210", phone: "+91 84870 72210", phone2: "916376364161", email: "contact@makemeproto.com",
     hours: "Mon–Sat, 10 am – 7 pm", address: "", instagram: "makemeproto" },
 };
 function siteSettings_() {
   let saved = {};
   try { saved = JSON.parse(PropertiesService.getScriptProperties().getProperty("SITE_SETTINGS") || "{}"); } catch (e) { saved = {}; }
-  return Object.assign({}, SITE, saved, { home: Object.assign({}, SITE.home, saved.home || {}), contact: Object.assign({}, SITE.contact, saved.contact || {}) });
+  return Object.assign({}, SITE, saved, { home: Object.assign({}, SITE.home, saved.home || {}), contact: Object.assign({}, SITE.contact, saved.contact || {}),
+    bar: Object.assign({}, SITE.bar, saved.bar || {}) });
 }
 // pure: tidy what the app sends
 function checkSite(d) {
@@ -2648,7 +2651,12 @@ function checkSite(d) {
   if (phone2 && !/^\d{10,15}$/.test(phone2)) return { ok: false, error: "phone2", message: "The second number needs the country code too, or leave it empty." };
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, error: "email", message: "That email doesn't look right." };
   const season = SITE_SEASONS.indexOf(String(d.season)) >= 0 ? String(d.season) : "off";
-  return { ok: true, settings: { theme: theme, themeUntil: theme === "filament" ? "" : day(d.themeUntil), accent: theme === "custom" ? accent : "",
+  const b = d.bar || {}, one = (x, n) => clean(x, n).replace(/\n/g, " ");
+  const link = String(b.link || "bulk").trim();
+  if (!/^(bulk|shop|pricing|contact|[a-z0-9-]+\.html(#[\w-]+)?|https:\/\/\S+)$/i.test(link)) return { ok: false, error: "barLink", message: "The banner link should be one of the pages or start with https://" };
+  const bar = { on: b.on !== false, hot: one(b.hot, 30), text: one(b.text, 90), cta: one(b.cta, 30), link: link.slice(0, 200) };
+  if (bar.on && !bar.hot && !bar.text) return { ok: false, error: "bar", message: "Write something for the top banner, or turn it off." };
+  return { ok: true, settings: { bar: bar, theme: theme, themeUntil: theme === "filament" ? "" : day(d.themeUntil), accent: theme === "custom" ? accent : "",
     season: season, seasonUntil: season === "off" || season === "auto" ? "" : day(d.seasonUntil), seasonFx: d.seasonFx !== false,
     seasonOffer: clean(d.seasonOffer, 30).toUpperCase().replace(/[^A-Z0-9_-]/g, ""),
     home: { tagline: clean(home.tagline, 160).replace(/\n/g, " "), offer: clean(home.offer, 90).replace(/\n/g, " "), featured: featured },
@@ -2671,7 +2679,8 @@ function publicSite(set, media, now) {
   const season = set.season && set.season !== "off" && !(set.seasonUntil && today > set.seasonUntil) ? set.season : "";
   return { theme: theme, accent: theme === "custom" ? set.accent || "" : "", season: season, seasonFx: set.seasonFx !== false, seasonOffer: season ? set.seasonOffer || "" : "", home: set.home,
     work: (set.work || []).map((id) => byId[id]).filter((m) => m && m.kind !== "video" && m.thumb).map((m) => ({ thumb: m.thumb, url: m.url, title: m.title, caption: m.caption })),
-    faqs: set.faqs || [], holidays: (set.holidays || []).filter((h) => h.to >= today), contact: set.contact };
+    faqs: set.faqs || [], holidays: (set.holidays || []).filter((h) => h.to >= today), contact: set.contact,
+    bar: set.bar && set.bar.on !== false ? { on: true, hot: set.bar.hot, text: set.bar.text, cta: set.bar.cta, link: set.bar.link } : { on: false } };
 }
 // pure: a date n days after start, not counting closed days (holidays: [{ from, to }])
 function addDaysSkipping(start, n, holidays) {
@@ -2691,6 +2700,7 @@ function adminSite_(ss) {
     media: siteWorkMedia_(ss).map((m) => ({ id: m.id, title: m.title, thumb: m.thumb, website: m.website })) };
 }
 function adminSaveSite_(d) {
+  if (d && d.settings && !d.settings.bar) d.settings.bar = siteSettings_().bar;   // an older app that doesn't know the top banner: keep it as it is
   const c = checkSite(d && d.settings);
   if (!c.ok) return c;
   PropertiesService.getScriptProperties().setProperty("SITE_SETTINGS", JSON.stringify(c.settings));
