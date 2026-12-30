@@ -363,8 +363,8 @@
     if (q && q.couponBox === false && !on) return "";   // no live coupons: no coupon box
     return `<div class="ccoupon">
       ${on ? `<div class="ccoupon__on"><span aria-hidden="true">🏷️</span><div><b class="mono">${esc(code)}</b><small>${esc(q.coupon.message)} · −${inr(q.coupon.off)}</small></div><button type="button" class="cline__remove" data-coupon-off>${"Remove"}</button></div>`
-        : `<form class="ccoupon__form" data-coupon-form novalidate><label class="sr-only" for="couponIn">${"Coupon code"}</label>
-            <input id="couponIn" class="mono" type="text" maxlength="30" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="${"Coupon code"}" value="${esc(msg && msg.code || "")}">
+        : `<form class="ccoupon__form" data-coupon-form novalidate><label class="sr-only" for="couponIn">${"Coupon or gift card code"}</label>
+            <input id="couponIn" class="mono" type="text" maxlength="30" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="${"Coupon or gift card code"}" value="${esc(msg && msg.code || "")}">
             <button type="submit" class="btn btn--ghost btn--sm">${"Apply"}</button></form>`}
       ${q && q.testMode && !on ? `<p class="ccoupon__test"><span>🧪 ${"Test coupons"}:</span>${["TEST10", "TEST200", "TESTBIG"].map((c) => `<button type="button" class="ccoupon__chip mono" data-try="${c}">${c}</button>`).join("")}</p>` : ""}
       ${msg && msg.text ? `<p class="ccoupon__msg${msg.bad ? " is-error" : ""}">${esc(msg.text)}</p>` : ""}
