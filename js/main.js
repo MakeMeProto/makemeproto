@@ -285,19 +285,25 @@ function applyConfig() {
 function initTopBar() {
   const bar = $("#topbar");
   if (!bar) return;
-  const key = (b) => b ? [b.hot, b.text].join("|") : "";
+  const key = (b) => b ? [b.tag, b.title, b.mark].join("|") : "";
   const LINKS = { bulk: "pricing.html#bulk", shop: "shop.html", pricing: "pricing.html#quote", contact: "contact.html" };
   const put = (el, v) => { if (!el || v == null) return; el.removeAttribute("data-hi"); el.textContent = v; el.hidden = !v; };
   const apply = () => {
     const b = (siteCfg() || {}).bar;
     if (!b) return;                                  // the app never changed it: keep the words in the page
     if (b.on === false) { bar.hidden = true; return; }
-    const hot = $(".topbar__hot", bar);
-    if (hot && b.hot != null) { hot.removeAttribute("data-hi"); hot.innerHTML = escHtml(b.hot).replace(/(₹\s?[\d.,]+(?:\s?\/\s?(?:g|gm|gram|piece|pc))?)/i, "<mark>$1</mark>"); hot.hidden = !b.hot; }
-    put($(".topbar__more", bar), b.text);
+    put($(".topbar__tag", bar), b.tag);
+    const title = $(".topbar__title", bar);
+    if (title && b.title != null) {   // the words picked in the app as "in orange" get the highlight
+      title.removeAttribute("data-hi"); title.hidden = !b.title;
+      const t = escHtml(b.title), m = escHtml(b.mark || "");
+      title.innerHTML = m && t.includes(m) ? t.replace(m, `<mark>${m}</mark>`) : t;
+    }
+    const pts = $(".topbar__pts", bar);
+    if (pts && Array.isArray(b.points)) pts.innerHTML = b.points.filter(Boolean).map((x) => `<li>${escHtml(x)}</li>`).join("");
     const cta = $(".topbar__cta", bar);
     if (b.cta) { cta.innerHTML = ""; cta.textContent = b.cta; }
-    const link = LINKS[b.link] || (/^(https:\/\/|[a-z-]+\.html)/.test(b.link || "") ? b.link : "");
+    const link = LINKS[b.link] || (/^(https:\/\/|[a-z0-9-]+\.html)/.test(b.link || "") ? b.link : "");
     if (link) cta.href = link;
     if (/^https:/.test(link)) { cta.target = "_blank"; cta.rel = "noopener"; }
   };
