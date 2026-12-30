@@ -5528,3 +5528,53 @@ section#reviews .rv__panel { border: 0; box-shadow: none; }
 .season-hi__t { margin: 0; }
 .season-hi .sfest-bar { margin: 6px 0 0; padding-top: 6px; border-top: 1px solid rgba(20,20,20,.1); }
 .season-hi .sfest__by { font-family: var(--f-body, "Red Hat Text", sans-serif); font-size: .85rem; font-weight: 600; color: #3a3a38; opacity: 1; display: flex; gap: 6px; align-items: center; margin: 0; }
+
+/* ---------- Review page (review.html): one link per order, rate everything at once ---------- */
+.orv { padding-top: clamp(40px, 6vw, 72px); }
+.orv__wrap { max-width: 680px; }
+.orv__head { text-align: center; margin-bottom: 26px; }
+.orv__ref { display: inline-block; margin: 0 0 10px; padding: 6px 14px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 12%, var(--white)); color: var(--accent-ink); font-size: .8rem; font-weight: 700; letter-spacing: .06em; }
+.orv__h { font-size: clamp(1.9rem, 5vw, 2.8rem); font-weight: 900; margin: 0 0 8px; }
+.orv__sub { margin: 0; color: var(--ink-2); }
+.orv__sub .hand { color: var(--accent-ink); font-size: 1.3rem; margin-left: 4px; }
+.orv__card { position: relative; background: var(--white); border-radius: 26px; padding: clamp(20px, 4vw, 32px); box-shadow: var(--shadow); }
+.orv__card::before { content: ""; position: absolute; top: -12px; left: 50%; width: 96px; height: 24px; margin-left: -48px; background: rgba(255,241,168,.9); border-radius: 4px; transform: rotate(-3deg); }
+.orv__items { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.orv__item { display: grid; grid-template-columns: 64px 1fr; gap: 4px 14px; align-items: center; padding: 14px; border-radius: 20px; background: var(--paper); transform: rotate(var(--tilt, 0deg)); transition: transform .25s; }
+.orv__item:hover { transform: none; }
+.orv__item:nth-child(3n+2) { background: color-mix(in srgb, var(--mint) 10%, var(--paper)); }
+.orv__item:nth-child(3n) { background: color-mix(in srgb, var(--accent) 8%, var(--paper)); }
+.orv__thumb { grid-row: span 2; width: 64px; height: 64px; border-radius: 16px; object-fit: cover; background: var(--white); }
+.orv__thumb--none { display: grid; place-items: center; font-size: 1.8rem; }
+.orv__what b { display: block; font-family: var(--f-display); font-weight: 800; line-height: 1.2; }
+.orv__what small { color: var(--muted); font-size: .84rem; }
+.orv__rate { display: flex; align-items: center; gap: 4px 10px; flex-wrap: wrap; }
+.orv__rate .rv__pick button { font-size: 1.9rem; }
+.orv__rate .rv__mood { font-size: 1.3rem; }
+.orv__item.is-done { opacity: .75; }
+.orv__done { margin: 0; color: var(--mint); font-size: 1.3rem; font-weight: 700; }
+.orv__more { margin-top: 22px; animation: orvIn .35s ease; }
+.orv__q { margin: 0 0 10px; font-weight: 700; }
+.orv__q em, .orv__note em { font-style: normal; font-weight: 500; font-size: .84rem; color: var(--muted); }
+.orv__chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+.orv__note { font-size: .86rem; color: var(--ink-2); margin: 0 0 12px; }
+.orv__send { margin-top: 4px; }
+.orv__card--msg, .orv__card--thanks { text-align: center; }
+.orv__big { font-size: 4rem; line-height: 1; margin: 8px 0 12px; }
+.orv__bounce { animation: orvBounce 1.2s ease 2; }
+.orv__google { margin: 22px auto 0; max-width: 440px; padding: 20px; border-radius: 20px; background: color-mix(in srgb, #4285F4 8%, var(--paper)); }
+.orv__google p { margin: 0 0 12px; }
+.orv__fav { font-size: 1.6rem; color: var(--accent-ink); transform: rotate(-2deg); }
+.orv__gbtn { display: inline-flex; align-items: center; gap: 10px; background: var(--white); }
+.orv__gbtn .gicon { width: 20px; height: 20px; }
+.orv__gtip { margin: 10px 0 0 !important; color: var(--mint); font-weight: 700; font-size: .9rem; }
+.orv__actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin: 24px 0 0; }
+@keyframes orvIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes orvBounce { 0%, 100% { transform: none; } 30% { transform: translateY(-10px) rotate(-6deg); } 60% { transform: translateY(0) rotate(4deg); } }
+@media (max-width: 520px) {
+  .orv__item { grid-template-columns: 52px 1fr; transform: none; }
+  .orv__thumb { width: 52px; height: 52px; grid-row: span 1; }
+  .orv__rate { grid-column: 1 / -1; }
+  .orv__rate .rv__pick button { font-size: 2rem; }
+}
+@media (prefers-reduced-motion: reduce) { .orv__item, .orv__bounce, .orv__more { transform: none; animation: none; } }
