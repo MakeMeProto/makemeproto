@@ -5518,3 +5518,10 @@ section#reviews .rv__panel { border: 0; box-shadow: none; }
 @media (prefers-reduced-motion: reduce) { .topbar__body, .topbar__shadow, .topbar__eyes, .topbar__wave, .topbar__tag { animation: none; } }
 .bulk__rate { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 14px; }
 .bulk__rate b { background: var(--accent); color: #fff; border-radius: 99px; padding: 6px 14px; font: 800 1.15rem var(--f-display); }
+/* the festive greeting under the big title: a straight sticky note with a strip of tape */
+.season-hi { position: relative; display: inline-block; margin: 22px 0 8px; padding: 12px 20px 10px; border-radius: 4px 4px 14px 4px; transform: none;
+  background: #fff1a8; color: #141414; font-size: 1.4rem; line-height: 1.2; box-shadow: 0 10px 20px rgba(20,20,20,.08), 0 2px 0 rgba(20,20,20,.04);
+  animation: seasonNote .5s cubic-bezier(.2,1.4,.4,1) both .3s; }
+.season-hi::before { content: ""; position: absolute; top: -9px; left: 50%; width: 56px; height: 18px; margin-left: -28px; border-radius: 2px; background: rgba(255,156,121,.55); }
+@keyframes seasonNote { from { transform: translateY(8px); opacity: 0; } }
+[data-theme="dark"] .season-hi, html.dark .season-hi { color: #141414; }
