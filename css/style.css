@@ -5420,12 +5420,19 @@ button.fitg { width: calc(100% - 8px); font: inherit; text-align: left; cursor: 
 .fitpop__stamp { width: 100px; height: 100px; }
 .fitpop__stamp b { font-size: 1.35rem; }
 
-/* product page: feature list in the description */
-.pdp__feat { margin: 10px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; }
-.pdp__feat li { position: relative; padding: 10px 12px 10px 40px; border-radius: 14px; background: var(--white); line-height: 1.5; color: var(--ink-2); }
-.pdp__feat li::before { content: "✦"; position: absolute; left: 14px; top: 10px; color: var(--accent); font-weight: 900; }
+/* product page: feature list in the description, one tidy panel */
+.pdp__feat { margin: 12px 0 0; padding: 4px 16px; list-style: none; border-radius: 18px; background: var(--white); }
+.pdp__feat li { position: relative; padding: 12px 0 12px 28px; line-height: 1.5; color: var(--ink-2); font-size: .95rem; }
+.pdp__feat li + li { border-top: 1px solid var(--line); }
+.pdp__feat li::before { content: "✦"; position: absolute; left: 2px; top: 12px; color: var(--accent); font-weight: 900; }
 .pdp__feat li b { display: block; color: var(--ink); font-weight: 800; }
 .pdp__lead:not(.is-open) .pdp__feat li:nth-child(n+4) { display: none; }
+/* product page: every section heading the same size */
+h2.pdp__h, .pdp__about h2.pdp__h { font: 800 1.35rem/1.2 var(--f-display); letter-spacing: -.01em; margin: 0 0 12px; }
+/* specifications: first seven rows, then "show all" */
+.pspec.is-folded tr:nth-child(n+8) { display: none; }
+.pspec.is-folded tr:nth-child(7) th, .pspec.is-folded tr:nth-child(7) td { border-bottom: 0; }
+.pdp__sec > .pdp__more-btn { margin-top: 10px; }
 
 /* product page: dimensions drawing */
 .pdim__fig { margin: 0; display: grid; grid-template-columns: 64px 1fr 64px; grid-template-rows: auto minmax(220px, 340px) auto;
@@ -5448,8 +5455,12 @@ button.fitg { width: calc(100% - 8px); font: inherit; text-align: left; cursor: 
 .pdim__parts { grid-area: parts; display: flex; flex-direction: column; }
 .pdim__parts > span { position: relative; display: flex; align-items: center; justify-content: center; min-height: 40px; }
 .pdim__parts > span + span i { background: var(--ink-2); } .pdim__parts > span + span i::before, .pdim__parts > span + span i::after { background: var(--ink-2); }
-.pdim__chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
-.pdim__chips span { background: var(--white); border-radius: 99px; padding: 7px 13px; font-size: .9rem; color: var(--ink-2); }
-.pdim__chips b { color: var(--ink); }
 .pdim__note { margin: 8px 0 0; font-size: .82rem; color: var(--muted); }
 @media (max-width: 560px) { .pdim__fig { grid-template-columns: 52px 1fr 52px; padding: 14px 8px; } .pdim__fig em { font-size: .78rem; padding: 3px 7px; } }
+/* product page: reviews follow the questions closely, not a whole section's gap apart */
+section#product.section { padding-bottom: 24px; }
+section#product + section#reviews.section { padding-top: 8px; }
+section#reviews .rv__aside { font-size: 1.15rem; }
+/* soft filled boxes, no ink outlines */
+section#reviews .rv__panel { border: 0; box-shadow: none; }
+.pdp__more .pqa__ask { border: 0; background: var(--white); border-radius: 18px; }

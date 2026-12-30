@@ -733,7 +733,7 @@
       const nice = (h) => h.toLowerCase().replace(/^./, (c) => c.toUpperCase()).replace(/\b[a-z0-9]+\b/g, (w) => KEEP[w] || w);
       const li = (l) => { const m = l.match(/^([^:]{3,42}):\s+(.+)$/); return m && m[1] === m[1].toUpperCase() ? `<li><b>${esc(nice(m[1]))}</b> ${esc(m[2])}</li>` : `<li>${esc(l)}</li>`; };
       const long = paras.join(" ").length > 220 || bul.length > 3;
-      return `<h2 class="pdp__abouth">${"About this design"}</h2><div class="pdp__lead${descOpen ? " is-open" : ""}">
+      return `<h2 class="pdp__h">${"About this design"}</h2><div class="pdp__lead${descOpen ? " is-open" : ""}">
         ${paras.length ? `<p id="pdpDesc">${paras.map(esc).join("<br><br>")}</p>` : ""}
         ${bul.length ? `<ul class="pdp__feat" id="pdpFeat">${bul.map(li).join("")}</ul>` : ""}
         ${long ? `<button type="button" class="pdp__more-btn" id="pdpDescMore" aria-expanded="${descOpen}" aria-controls="${paras.length ? "pdpDesc" : "pdpFeat"}">${descOpen ? "Show less" : "Read more"}</button>` : ""}</div>`;
@@ -746,14 +746,18 @@
       return { h: get(/^(total\s+)?height|^tall/i), w: get(/width|^(top\s+|upper\s+)?diameter/i, /base/i), d: get(/depth|length/i), base: get(/base.*(diameter|width)/i),
         top: get(/(shade|upper|top).*height/i), bottom: get(/(base|bottom|stand).*height/i) };
     }
+    // "16 × 15 cm", height first: for the size button and the specifications
+    function sizeLine() {
+      const d = dims(), n = (v) => String(v).replace(/\.0$/, "");
+      return [d.h, d.w, d.d].filter(Boolean).map(n).join(" × ") + " cm";
+    }
     // a drawing of the product with its sizes marked around the photo
     function dimsHtml() {
       const d = dims(); if (!d.h && !d.w) return "";
       const n = (v) => `${String(v).replace(/\.0$/, "")} cm`;
       const photo = (p.images || [])[0];
-      const chips = [d.h && `↕ ${"Height"} <b>${n(d.h)}</b>`, d.w && `↔ ${"Width"} <b>${n(d.w)}</b>`, d.d && `⤢ ${"Depth"} <b>${n(d.d)}</b>`, d.base && `◯ ${"Base"} <b>${n(d.base)}</b>`,
-        p.grams && `⚖️ ${"Weight"} <b>${Math.round(p.grams)} g</b>`].filter(Boolean);
-      return `<section class="pdp__sec pdim"><h2 class="pdp__h">${"Product dimensions"}</h2>
+      const chips = [d.d && `${"Depth"} <b>${n(d.d)}</b>`, p.grams && `${"Weight"} <b>${Math.round(p.grams)} g</b>`].filter(Boolean);
+      return `<section class="pdp__sec pdim" id="pdpDims"><h2 class="pdp__h">${"Product dimensions"}</h2>
         <figure class="pdim__fig">
           ${d.w ? `<span class="pdim__w"><i></i><em>${n(d.w)}</em></span>` : ""}
           ${d.h ? `<span class="pdim__h"><i></i><em>${n(d.h)}</em></span>` : ""}
@@ -761,24 +765,23 @@
           ${photo ? `<img src="${esc(lh(photo, 700))}" alt="${esc(p.title)}: size" loading="lazy">` : `<span class="pdim__ph" aria-hidden="true">📐</span>`}
           ${d.base ? `<span class="pdim__b"><i></i><em>${n(d.base)} ${"base"}</em></span>` : ""}
         </figure>
-        <p class="pdim__chips">${chips.map((c) => `<span>${c}</span>`).join("")}</p>
-        <p class="pdim__note">${"Each print can vary by a few millimetres."}</p></section>`;
+        <p class="pdim__note">${chips.length ? chips.join(" · ") + " · " : ""}${"each print can vary by a few millimetres."}</p></section>`;
     }
     // the specifications table: what the app filled in, then the basics every product has
     function specRows() {
-      const rows = (p.specs || []).map((x) => [x.k, x.v]);
+      const DIM = /^(height|width|depth|length|diameter|base diameter|base height|top part height|shade height)$/i;
+      const rows = (p.specs || []).filter((x) => !DIM.test(x.k.trim())).map((x) => [x.k, x.v]);
       const has = (k) => rows.some((r) => r[0].toLowerCase() === k.toLowerCase());
       const add = (k, v) => { if (v && !has(k)) rows.push([k, v]); };
-      add("Brand", "MakeMeProto");
-      add("Category", p.category);
+      const d = dims();
+      if (d.h || d.w) rows.unshift(["Size", `${sizeLine()} (${[d.h && "H", d.w && "W", d.d && "D"].filter(Boolean).join(" × ")})`]);
       add("Material", (p.materials || []).join(", "));
       add("Colours", (p.colours || []).map((c) => c.name).join(", "));
       add("Size", p.size);
       add("Weight", p.grams ? `${Math.round(p.grams)} g` : "");
-      add("Print time", p.hours ? `About ${p.hours} h` : "");
       add("Personalised", p.photoUpload ? "Printed from your photo" : p.personalise ? p.personalise : "");
+      add("Brand", "MakeMeProto");
       add("Made in", `${CONFIG.city || "Ahmedabad"}, India (3D printed to order)`);
-      add("Delivery", `About ${DELIVERY_DAYS} days`);
       return rows;
     }
     // the customer's photo, for products printed from a photo
@@ -900,7 +903,7 @@
             ${(p.options || []).length ? `<div class="ogroup"><p class="ogroup__label">${"Choose a size"}</p><div class="ogroup__chips">${chips(p.options, sel.option, "opt")}</div></div>` : ""}
             ${(p.materials || []).length > 1 ? `<div class="ogroup"><p class="ogroup__label">${"Choose a material"}</p><div class="ogroup__chips">${chips(p.materials, sel.material, "mat")}</div></div>` : ""}
             ${(p.colours || []).length ? `<div class="ogroup"><p class="ogroup__label">${"Colour"}: <b>${esc(sel.colour ? sel.colour.name : "")}</b></p><div class="ogroup__swatches">${p.colours.map((c, i) => `<button type="button" class="oswatch${sel.colour === c ? " is-on" : ""}" data-col="${i}" aria-pressed="${sel.colour === c}" title="${esc(c.name)}"><i class="cdot" style="--c:${esc(c.hex || "#8E8E8E")}"></i><span class="sr-only">${esc(c.name)}</span></button>`).join("")}</div></div>` : ""}
-            ${sizeCm() ? `<button type="button" class="pdp__sizebtn" id="pdpSize">📏 ${"Size guide: how big is it?"}</button>` : ""}
+            ${dims().h || dims().w ? `<button type="button" class="pdp__sizebtn" id="pdpSize">📏 ${sizeLine()} · ${"see dimensions"}</button>` : sizeCm() ? `<button type="button" class="pdp__sizebtn" id="pdpSize">📏 ${"Size guide: how big is it?"}</button>` : ""}
             ${p.photoUpload ? photoBox() : ""}
             ${p.personalise ? `<label class="field ogroup"><span>✏️ ${esc(p.personalise)}</span><input type="text" id="pdpText" maxlength="40" value="${esc(sel.text)}" placeholder="${"e.g. Aarav"}"></label>` : ""}
             ${wearable(p) ? headPicker() : ""}
@@ -941,14 +944,13 @@
           </form>
           <div class="pdp__about">
           ${p.description ? descHtml() : ""}
-          <ul class="pdp__facts">${[p.orders > 0 ? `<li>🔥 ${p.orders} ${p.orders === 1 ? "order so far" : "orders so far"}</li>` : "", `<li>🚚 ${p.stock > 0 ? "Ready to ship in 1–2 days" : p.stock === 0 ? `${"Made to order"} · ${ships(p)}` : ships(p)}</li>`, `<li>📍 ${"Printed fresh in"} ${esc(CONFIG.city)}</li>`].join("")}</ul>
-          ${(p.specs || []).length ? `<div class="pdp__hl"><p class="pdp__hlh mono">${"Highlights"}</p><ul>${p.specs.slice(0, 4).map((x) => `<li><span>${esc(x.k)}</span> ${esc(x.v)}</li>`).join("")}</ul></div>` : ""}
           </div>
 
           <div class="pdp__more">
             ${dimsHtml()}
             <section class="pdp__sec"><h2 class="pdp__h">${"Specifications"}</h2>
-              <table class="pspec"><tbody>${specRows().map(([k, v]) => `<tr><th scope="row">${esc(k)}</th><td>${esc(v)}</td></tr>`).join("")}</tbody></table>
+              <table class="pspec${specRows().length > 7 ? " is-folded" : ""}" id="pdpSpecs"><tbody>${specRows().map(([k, v]) => `<tr><th scope="row">${esc(k)}</th><td>${esc(v)}</td></tr>`).join("")}</tbody></table>
+              ${specRows().length > 7 ? `<button type="button" class="pdp__more-btn" id="pdpSpecMore" aria-expanded="false" aria-controls="pdpSpecs">${"Show all"} ${specRows().length} ${"details"}</button>` : ""}
             </section>
             <section class="pdp__sec pqa" data-qa="${esc(p.id)}"></section>
             <div class="pdp__actions">
@@ -1044,7 +1046,9 @@
       f.querySelectorAll("[data-mat]").forEach((b) => b.addEventListener("click", () => { sel.material = p.materials[+b.dataset.mat]; rerender(); }));
       f.querySelectorAll("[data-col]").forEach((b) => b.addEventListener("click", () => { sel.colour = p.colours[+b.dataset.col]; showColour(); paintPick(); }));
       $("#pdpPhoto")?.addEventListener("change", (e) => uploadPhoto(e.target.files && e.target.files[0]));
-      $("#pdpSize")?.addEventListener("click", sizeGuide);
+      $("#pdpSpecMore")?.addEventListener("click", (e) => { const t = $("#pdpSpecs"); const open = t.classList.toggle("is-folded") === false;
+        e.currentTarget.textContent = open ? "Show less" : `Show all ${specRows().length} details`; e.currentTarget.setAttribute("aria-expanded", String(open)); });
+      $("#pdpSize")?.addEventListener("click", () => { const d = $("#pdpDims"); if (d) d.scrollIntoView({ behavior: "smooth", block: "start" }); else sizeGuide(); });
       $("#pdpDescMore")?.addEventListener("click", (e) => {
         descOpen = !descOpen;
         e.currentTarget.closest(".pdp__lead").classList.toggle("is-open", descOpen);
