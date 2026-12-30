@@ -724,6 +724,46 @@
       document.body.appendChild(d); d.addEventListener("close", () => d.remove()); d.addEventListener("click", (e) => { if (e.target === d) d.close(); });
       d.showModal();
     }
+    // the description: plain paragraphs, and lines like "WARM LIGHT: soft glow..." or "• ..." become a feature list
+    function descHtml() {
+      const lines = String(p.description || "").split(/\n+/).map((x) => x.trim()).filter(Boolean);
+      const isBullet = (l) => /^[-•*]\s+/.test(l) || /^[A-Z0-9][A-Z0-9 &/'’+-]{2,40}:\s/.test(l);
+      const paras = lines.filter((l) => !isBullet(l)), bul = lines.filter(isBullet).map((l) => l.replace(/^[-•*]\s+/, ""));
+      const KEEP = { led: "LED", "3d": "3D", pla: "PLA", petg: "PETG", usb: "USB", uv: "UV", e27: "E27", diy: "DIY" };
+      const nice = (h) => h.toLowerCase().replace(/^./, (c) => c.toUpperCase()).replace(/\b[a-z0-9]+\b/g, (w) => KEEP[w] || w);
+      const li = (l) => { const m = l.match(/^([^:]{3,42}):\s+(.+)$/); return m && m[1] === m[1].toUpperCase() ? `<li><b>${esc(nice(m[1]))}</b> ${esc(m[2])}</li>` : `<li>${esc(l)}</li>`; };
+      const long = paras.join(" ").length > 220 || bul.length > 3;
+      return `<h2 class="pdp__abouth">${"About this design"}</h2><div class="pdp__lead${descOpen ? " is-open" : ""}">
+        ${paras.length ? `<p id="pdpDesc">${paras.map(esc).join("<br><br>")}</p>` : ""}
+        ${bul.length ? `<ul class="pdp__feat" id="pdpFeat">${bul.map(li).join("")}</ul>` : ""}
+        ${long ? `<button type="button" class="pdp__more-btn" id="pdpDescMore" aria-expanded="${descOpen}" aria-controls="${paras.length ? "pdpDesc" : "pdpFeat"}">${descOpen ? "Show less" : "Read more"}</button>` : ""}</div>`;
+    }
+    // sizes from the specs: "Height: 28.2 cm", "Width: 16 cm", "Base diameter: 10 cm", "Shade height: 20 cm"...
+    function dims() {
+      const cm = (v) => { const m = String(v || "").replace(",", ".").match(/(\d+(?:\.\d+)?)\s*(mm|cm|m\b)?/i); if (!m) return 0;
+        const u = (m[2] || "cm").toLowerCase(); return Math.round(Number(m[1]) / (u === "mm" ? 10 : u === "m" ? 0.01 : 1) * 10) / 10; };
+      const get = (re, not) => { const x = (p.specs || []).find((s) => re.test(s.k) && !(not && not.test(s.k))); return x ? cm(x.v) : 0; };
+      return { h: get(/^(total\s+)?height|^tall/i), w: get(/width|^(top\s+|upper\s+)?diameter/i, /base/i), d: get(/depth|length/i), base: get(/base.*(diameter|width)/i),
+        top: get(/(shade|upper|top).*height/i), bottom: get(/(base|bottom|stand).*height/i) };
+    }
+    // a drawing of the product with its sizes marked around the photo
+    function dimsHtml() {
+      const d = dims(); if (!d.h && !d.w) return "";
+      const n = (v) => `${String(v).replace(/\.0$/, "")} cm`;
+      const photo = (p.images || [])[0];
+      const chips = [d.h && `↕ ${"Height"} <b>${n(d.h)}</b>`, d.w && `↔ ${"Width"} <b>${n(d.w)}</b>`, d.d && `⤢ ${"Depth"} <b>${n(d.d)}</b>`, d.base && `◯ ${"Base"} <b>${n(d.base)}</b>`,
+        p.grams && `⚖️ ${"Weight"} <b>${Math.round(p.grams)} g</b>`].filter(Boolean);
+      return `<section class="pdp__sec pdim"><h2 class="pdp__h">${"Product dimensions"}</h2>
+        <figure class="pdim__fig">
+          ${d.w ? `<span class="pdim__w"><i></i><em>${n(d.w)}</em></span>` : ""}
+          ${d.h ? `<span class="pdim__h"><i></i><em>${n(d.h)}</em></span>` : ""}
+          ${d.top || d.bottom ? `<span class="pdim__parts">${d.top ? `<span style="flex:${d.top}"><i></i><em>${n(d.top)}</em></span>` : ""}${d.bottom ? `<span style="flex:${d.bottom}"><i></i><em>${n(d.bottom)}</em></span>` : ""}</span>` : ""}
+          ${photo ? `<img src="${esc(lh(photo, 700))}" alt="${esc(p.title)}: size" loading="lazy">` : `<span class="pdim__ph" aria-hidden="true">📐</span>`}
+          ${d.base ? `<span class="pdim__b"><i></i><em>${n(d.base)} ${"base"}</em></span>` : ""}
+        </figure>
+        <p class="pdim__chips">${chips.map((c) => `<span>${c}</span>`).join("")}</p>
+        <p class="pdim__note">${"Each print can vary by a few millimetres."}</p></section>`;
+    }
     // the specifications table: what the app filled in, then the basics every product has
     function specRows() {
       const rows = (p.specs || []).map((x) => [x.k, x.v]);
@@ -900,12 +940,13 @@
             </div>
           </form>
           <div class="pdp__about">
-          ${p.description ? `<h2 class="pdp__abouth">${"About this design"}</h2><div class="pdp__lead${descOpen ? " is-open" : ""}"><p id="pdpDesc">${esc(p.description).replace(/\n/g, "<br>")}</p>${p.description.length > 220 ? `<button type="button" class="pdp__more-btn" id="pdpDescMore" aria-expanded="${descOpen}" aria-controls="pdpDesc">${descOpen ? "Show less" : "Read more"}</button>` : ""}</div>` : ""}
+          ${p.description ? descHtml() : ""}
           <ul class="pdp__facts">${[p.orders > 0 ? `<li>🔥 ${p.orders} ${p.orders === 1 ? "order so far" : "orders so far"}</li>` : "", `<li>🚚 ${p.stock > 0 ? "Ready to ship in 1–2 days" : p.stock === 0 ? `${"Made to order"} · ${ships(p)}` : ships(p)}</li>`, `<li>📍 ${"Printed fresh in"} ${esc(CONFIG.city)}</li>`].join("")}</ul>
           ${(p.specs || []).length ? `<div class="pdp__hl"><p class="pdp__hlh mono">${"Highlights"}</p><ul>${p.specs.slice(0, 4).map((x) => `<li><span>${esc(x.k)}</span> ${esc(x.v)}</li>`).join("")}</ul></div>` : ""}
           </div>
 
           <div class="pdp__more">
+            ${dimsHtml()}
             <section class="pdp__sec"><h2 class="pdp__h">${"Specifications"}</h2>
               <table class="pspec"><tbody>${specRows().map(([k, v]) => `<tr><th scope="row">${esc(k)}</th><td>${esc(v)}</td></tr>`).join("")}</tbody></table>
             </section>
