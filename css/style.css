@@ -5465,35 +5465,42 @@ section#reviews .rv__aside { font-size: 1.15rem; }
 section#reviews .rv__panel { border: 0; box-shadow: none; }
 .pdp__more .pqa__ask { border: 0; background: var(--white); border-radius: 18px; }
 
-/* top banner: the bulk offer, above the menu (scrolls away; the menu stays) */
-.topbar { position: relative; z-index: 51; overflow: hidden; color: #141414;
-  background: radial-gradient(circle at 8% 120%, #ffd9cf 0 90px, transparent 91px), radial-gradient(circle at 92% -30%, #d7f4e8 0 110px, transparent 111px), linear-gradient(100deg, #fff1a8, #ffe6b8 55%, #ffd9cf); }
+/* top banner: the bulk offer, a playful card above the menu (scrolls away; the menu stays) */
+.topbar { position: relative; z-index: 51; background: var(--paper); padding-top: 10px; }
 .topbar[hidden] { display: none; }
-.topbar::before { content: ""; position: absolute; inset: 0; background-image: radial-gradient(rgba(255,90,31,.18) 1.4px, transparent 1.6px); background-size: 14px 14px; pointer-events: none; }
-.topbar__in { position: relative; display: flex; align-items: center; gap: 16px; min-height: 92px; padding-block: 10px; }
-.topbar__proto { flex: none; width: 70px; height: 64px; margin-bottom: -16px; align-self: flex-end; animation: topbarBob 3s ease-in-out infinite; }
+.topbar__in { position: relative; display: flex; align-items: center; gap: 18px; min-height: 96px; padding: 10px 52px 10px 18px;
+  border-radius: 24px; background: linear-gradient(110deg, #FF5A1F 0%, #ff7a3d 60%, #ff8f5a 100%); color: #fffdf8; overflow: hidden; }
+.topbar__doodles { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.topbar__pals { position: relative; flex: none; width: 128px; height: 80px; align-self: flex-end; margin-bottom: -10px; }
+.topbar__proto { position: absolute; left: 0; bottom: 0; width: 80px; height: 72px; animation: topbarBob 3s ease-in-out infinite; }
+.topbar__proto rect, .topbar__proto path:nth-of-type(1), .topbar__proto path:nth-of-type(2) { }
+.topbar__cubes { position: absolute; right: 0; bottom: 4px; width: 56px; height: 52px; animation: topbarBob 3s ease-in-out .4s infinite; }
 @keyframes topbarBob { 50% { transform: translateY(-4px) rotate(-3deg); } }
-.topbar__txt { flex: 1; min-width: 0; }
+.topbar__txt { position: relative; flex: 1; min-width: 0; }
 .topbar__txt p { margin: 0; }
-.topbar__hot { font: 900 clamp(1.25rem, 2.4vw, 1.75rem)/1.1 var(--f-display); letter-spacing: -.02em; }
-.topbar__hot mark { background: #FF5A1F; color: #fff; border-radius: 12px; padding: 0 .3em; margin-left: .1em; display: inline-block; transform: rotate(-2deg); }
-.topbar__more { margin-top: 4px !important; font-size: .98rem; color: #3a3a38; }
-.topbar__sticker { flex: none; width: 62px; height: 62px; border-radius: 50%; background: #fffdf8; display: grid; place-items: center; text-align: center;
-  font: 800 .78rem/1.05 var(--f-display); color: #c73f0c; transform: rotate(10deg); box-shadow: 0 6px 16px rgba(199,63,12,.15); }
-.topbar__cta { flex: none; background: #141414; color: #fff; border-radius: 99px; padding: 12px 20px; font-weight: 800; text-decoration: none; white-space: nowrap; transition: transform .15s; }
-.topbar__cta:hover { transform: translateY(-2px); }
-.topbar__x { position: absolute; top: 8px; right: 0; width: 30px; height: 30px; border: 0; border-radius: 50%; background: rgba(255,253,248,.75); color: #141414; cursor: pointer; font-size: .8rem; }
-.topbar__x:hover { background: #fffdf8; }
-.topbar a:focus-visible, .topbar button:focus-visible { outline: 3px solid #141414; outline-offset: 2px; }
-.topbar__in { padding-right: 40px; }
+.topbar__psst { font-size: 1.2rem; line-height: 1; color: #fff1a8; transform: rotate(-2deg); transform-origin: left; }
+.topbar__hot { margin-top: 2px !important; font: 900 clamp(1.3rem, 2.6vw, 1.9rem)/1.1 var(--f-display); letter-spacing: -.02em; color: #fffdf8; }
+.topbar__hot mark { display: inline-block; background: #fff1a8; color: #141414; border-radius: 6px; padding: 0 .35em; margin-left: .15em; transform: rotate(-3deg);
+  box-shadow: 0 6px 14px rgba(120,30,0,.18); position: relative; }
+.topbar__hot mark::before { content: ""; position: absolute; left: 50%; top: -8px; width: 34px; height: 12px; margin-left: -17px; background: rgba(255,253,248,.6); border-radius: 2px; transform: rotate(4deg); }
+.topbar__more { margin-top: 4px !important; font-size: .95rem; color: #ffe9de; }
+.topbar__arrow { position: relative; flex: none; width: 54px; height: 32px; margin-right: -8px; transform: rotate(-6deg); }
+.topbar__cta { position: relative; flex: none; background: #fffdf8; color: #141414; border-radius: 99px; padding: 13px 22px; font-weight: 800; text-decoration: none; white-space: nowrap;
+  box-shadow: 0 8px 18px rgba(120,30,0,.2); transition: transform .15s; }
+.topbar__cta:hover { transform: translateY(-2px) rotate(-1deg); }
+.topbar__x { position: absolute; top: 10px; right: 12px; width: 30px; height: 30px; border: 0; border-radius: 50%; background: rgba(255,253,248,.22); color: #fffdf8; cursor: pointer; font-size: .8rem; }
+.topbar__x:hover { background: rgba(255,253,248,.35); }
+.topbar a:focus-visible, .topbar button:focus-visible { outline: 3px solid #fff1a8; outline-offset: 2px; }
 @media (max-width: 720px) {
-  .topbar__in { gap: 10px; min-height: 0; padding: 10px 36px 10px 16px; flex-wrap: wrap; }
-  .topbar__proto { width: 52px; height: 48px; margin-bottom: 0; align-self: center; }
-  .topbar__txt { flex-basis: calc(100% - 70px); }
-  .topbar__more { font-size: .82rem; }
-  .topbar__sticker { display: none; }
-  .topbar__cta { margin-left: 62px; padding: 8px 16px; font-size: .88rem; }
+  .topbar { padding-top: 8px; }
+  .topbar__in { flex-wrap: wrap; gap: 6px 10px; padding: 12px 40px 14px 12px; border-radius: 20px; }
+  .topbar__pals { width: 86px; height: 56px; margin-bottom: 0; align-self: center; }
+  .topbar__proto { width: 56px; height: 50px; } .topbar__cubes { width: 38px; height: 36px; }
+  .topbar__txt { flex-basis: calc(100% - 100px); }
+  .topbar__psst { font-size: 1rem; } .topbar__more { display: none; } .topbar__doodles { display: none; }
+  .topbar__arrow { display: none; }
+  .topbar__cta { margin-left: 96px; padding: 9px 16px; font-size: .88rem; }
 }
-@media (prefers-reduced-motion: reduce) { .topbar__proto { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .topbar__proto, .topbar__cubes { animation: none; } }
 .bulk__rate { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 14px; }
 .bulk__rate b { background: var(--accent); color: #fff; border-radius: 99px; padding: 6px 14px; font: 800 1.15rem var(--f-display); }
