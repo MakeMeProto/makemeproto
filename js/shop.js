@@ -774,11 +774,10 @@
       const has = (k) => rows.some((r) => r[0].toLowerCase() === k.toLowerCase());
       const add = (k, v) => { if (v && !has(k)) rows.push([k, v]); };
       const d = dims();
-      if (d.h || d.w) rows.unshift(["Size", `${sizeLine()} (${[d.h && "H", d.w && "W", d.d && "D"].filter(Boolean).join(" × ")})`]);
+      const drawn = !!(d.h || d.w);   // sizes and weight are on the dimensions picture: don't list them again
       add("Material", (p.materials || []).join(", "));
       add("Colours", (p.colours || []).map((c) => c.name).join(", "));
-      add("Size", p.size);
-      add("Weight", p.grams ? `${Math.round(p.grams)} g` : "");
+      if (!drawn) { add("Size", p.size); add("Weight", p.grams ? `${Math.round(p.grams)} g` : ""); }
       add("Personalised", p.photoUpload ? "Printed from your photo" : p.personalise ? p.personalise : "");
       add("Brand", "MakeMeProto");
       add("Made in", `${CONFIG.city || "Ahmedabad"}, India (3D printed to order)`);
@@ -903,7 +902,7 @@
             ${(p.options || []).length ? `<div class="ogroup"><p class="ogroup__label">${"Choose a size"}</p><div class="ogroup__chips">${chips(p.options, sel.option, "opt")}</div></div>` : ""}
             ${(p.materials || []).length > 1 ? `<div class="ogroup"><p class="ogroup__label">${"Choose a material"}</p><div class="ogroup__chips">${chips(p.materials, sel.material, "mat")}</div></div>` : ""}
             ${(p.colours || []).length ? `<div class="ogroup"><p class="ogroup__label">${"Colour"}: <b>${esc(sel.colour ? sel.colour.name : "")}</b></p><div class="ogroup__swatches">${p.colours.map((c, i) => `<button type="button" class="oswatch${sel.colour === c ? " is-on" : ""}" data-col="${i}" aria-pressed="${sel.colour === c}" title="${esc(c.name)}"><i class="cdot" style="--c:${esc(c.hex || "#8E8E8E")}"></i><span class="sr-only">${esc(c.name)}</span></button>`).join("")}</div></div>` : ""}
-            ${dims().h || dims().w ? `<button type="button" class="pdp__sizebtn" id="pdpSize">📏 ${sizeLine()} · ${"see dimensions"}</button>` : sizeCm() ? `<button type="button" class="pdp__sizebtn" id="pdpSize">📏 ${"Size guide: how big is it?"}</button>` : ""}
+            ${dims().h || dims().w ? `<button type="button" class="pdp__sizebtn" id="pdpSize">📏 ${"See size and dimensions"}</button>` : sizeCm() ? `<button type="button" class="pdp__sizebtn" id="pdpSize">📏 ${"Size guide: how big is it?"}</button>` : ""}
             ${p.photoUpload ? photoBox() : ""}
             ${p.personalise ? `<label class="field ogroup"><span>✏️ ${esc(p.personalise)}</span><input type="text" id="pdpText" maxlength="40" value="${esc(sel.text)}" placeholder="${"e.g. Aarav"}"></label>` : ""}
             ${wearable(p) ? headPicker() : ""}
