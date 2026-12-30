@@ -5500,21 +5500,21 @@ section#reviews .rv__panel { border: 0; box-shadow: none; }
 @media (max-width: 1360px) { .topbar__pts li:nth-child(4) { display: none; } }
 @media (max-width: 1000px) { .topbar__ask { display: none; } }
 @media (max-width: 640px) {
-  /* phones: row 1 Proto · price tag · button, then the big line, then 2 chips on one line */
-  .topbar__in { display: grid; grid-template-columns: auto auto 1fr auto; grid-template-areas: "proto tag cta x" "txt txt txt txt"; align-items: center;
-    gap: 8px 10px; padding-top: 10px; padding-bottom: 12px; padding-right: 0; }
+  /* phones: Proto · price tag · close on top, the big line, then the button with the chips beside it */
+  .topbar__in { display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: "proto tag x" "txt txt txt" "cta cta cta";
+    align-items: center; gap: 6px 10px; padding-top: 10px; padding-bottom: 12px; padding-right: 0; }
   .topbar__proto { grid-area: proto; width: 44px; height: 40px; }
-  .topbar__tag { grid-area: tag; font-size: 1.2rem; padding: 6px 12px 6px 22px; }
+  .topbar__tag { grid-area: tag; justify-self: start; font-size: 1.2rem; padding: 6px 12px 6px 22px; }
   .topbar__tag::after { left: 11px; width: 7px; height: 7px; margin-top: -3.5px; }
-  .topbar__cta { grid-area: cta; justify-self: end; padding: 8px 14px; font-size: .84rem; }
+  .topbar__x { grid-area: x; position: static; margin: 0; width: 32px; height: 32px; background: none; color: #8a867e; font-size: .95rem; }
   .topbar__txt { grid-area: txt; }
   .topbar__title { font-size: 1.05rem; text-wrap: balance; }
   .topbar__pts { flex-wrap: nowrap; overflow: hidden; margin-top: 6px; gap: 5px; }
   .topbar__pts li { flex: none; font-size: .72rem; padding: 3px 9px; }
   .topbar__pts li:nth-child(n+3) { display: none; }
-  .topbar__x { grid-area: x; position: static; margin: 0; width: 28px; height: 28px; align-self: center; }
+  .topbar__cta { grid-area: cta; justify-self: stretch; text-align: center; margin-top: 4px; padding: 9px 16px; font-size: .9rem; }
 }
-@media (max-width: 380px) { .topbar__cta { padding: 7px 11px; font-size: .8rem; } .topbar__tag { font-size: 1.1rem; } .topbar__pts li:nth-child(n+2) { display: none; } }
+@media (max-width: 380px) { .topbar__pts li:nth-child(n+2) { display: none; } }
 @media (prefers-reduced-motion: reduce) { .topbar__body, .topbar__shadow, .topbar__eyes, .topbar__wave, .topbar__tag { animation: none; } }
 .bulk__rate { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 14px; }
 .bulk__rate b { background: var(--accent); color: #fff; border-radius: 99px; padding: 6px 14px; font: 800 1.15rem var(--f-display); }
