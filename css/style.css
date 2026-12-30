@@ -5501,18 +5501,18 @@ section#reviews .rv__panel { border: 0; box-shadow: none; }
 @media (max-width: 1000px) { .topbar__ask { display: none; } }
 @media (max-width: 640px) {
   /* phones: row 1 Proto · price tag · button, then the big line, then 2 chips on one line */
-  .topbar__in { display: grid; grid-template-columns: auto auto 1fr; grid-template-areas: "proto tag cta" "txt txt txt"; align-items: center;
+  .topbar__in { display: grid; grid-template-columns: auto auto 1fr auto; grid-template-areas: "proto tag cta x" "txt txt txt txt"; align-items: center;
     gap: 8px 10px; padding-top: 10px; padding-bottom: 12px; padding-right: 0; }
   .topbar__proto { grid-area: proto; width: 44px; height: 40px; }
   .topbar__tag { grid-area: tag; font-size: 1.2rem; padding: 6px 12px 6px 22px; }
   .topbar__tag::after { left: 11px; width: 7px; height: 7px; margin-top: -3.5px; }
-  .topbar__cta { grid-area: cta; justify-self: end; margin-right: 30px; padding: 8px 14px; font-size: .84rem; }
+  .topbar__cta { grid-area: cta; justify-self: end; padding: 8px 14px; font-size: .84rem; }
   .topbar__txt { grid-area: txt; }
   .topbar__title { font-size: 1.05rem; text-wrap: balance; }
   .topbar__pts { flex-wrap: nowrap; overflow: hidden; margin-top: 6px; gap: 5px; }
   .topbar__pts li { flex: none; font-size: .72rem; padding: 3px 9px; }
   .topbar__pts li:nth-child(n+3) { display: none; }
-  .topbar__x { top: 14px; right: 0; margin-top: 0; width: 28px; height: 28px; }
+  .topbar__x { grid-area: x; position: static; margin: 0; width: 28px; height: 28px; align-self: center; }
 }
 @media (max-width: 380px) { .topbar__cta { padding: 7px 11px; font-size: .8rem; } .topbar__tag { font-size: 1.1rem; } .topbar__pts li:nth-child(n+2) { display: none; } }
 @media (prefers-reduced-motion: reduce) { .topbar__body, .topbar__shadow, .topbar__eyes, .topbar__wave, .topbar__tag { animation: none; } }
