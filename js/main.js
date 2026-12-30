@@ -281,6 +281,32 @@ function applyConfig() {
   if (y) y.textContent = new Date().getFullYear();
 }
 
+/* ---------- Top bar: the bulk offer. Words, button and link come from the app (More → Website → Look & pages → Top banner) ---------- */
+function initTopBar() {
+  const bar = $("#topbar");
+  if (!bar) return;
+  const key = (b) => b ? [b.hot, b.text].join("|") : "";
+  const LINKS = { bulk: "pricing.html#bulk", shop: "shop.html", pricing: "pricing.html#quote", contact: "contact.html" };
+  const put = (el, v) => { if (!el || !v) return; el.removeAttribute("data-hi"); el.textContent = v; };
+  const apply = () => {
+    const b = (siteCfg() || {}).bar;
+    if (!b) return;                                  // the app never changed it: keep the words in the page
+    if (b.on === false) { bar.hidden = true; return; }
+    put($(".topbar__hot", bar), b.hot); put($(".topbar__more", bar), b.text);
+    const cta = $(".topbar__cta", bar);
+    if (b.cta) { cta.innerHTML = ""; cta.textContent = b.cta; }
+    const link = LINKS[b.link] || (/^(https:\/\/|[a-z-]+\.html)/.test(b.link || "") ? b.link : "");
+    if (link) cta.href = link;
+    if (/^https:/.test(link)) { cta.target = "_blank"; cta.rel = "noopener"; }
+  };
+  apply();
+  addEventListener("mmp:site", apply);
+  $(".topbar__x", bar)?.addEventListener("click", () => {
+    bar.hidden = true;
+    try { localStorage.setItem("mmp-bar-x", JSON.stringify({ k: key((siteCfg() || {}).bar), t: Date.now() })); } catch (e) { /* no storage */ }
+  });
+}
+
 /* ---------- Nav ---------- */
 function initNav() {
   const nav = $(".nav");
@@ -3647,6 +3673,7 @@ document.addEventListener("DOMContentLoaded", () => {
   initSeasons();
   initProgress();
   initDoodles();
+  initTopBar();
   initNav();
   initPrinter();
   initQuote();
